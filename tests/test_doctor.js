@@ -272,7 +272,7 @@ test("runDoctor - invokes npx.cmd via ComSpec on win32 and npx directly elsewher
       calls.some(
         (c) =>
           c.cmd === customComSpec &&
-          JSON.stringify(c.args) === JSON.stringify(["/d", "/c", "npx.cmd", "--no-install", "remotion", "--version"])
+          JSON.stringify(c.args) === JSON.stringify(["/d", "/c", "npx.cmd", "--no-install", "remotion", "--help"])
       )
     );
   } else {
@@ -281,6 +281,127 @@ test("runDoctor - invokes npx.cmd via ComSpec on win32 and npx directly elsewher
         (c) => c.cmd === "npx" && JSON.stringify(c.args) === JSON.stringify(["--no-install", "hyperframes", "--version"])
       )
     );
+    assert.ok(
+      calls.some(
+        (c) => c.cmd === "npx" && JSON.stringify(c.args) === JSON.stringify(["--no-install", "remotion", "--help"])
+      )
+    );
+  }
+});
+
+test("runDoctor - extracts clean Remotion CLI version from multi-line ANSI --help output", async () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-doc-remotion-"));
+  try {
+    const ansiStdout = [
+      "",
+      "\x1b[90mUsage: remotion <command> [options]\x1b[0m",
+      "  \x1b[1m\x1b[36m@remotion/cli 4.0.548\x1b[0m  ",
+      "Commands:",
+      "  remotion render [entry] [comp]"
+    ].join("\n");
+
+    const report = await runDoctor({
+      config: {},
+      env: {},
+      cwd: tmpRoot,
+      pluginRoot: tmpRoot,
+      probeRunner: async (cmd, args) => {
+        if (args.includes("remotion") && args.includes("--help")) {
+          return {
+            ok: true,
+            command: cmd,
+            output: "\x1b[90mUsage: remotion <command> [options]\x1b[0m",
+            stdout: ansiStdout,
+            stderr: "",
+            fullOutput: ansiStdout.trim()
+          };
+        }
+        return { ok: false, command: cmd, error: "not found in PATH" };
+      }
+    });
+
+    assert.equal(report.runtimes.remotion.ok, true);
+    assert.equal(report.runtimes.remotion.output, "@remotion/cli 4.0.548");
+
+    const fallbackReport = await runDoctor({
+      config: {},
+      env: {},
+      cwd: tmpRoot,
+      pluginRoot: tmpRoot,
+      probeRunner: async (cmd, args) => {
+        if (args.includes("remotion") && args.includes("--help")) {
+          return {
+            ok: true,
+            command: cmd,
+            output: "raw-output",
+            stdout: "\n\x1b[33mremotion-cli-banner\x1b[0m\nother-line\n",
+            stderr: ""
+          };
+        }
+        return { ok: false, command: cmd, error: "not found in PATH" };
+      }
+    });
+
+    assert.equal(fallbackReport.runtimes.remotion.ok, true);
+    assert.equal(fallbackReport.runtimes.remotion.output, "remotion-cli-banner");
+
+    const failedReport = await runDoctor({
+      config: {},
+      env: {},
+      cwd: tmpRoot,
+      pluginRoot: tmpRoot,
+      probeRunner: async (cmd, args) => {
+        if (args.includes("remotion") && args.includes("--help")) {
+          return {
+            ok: false,
+            command: cmd,
+            stdout: "",
+            stderr: "npm ERR! could not determine executable to run",
+            error: "Command failed"
+          };
+        }
+        return { ok: false, command: cmd, error: "not found in PATH" };
+      }
+    });
+
+    assert.equal(failedReport.runtimes.remotion.ok, false);
+    assert.equal(failedReport.runtimes.remotion.output, undefined);
+    assert.equal(failedReport.runtimes.remotion.error, "Command failed");
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test("runDoctor - keeps hyperframesRender and remotionShotcraft false when browser is present but CLIs are missing", async () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-doc-caps-"));
+  try {
+    const fakeChrome = path.join(tmpRoot, process.platform === "win32" ? "chrome.exe" : "chrome");
+    fs.writeFileSync(fakeChrome, "", "utf8");
+
+    const report = await runDoctor({
+      config: { chromePath: fakeChrome },
+      env: {},
+      cwd: tmpRoot,
+      pluginRoot: tmpRoot,
+      probeRunner: async (cmd) => {
+        if (cmd === "ffmpeg" || cmd === "ffprobe") {
+          return { ok: true, command: cmd, output: `${cmd} version 7.1`, stdout: `${cmd} version 7.1\n`, stderr: "" };
+        }
+        return { ok: false, command: cmd, stdout: "", stderr: "", error: "not found in PATH" };
+      }
+    });
+
+    assert.equal(report.runtimes.ffmpeg.ok, true);
+    assert.equal(report.runtimes.browser.ok, true);
+    assert.equal(report.runtimes.browser.path, fakeChrome);
+    assert.equal(report.runtimes.hyperframes.ok, false);
+    assert.equal(report.runtimes.remotion.ok, false);
+    assert.equal(report.capabilities.p5BrushAnimation, true);
+    assert.equal(report.capabilities.threejsCanvas, true);
+    assert.equal(report.capabilities.hyperframesRender, false);
+    assert.equal(report.capabilities.remotionShotcraft, false);
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
 });
 
