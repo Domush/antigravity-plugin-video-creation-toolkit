@@ -76,7 +76,7 @@ export default function Navbar({ currentPage, latestVersion, navigateTo }) {
             Pipeline
           </button>
           <button type="button" onClick={() => handleSectionClick('mcp-tools')} className={navLinkClass}>
-            12 MCP Tools
+            14 MCP Tools
           </button>
           <button type="button" onClick={() => handleSectionClick('installation')} className={navLinkClass}>
             Install
@@ -133,7 +133,7 @@ export default function Navbar({ currentPage, latestVersion, navigateTo }) {
             ['studio', 'Studio UI'],
             ['router', 'Engine Router'],
             ['how-it-works', 'Pipeline & Skills'],
-            ['mcp-tools', '12 MCP Tools'],
+            ['mcp-tools', '14 MCP Tools'],
             ['installation', 'Install & FAQ'],
           ].map(([id, label]) => (
             <button

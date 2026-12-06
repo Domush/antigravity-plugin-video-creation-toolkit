@@ -7,6 +7,10 @@ import {
   Music,
   Film,
   Sparkles,
+  Mic,
+  Volume2,
+  Play,
+  Pause,
 } from 'lucide-react';
 import { BRAND_TEMPLATES } from '../data/engines.js';
 
@@ -14,9 +18,40 @@ const RUNTIMES = [
   { name: 'Node 22+', ok: true },
   { name: 'FFmpeg / ffprobe', ok: true },
   { name: 'Python (Whisper + librosa)', ok: true },
+  { name: 'Audio8_TTS (ONNX)', ok: true },
   { name: 'Chrome / Edge', ok: true },
   { name: 'HyperFrames', ok: true },
   { name: 'Remotion', ok: false, hint: 'npm i -D @remotion/cli remotion' },
+];
+
+const SCRIPT_BEATS = [
+  {
+    id: 'seg_01',
+    title: 'Hook: 1M Context Benchmark',
+    sec: '0:00–0:04 (4.1s)',
+    status: 'Cached SHA-256 ✓',
+    wpm: '152 WPM',
+    text: 'One million tokens changed how teams analyze entire codebases in seconds.',
+    cue: 'word-screen • obsidian kinetic headline',
+  },
+  {
+    id: 'seg_02',
+    title: '2.5D UI Spotlight Tour',
+    sec: '0:04–0:11 (6.8s)',
+    status: 'Synced ✓',
+    wpm: '148 WPM',
+    text: 'Drop your clips and script into Antigravity, and Studio previews every beat.',
+    cue: 'browser-tour • zoomed studio pane',
+  },
+  {
+    id: 'seg_03',
+    title: 'Voice Cloning & Auto-Mux',
+    sec: '0:11–0:17 (5.6s)',
+    status: 'Cloned Voice ✓',
+    wpm: '150 WPM',
+    text: 'Audio8_TTS renders local narration and Whisper locks every caption frame.',
+    cue: 'kinetic-chart • cyan #24C1E0 highlight',
+  },
 ];
 
 const SHOTS = [
@@ -38,6 +73,11 @@ const SWATCH_ENTRIES = [
 
 export default function StudioPreviewSection() {
   const [activeTab, setActiveTab] = useState('storyboard');
+  const [playingId, setPlayingId] = useState(null);
+
+  const toggleAudioPreview = (id) => {
+    setPlayingId((prev) => (prev === id ? null : id));
+  };
 
   return (
     <section id="studio" className="py-16 border-t border-slate-900 bg-slate-950/70">
@@ -51,7 +91,7 @@ export default function StudioPreviewSection() {
             Live Studio Inspection Inside Antigravity
           </h2>
           <p className="text-slate-400 text-sm sm:text-base mt-2">
-            Monitor local runtime health, locked brand palettes, librosa beat markers, storyboard contact sheets, and render QA frames without raw terminal dumps.
+            Monitor local runtime health, locked brand palettes, script instructions with inline voiceover playback and caption previews, librosa beat markers, storyboard contact sheets, and render QA frames without raw terminal dumps.
           </p>
         </div>
 
@@ -109,6 +149,7 @@ export default function StudioPreviewSection() {
             <div className="flex flex-wrap gap-2 border-b border-slate-800 pb-3">
               {[
                 ['storyboard', 'Storyboard Contact Sheet', Film],
+                ['script', 'Script & Voiceover Playback', Mic],
                 ['brand', 'Brand Tokens & Learned Rules', Palette],
                 ['beat', 'Librosa Beat-Sync & Render QA', Music],
               ].map(([key, label, Icon]) => (
@@ -148,6 +189,114 @@ export default function StudioPreviewSection() {
                     </div>
                   </div>
                 ))}
+              </div>
+            )}
+
+            {activeTab === 'script' && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <div className="lg:col-span-7 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                    <span className="text-slate-400 uppercase">
+                      .vct/script.json (Read-Only Beats • 150 WPM)
+                    </span>
+                    <span className="text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 rounded">
+                      0 Stale • Storyboard Synced
+                    </span>
+                  </div>
+                  {SCRIPT_BEATS.map((beat) => {
+                    const isPlaying = playingId === beat.id;
+                    return (
+                      <div
+                        key={beat.id}
+                        className="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-1.5"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+                          <div className="flex items-center gap-2">
+                            <span className="text-emerald-400 font-bold">{beat.id}</span>
+                            <span className="text-white font-semibold">{beat.title}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-slate-400">{beat.sec}</span>
+                            <span className="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
+                              {beat.status}
+                            </span>
+                          </div>
+                        </div>
+                        <p className="text-xs text-slate-300">&ldquo;{beat.text}&rdquo;</p>
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] font-mono">
+                          <span className="text-cyan-300 truncate">{beat.cue}</span>
+                          <button
+                            type="button"
+                            onClick={() => toggleAudioPreview(beat.id)}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border transition-colors ${
+                              isPlaying
+                                ? 'bg-emerald-500 text-slate-950 border-emerald-400 font-bold'
+                                : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-emerald-500/50'
+                            }`}
+                          >
+                            {isPlaying ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                            {isPlaying ? 'Playing segment.wav' : 'Play segment.wav'}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="lg:col-span-5 space-y-3">
+                  <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
+                    <div className="flex items-center justify-between text-xs font-mono">
+                      <span className="text-slate-400 flex items-center gap-1.5">
+                        <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
+                        Master Voiceover (Audio8_TTS)
+                      </span>
+                      <span className="text-cyan-300">0.6b • ONNX • -16 LUFS</span>
+                    </div>
+                    <div className="flex items-center gap-3 bg-slate-900/90 border border-slate-800 rounded-lg p-2.5">
+                      <button
+                        type="button"
+                        onClick={() => toggleAudioPreview('master')}
+                        className="w-8 h-8 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center justify-center shrink-0 transition-colors"
+                        aria-label="Toggle master voiceover preview"
+                      >
+                        {playingId === 'master' ? (
+                          <Pause className="w-4 h-4" />
+                        ) : (
+                          <Play className="w-4 h-4 ml-0.5" />
+                        )}
+                      </button>
+                      <div className="flex-1 min-w-0 space-y-1">
+                        <div className="flex items-center justify-between text-[11px] font-mono text-slate-300">
+                          <span className="truncate">voiceover.wav (16.5s)</span>
+                          <span className="text-emerald-400">
+                            {playingId === 'master' ? '0:07 / 0:16' : '0:00 / 0:16'}
+                          </span>
+                        </div>
+                        <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                          <div
+                            className={`h-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all ${
+                              playingId === 'master' ? 'w-5/12' : 'w-0'
+                            }`}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                    <div className="text-[11px] font-mono text-slate-400">
+                      Zero-Shot Clone: <span className="text-indigo-300">founder-voice.wav</span> • Auto-attached on render
+                    </div>
+                  </div>
+
+                  <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-2">
+                    <div className="text-xs font-mono text-slate-400 uppercase">
+                      Whisper Captions Preview (captions.srt)
+                    </div>
+                    <pre className="text-[11px] font-mono text-emerald-300 bg-black/70 border border-slate-800 rounded-lg p-2.5 overflow-x-auto leading-relaxed">
+{`1
+00:00:00,000 --> 00:00:04,100
+One million tokens changed how teams analyze entire codebases.`}
+                    </pre>
+                  </div>
+                </div>
               </div>
             )}
 

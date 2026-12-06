@@ -1,21 +1,21 @@
 export const PIPELINE_STAGES = [
   {
     num: '01',
-    title: 'Research & Script Intelligence',
-    tool: 'vct_research',
-    desc: 'Scan YouTube channels for high-performing outliers, download reference clips with contact sheets, fetch transcripts, and grade spoken hooks.',
+    title: 'Research & Brand-Aware Script',
+    tool: 'vct_research / vct_script',
+    desc: 'Scan YouTube outliers, grade spoken hooks, and author timed script segments with WPM pacing, visual cues, and custom forbidden-phrase checks.',
   },
   {
     num: '02',
     title: 'Interactive Brand Design System',
     tool: 'vct_brand',
-    desc: 'Run a 2-round clickable interview ("brand-griller") or clone colors, fonts, pacing, and loudness from 1–3 reference videos into .vct/BRAND.md.',
+    desc: 'Run a 2-round clickable interview ("brand-griller") or clone colors, fonts, pacing, script tone, and voice-cloning profiles into .vct/BRAND.md.',
   },
   {
     num: '03',
-    title: 'Talking-Head Rough Cut',
-    tool: 'vct_transcribe',
-    desc: 'Multilingual local Whisper transcription flags pauses and repeated-phrase retakes, generating word timestamps, SRT subtitles, and FFmpeg cut graphs.',
+    title: 'Local Neural Voiceover & Rough Cut',
+    tool: 'vct_voiceover / vct_transcribe',
+    desc: 'Synthesize Audio8_TTS narration (0.6b studio or 0.1b fast) with zero-shot cloning, LUFS normalization, Whisper caption alignment, and retake trimming.',
   },
   {
     num: '04',
@@ -31,9 +31,9 @@ export const PIPELINE_STAGES = [
   },
   {
     num: '06',
-    title: 'Storyboard Gate, QA & Learning',
+    title: 'Storyboard Sync, QA & Learning',
     tool: 'vct_storyboard / vct_qa',
-    desc: 'Inspect per-shot contact sheets before rendering, audit loudness and sample frames after rendering, and persist dated revision rules via vct_learn.',
+    desc: 'Sync shot durations to voiceover timings, inspect contact sheets before auto-muxed renders, audit loudness, and save dated rules via vct_learn.',
   },
 ];
 
@@ -41,7 +41,7 @@ export const SKILLS = [
   {
     id: 'video-creation-toolkit',
     title: 'Master 6-Stage Orchestrator',
-    desc: 'Coordinates environment checks, research, brand setup, rough cuts, motion routing, and storyboard QA end-to-end.',
+    desc: 'Coordinates diagnostics, research, brand setup, script authoring, local neural voiceovers, rough cuts, motion routing, and storyboard QA end-to-end.',
   },
   {
     id: 'yt-research',
@@ -51,7 +51,7 @@ export const SKILLS = [
   {
     id: 'brand-griller',
     title: 'Brand Griller & Style Cloner',
-    desc: 'Choice-driven brand interview or 1–3 reference video cloning producing .vct/brand-design-system.json and BRAND.md.',
+    desc: 'Choice-driven brand interview or 1–3 reference video cloning producing visual tokens, script rules, and voiceover cloning profiles.',
   },
   {
     id: 'talking-head-cut',
@@ -61,12 +61,12 @@ export const SKILLS = [
   {
     id: 'motion-director',
     title: 'Motion & Engine Director',
-    desc: 'Smart engine & 29-preset routing, librosa beat-sync alignment, and deterministic rendering across all 6 engines.',
+    desc: 'Script-to-voiceover storyboard duration sync, smart engine & 29-preset routing, librosa beat-sync, and deterministic rendering with auto-attached audio.',
   },
   {
     id: 'visual-qa-learner',
     title: 'Visual QA & Rule Learner',
-    desc: 'Pre-render storyboard inspection, post-render loudness/frame audits, surgical shot patching, and persistent dated rules.',
+    desc: 'Pre-render storyboard inspection, post-render loudness/frame audits, surgical segment/shot patching, and persistent dated rules.',
   },
 ];
 
@@ -99,7 +99,11 @@ export const PRODUCTION_GATES = [
 export const FAQ_ITEMS = [
   {
     q: 'Does Video Creation Toolkit require cloud APIs or paid video subscriptions?',
-    a: 'No. Everything runs locally on your machine using Node.js, FFmpeg/ffprobe, Python (faster-whisper, librosa, yt-dlp), Chromium/Edge, and optional Blender or npm renderers (HyperFrames, Remotion). Zero cloud video subscriptions or telemetry.',
+    a: 'No. Everything runs locally on your machine using Node.js, FFmpeg/ffprobe, Python (faster-whisper, librosa, yt-dlp, Audio8_TTS ONNX/PyTorch), Chromium/Edge, and optional Blender or npm renderers (HyperFrames, Remotion). Zero cloud video subscriptions or telemetry.',
+  },
+  {
+    q: 'How do local neural voiceovers and zero-shot voice cloning work?',
+    a: 'vct_voiceover runs Edge0-AI/Audio8_TTS locally in an isolated ONNX or PyTorch runtime using a persistent warm background worker. Choose the studio-quality 0.6b model (default) or fast 0.1b model, optionally supply a short reference .wav clip and verbatim transcript for zero-shot voice cloning, and get SHA-256 segment caching, LUFS loudness normalization, automatic Whisper captions, and synced storyboard shot durations.',
   },
   {
     q: 'What happens if Remotion, HyperFrames, or Blender is not installed yet?',
@@ -121,9 +125,51 @@ export const FAQ_ITEMS = [
 
 export const BUNDLED_CHANGELOG = [
   {
+    version: '0.2.0',
+    date: '2026-12-06',
+    isLatest: true,
+    added: [
+      {
+        title: 'Brand-Aware Script Authoring',
+        desc: 'Structured spoken script creation and per-segment editing with automatic word-per-minute timing, custom brand forbidden-phrase checks, visual cues, and one-step conversion to storyboard shot lists.',
+      },
+      {
+        title: 'Local Neural Voiceovers & Zero-Shot Voice Cloning',
+        desc: 'Managed local voiceover generation powered by Audio8_TTS supporting studio-quality (0.6b) and fast (0.1b) models, zero-shot voice cloning from a short reference audio clip and transcript, pitch-preserving speech speed adjustment, incremental segment caching, loudness normalization, automatic caption alignment, and storyboard timing synchronization.',
+      },
+      {
+        title: 'Isolated Local Voiceover Runtime & Warm Worker',
+        desc: 'Automatic isolated Python environment setup for the ONNX speech runtime, default voice registration from downloaded model weights, and a persistent warm background worker for responsive repeat synthesis with clean shutdown.',
+      },
+      {
+        title: 'Automatic Voiceover & Caption Attachment',
+        desc: 'Automatic attachment of generated voiceover tracks and aligned subtitles during local rendering across video engines.',
+      },
+      {
+        title: 'Studio Script & Voiceover Preview',
+        desc: 'Read-only script instructions and segment statuses in the auxiliary studio preview pane with inline master and segment audio playback and caption previews.',
+      },
+    ],
+    changed: [
+      {
+        title: 'Brand System Templates',
+        desc: 'Extended guided brand interviews and all starter brand templates with script tone, pacing, and forbidden-phrase rules alongside voiceover model, runtime, speed, loudness, and voice-cloning profiles.',
+      },
+      {
+        title: 'Environment Diagnostics',
+        desc: 'Added local readiness checks and setup hints for Audio8_TTS model weights, isolated ONNX dependencies, PyTorch runtimes, and external voiceover server endpoints.',
+      },
+      {
+        title: 'Guided Production Workflows',
+        desc: 'Updated the master production, brand interview, and motion-directing workflows with script authoring and local voiceover checkpoints.',
+      },
+    ],
+    fixed: [],
+  },
+  {
     version: '0.1.0',
     date: '2026-12-05',
-    isLatest: true,
+    isLatest: false,
     added: [
       {
         title: 'Command-Line Installer & Uninstaller',

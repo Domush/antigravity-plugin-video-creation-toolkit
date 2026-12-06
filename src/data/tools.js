@@ -3,7 +3,7 @@ export const MCP_TOOLS = [
     id: 'vct_doctor',
     name: 'vct_doctor',
     category: 'Diagnostics',
-    description: 'Check local video creation runtimes (Node, FFmpeg, ffprobe, Python, Whisper, librosa, yt-dlp, HyperFrames, Remotion, Chrome/Edge, Blender) and workspace readiness.',
+    description: 'Check local video creation runtimes (Node, FFmpeg, ffprobe, Python, Whisper, librosa, yt-dlp, Audio8_TTS, HyperFrames, Remotion, Chrome/Edge, Blender) and workspace readiness.',
     params: [],
     example: `// Call
 {}
@@ -15,6 +15,7 @@ export const MCP_TOOLS = [
     "node": "v22.14.0",
     "ffmpeg": "7.1",
     "python": "3.12.6 (faster_whisper, librosa, yt_dlp)",
+    "tts": "Audio8_TTS (ONNX)",
     "browser": "Chrome 133",
     "hyperframes": "installed",
     "remotion": "missing -> npm install --save-dev @remotion/cli remotion"
@@ -29,7 +30,7 @@ export const MCP_TOOLS = [
     params: [
       { name: 'action', type: 'enum: get | init | set | template_list | clone_style', req: false },
       { name: 'templateId', type: 'enum: neutral | creator | tech-promo | documentary | shorts-vertical', req: false },
-      { name: 'config', type: 'object (colors, fonts, captions, pacing, sfx, resolution, fps)', req: false },
+      { name: 'config', type: 'object (colors, fonts, captions, pacing, sfx, script, voiceover, resolution, fps)', req: false },
       { name: 'referenceVideos', type: 'string[] (1-3 paths or URLs for clone_style)', req: false },
       { name: 'sourceVideos', type: 'string[] (optional reference paths/URLs for init/set)', req: false },
       { name: 'activeEngine', type: 'enum: ffmpeg | hyperframes | remotion | p5 | threejs | blender', req: false },
@@ -52,7 +53,9 @@ export const MCP_TOOLS = [
     "primary": "#6366F1",
     "accent": "#24C1E0",
     "text": "#FFFFFF"
-  }
+  },
+  "script": { "targetWpm": 160, "detailLevel": "concise" },
+  "voiceover": { "model": "0.6b", "runtime": "auto", "speed": 1.0, "targetLufs": -16 }
 }`,
   },
   {
@@ -198,6 +201,77 @@ export const MCP_TOOLS = [
 // Returns primaryEngine, fallbackEngine, 3 stylePresets, 4 shotPresets, pipeline`,
   },
   {
+    id: 'vct_script',
+    name: 'vct_script',
+    category: 'Script Authoring',
+    description: 'Get, validate/save, patch a single segment, or convert an agent-authored spoken script into .vct/storyboard.json while tracking brand guidelines, WPM timing, and segment staleness.',
+    params: [
+      { name: 'action', type: 'enum: get | save | patch_segment | to_storyboard', req: false },
+      { name: 'title', type: 'string (script title or patched segment title)', req: false },
+      { name: 'segments', type: 'Segment[] ({ id, title, text, visualCue, shotKind, pauseAfterMs, pronunciationHints })', req: false },
+      { name: 'notes', type: 'string (project-level script notes)', req: false },
+      { name: 'targetWpm', type: 'number (60-300; defaults to brand.script.targetWpm or 150)', req: false },
+      { name: 'segmentId', type: 'string (target segment ID for patch_segment)', req: false },
+      { name: 'index', type: 'integer (1-based index when segmentId omitted)', req: false },
+      { name: 'patch', type: 'object (title, text, visualCue, shotKind, pauseAfterMs, pronunciationHints)', req: false },
+      { name: 'syncVoiceoverDurations', type: 'boolean (use manifest.json durations for storyboard, default: true)', req: false },
+    ],
+    example: `// Call
+{
+  "action": "save",
+  "title": "Gemini Launch Explainer",
+  "segments": [
+    {
+      "id": "seg_01",
+      "title": "Hook",
+      "text": "One million tokens changed how teams ship code.",
+      "visualCue": "Kinetic headline + benchmark counter",
+      "shotKind": "word-screen"
+    }
+  ]
+}
+
+// Saved to .vct/script.json with WPM duration estimates & brand phrase checks`,
+  },
+  {
+    id: 'vct_voiceover',
+    name: 'vct_voiceover',
+    category: 'Neural Voiceover',
+    description: 'Synthesize local neural voiceover via Edge0-AI/Audio8_TTS (per-segment SHA-256 caching, FFmpeg LUFS normalization, Whisper caption alignment, and storyboard duration sync), or manage TTS setup/server lifecycle.',
+    params: [
+      { name: 'action', type: 'enum: synthesize | synthesize_segment | status | stop | setup', req: false },
+      { name: 'text', type: 'string (inline text when .vct/script.json is omitted)', req: false },
+      { name: 'segments', type: 'Segment[] ({ id, title, text, pauseAfterMs, pronunciationHints })', req: false },
+      { name: 'segmentId', type: 'string (target segment ID for synthesize_segment)', req: false },
+      { name: 'index', type: 'integer (1-based index when segmentId omitted)', req: false },
+      { name: 'modelVariant', type: "string ('0.6b' default, '0.1b' fast, or HF/local model dir)", req: false },
+      { name: 'runtime', type: 'enum: auto | onnx | torch', req: false },
+      { name: 'ttsMode', type: 'enum: managed_http | external_http | oneshot', req: false },
+      { name: 'speed', type: 'number (0.5 to 2.0, default: 1.0)', req: false },
+      { name: 'pauseBetweenSegmentsMs', type: 'integer (0-30000, default: 250)', req: false },
+      { name: 'targetLufs', type: 'number (-60 to 0, default: -16)', req: false },
+      { name: 'referenceAudio', type: 'string (.wav clip path for zero-shot voice cloning)', req: false },
+      { name: 'referenceText', type: 'string (verbatim transcript of referenceAudio)', req: false },
+      { name: 'autoTranscribe', type: 'boolean (Whisper caption alignment, default: true)', req: false },
+      { name: 'syncStoryboard', type: 'boolean (sync segmentId shot durations, default: true)', req: false },
+      { name: 'autoDownload', type: 'boolean (auto-clone/download weights if missing, default: false)', req: false },
+      { name: 'force', type: 'boolean (bypass segment SHA-256 cache, default: false)', req: false },
+      { name: 'repoDir', type: 'string (optional Audio8_TTS repo override for setup)', req: false },
+      { name: 'cacheDir', type: 'string (optional model cache override for setup)', req: false },
+    ],
+    example: `// Call
+{
+  "action": "synthesize",
+  "modelVariant": "0.6b",
+  "runtime": "auto",
+  "targetLufs": -16,
+  "autoTranscribe": true,
+  "syncStoryboard": true
+}
+
+// Generates .vct/voiceover/{voiceover.wav, captions.srt, manifest.json}`,
+  },
+  {
     id: 'vct_storyboard',
     name: 'vct_storyboard',
     category: 'Visual Gate',
@@ -205,7 +279,7 @@ export const MCP_TOOLS = [
     params: [
       { name: 'action', type: 'enum: get | save_shots | contact_sheet', req: false },
       { name: 'mode', type: 'enum: stills | contact_sheet', req: false },
-      { name: 'shots', type: 'Shot[] ({ title, durationSec, kind, notes, htmlPath })', req: false },
+      { name: 'shots', type: 'Shot[] ({ title, durationSec, kind, notes, segmentId, htmlPath })', req: false },
       { name: 'videoPath', type: 'string (source video for contact_sheet without shots)', req: false },
       { name: 'intervalSeconds', type: 'number (sampling interval in seconds, default: 2)', req: false },
       { name: 'columns', type: 'integer (grid columns, default: 4)', req: false },
@@ -239,8 +313,9 @@ export const MCP_TOOLS = [
       { name: 'resolution', type: 'string (WxH, defaults to active brand resolution)', req: false },
       { name: 'fps', type: 'number (defaults to active brand fps)', req: false },
       { name: 'composition', type: 'string (Remotion composition ID, default: Main)', req: false },
-      { name: 'audioPath', type: 'string (optional audio track to mux)', req: false },
-      { name: 'captionsPath', type: 'string (optional SRT/ASS file to burn or link)', req: false },
+      { name: 'audioPath', type: 'string (defaults to .vct/voiceover/voiceover.wav when present)', req: false },
+      { name: 'captionsPath', type: 'string (defaults to .vct/voiceover/captions.srt when present)', req: false },
+      { name: 'useVoiceover', type: 'boolean (auto-attach voiceover & captions, default: true)', req: false },
       { name: 'exportJianying', type: 'boolean (default: false)', req: false },
       { name: 'jianyingName', type: 'string (optional JianYing draft folder name)', req: false },
     ],

@@ -42,7 +42,7 @@ export default function HeroSection({ latestVersion, navigateTo, copiedText, onC
           <p className="text-base sm:text-xl text-slate-400 max-w-3xl mx-auto leading-relaxed">
             Install once, then{' '}
             <strong className="text-slate-200">chat in plain English inside any Antigravity workspace</strong>{' '}
-            — no manual Python or FFmpeg commands required. Research YouTube outliers, lock your brand, rough-cut speech with Whisper, beat-sync with librosa, and render across{' '}
+            — no manual Python or FFmpeg commands required. Research YouTube outliers, lock your brand, write timed scripts, generate local neural voiceovers with optional voice cloning, rough-cut speech with Whisper, beat-sync with librosa, and render across{' '}
             <strong className="text-slate-200">6 local engines</strong> and{' '}
             <strong className="text-slate-200">29 curated presets</strong>, verified via storyboard contact sheets.
           </p>
@@ -144,8 +144,8 @@ export default function HeroSection({ latestVersion, navigateTo, copiedText, onC
               <span className="text-xs font-mono text-slate-400 uppercase tracking-wider">MCP Surface</span>
               <Cpu className="w-4 h-4 text-emerald-400" />
             </div>
-            <div className="text-3xl font-extrabold text-white">12 Tools</div>
-            <p className="text-xs text-slate-400 mt-1">Research, Brand, Whisper, Librosa, Render &amp; QA</p>
+            <div className="text-3xl font-extrabold text-white">14 Tools</div>
+            <p className="text-xs text-slate-400 mt-1">Research, Brand, Script, Voiceover, Whisper, Render &amp; QA</p>
           </div>
 
           <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-5 backdrop-blur-sm hover:border-emerald-500/50 transition-colors">

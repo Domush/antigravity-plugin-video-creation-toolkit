@@ -3,19 +3,19 @@ export const ONBOARDING_STEPS = [
     step: '01',
     title: 'Install once globally',
     command: 'npx antigravity-plugin-video-creation-toolkit install',
-    desc: 'Registers the 12 vct_* MCP tools, 6 workflow skills, lifecycle hooks, and always-on production gates.',
+    desc: 'Registers the 14 vct_* MCP tools, 6 workflow skills, lifecycle hooks, and always-on production gates.',
   },
   {
     step: '02',
     title: 'Open any Antigravity folder',
     command: 'Empty folder or existing clips (.mp4, .wav, .md)',
-    desc: 'Start from scratch or drop in raw footage and music beds. SessionStart runs vct_doctor automatically.',
+    desc: 'Start from scratch or drop in raw footage, voice samples, and music beds. SessionStart runs vct_doctor automatically.',
   },
   {
     step: '03',
     title: 'Describe your video in plain English',
     command: 'No manual Python, Whisper, or FFmpeg commands needed',
-    desc: 'Antigravity interviews your brand, routes the engine, inspects storyboard stills, smoke-tests 7–10s, and audits QA.',
+    desc: 'Antigravity locks your brand, authors timed scripts, synthesizes local neural voiceovers, inspects storyboard stills, smoke-tests 7–10s, and audits QA.',
   },
 ];
 
@@ -88,58 +88,53 @@ export const EXAMPLE_WORKFLOWS = [
     id: 'antigravity-plugin-release',
     shortLabel: 'Antigravity Plugin Release',
     title: 'Antigravity Plugin Release (20s Developer Launch)',
-    badge: 'Remotion ShotCraft / HyperFrames',
+    badge: 'Voice Cloning + Remotion + Auto-Mux',
     formatMeta: '20s • 16:9 (1920×1080) @ 60fps',
     primaryEngine: 'remotion',
     brandTemplates: ['tech-promo'],
     stylePresets: ['opus-saas-glassmorphism'],
     shotPresets: ['word-screen', 'browser-tour', 'kinetic-chart'],
     skills: ['brand-griller', 'motion-director', 'visual-qa-learner'],
-    workspaceFiles: ['README.md', 'screenshots/studio-pane.png', 'benchmarks.json'],
-    goal: '20s developer launch promo showing terminal install, live UI preview, and key metrics (16:9 @ 60fps).',
+    workspaceFiles: ['README.md', 'founder-voice.wav', 'screenshots/studio-pane.png', 'benchmarks.json'],
+    goal: '20s developer launch promo with zero-shot cloned founder narration, terminal install, live UI preview, and key metrics (16:9 @ 60fps).',
     starterPrompt:
-      'Create a 20-second developer launch promo for our Antigravity plugin in 16:9 at 60fps. Open with a bold hook, show the npx install command, pan through screenshots/studio-pane.png in a 2.5D browser frame, animate our benchmarks, and export a CapCut/JianYing draft too.',
+      'Create a 20-second developer launch promo for our Antigravity plugin in 16:9 at 60fps. Write a punchy spoken script, clone my voice from founder-voice.wav, sync shot timings to the voiceover, pan through screenshots/studio-pane.png in a 2.5D browser frame, and export a CapCut/JianYing draft too.',
     stages: [
       {
-        stage: '1. Brand Lock',
-        userSays: 'Pick the SaaS & Product Launch preset (obsidian #09090B, indigo #6366F1, cyan #24C1E0, 60fps).',
+        stage: '1. Brand & Voice Profile Lock',
+        userSays: 'Pick tech-promo (60fps) and attach founder-voice.wav + verbatim transcript for zero-shot cloning.',
         pluginRuns: 'brand-griller -> vct_brand(action: "init", templateId: "tech-promo", activeEngine: "remotion")',
         artifacts: ['.vct/brand-design-system.json', '.vct/BRAND.md'],
       },
       {
-        stage: '2. Engine & Presets',
-        userSays: 'Approve Remotion ShotCraft (or automatic HyperFrames fallback if Remotion is not installed).',
+        stage: '2. Script & Cloned Voiceover',
+        userSays: 'Review the 4 timed beats, then synthesize local Audio8_TTS narration in your cloned voice.',
         pluginRuns:
-          'vct_route -> remotion (fallback: hyperframes) with opus-saas-glassmorphism; shots: word-screen, browser-tour, kinetic-chart',
-        artifacts: ['.vct/remotion/src/Root.tsx'],
+          'vct_script(action: "save") -> vct_voiceover(action: "synthesize", modelVariant: "0.6b", referenceAudio: "founder-voice.wav") -> vct_script(action: "to_storyboard")',
+        artifacts: ['.vct/script.json', '.vct/voiceover/voiceover.wav', '.vct/voiceover/captions.srt', '.vct/voiceover/manifest.json'],
       },
       {
-        stage: '3. Storyboard Gate',
-        userSays: 'Inspect the 4-shot contact sheet (hook, terminal install, 2.5D UI tour, metric chart).',
-        pluginRuns: 'vct_storyboard(action: "save_shots") -> vct_storyboard(action: "contact_sheet")',
-        artifacts: ['.vct/storyboard.json', '.vct/STORYBOARD.md', '.vct/storyboard_contact_sheet.png'],
-      },
-      {
-        stage: '4. Smoke Test -> Render',
-        userSays: 'Verify the 8s smoke test, then run the full launch render with JianYing draft export.',
+        stage: '3. Engine Routing & Storyboard Sync',
+        userSays: 'Approve Remotion ShotCraft (or HyperFrames fallback) and inspect the duration-synced 4-shot contact sheet.',
         pluginRuns:
-          'vct_render(engine: "remotion", previewSeconds: 8) -> vct_render(engine: "remotion", outPath: ".vct/renders/release-promo.mp4", exportJianying: true)',
-        artifacts: ['.vct/renders/remotion_smoke.mp4', '.vct/renders/release-promo.mp4', '.vct/renders/release-promo.jianying/'],
+          'vct_route -> remotion (opus-saas-glassmorphism) -> vct_storyboard(action: "contact_sheet")',
+        artifacts: ['.vct/remotion/src/Root.tsx', '.vct/storyboard.json', '.vct/storyboard_contact_sheet.png'],
       },
       {
-        stage: '5. Visual & Audio QA',
-        userSays: 'Check text contrast, cursor spotlight framing, and output resolution/fps.',
-        pluginRuns: 'vct_qa(videoPath: ".vct/renders/release-promo.mp4", sampleCount: 4)',
-        artifacts: ['.vct/qa_frames/qa_frame_1.png'],
+        stage: '4. Smoke Test -> Auto-Mux Render & QA',
+        userSays: 'Verify the 8s smoke test, then render with voiceover & captions auto-attached plus JianYing draft export.',
+        pluginRuns:
+          'vct_render(engine: "remotion", previewSeconds: 8) -> vct_render(engine: "remotion", outPath: ".vct/renders/release-promo.mp4", exportJianying: true) -> vct_qa',
+        artifacts: ['.vct/renders/remotion_smoke.mp4', '.vct/renders/release-promo.mp4', '.vct/renders/release-promo.jianying/', '.vct/qa_frames/qa_frame_1.png'],
       },
     ],
     revisionExample: {
       timestamp: '0:11',
-      note: 'At 0:11 slow down the terminal typing and enlarge the npx command.',
+      note: 'At 0:11 tighten the terminal narration line, re-synthesize just that segment, and enlarge the npx command.',
       pluginAction:
-        'visual-qa-learner edits only the terminal shot component timing and font scale, keeps unaffected shots intact, and records a rule via vct_learn.',
+        'visual-qa-learner runs vct_script(action: "patch_segment", segmentId: "seg_02") and vct_voiceover(action: "synthesize_segment", segmentId: "seg_02") (keeping cached segments untouched), enlarges the CLI font, and records a rule via vct_learn.',
       learnedRule:
-        'vct_learn(action: "add", scope: "project", category: "layout", timestamp: "0:11", rule: "Render CLI install commands at >=42px monospace with slower typing cadence so viewers can read npx flags.")',
+        'vct_learn(action: "add", scope: "project", category: "layout", timestamp: "0:11", rule: "Render CLI install commands at >=42px monospace with concise synced narration so viewers can read npx flags.")',
     },
   },
   {
@@ -208,50 +203,50 @@ export const EXAMPLE_WORKFLOWS = [
   {
     id: 'latest-gemini-models',
     shortLabel: 'Latest Gemini Models',
-    title: 'Latest Gemini Models (Benchmark Explainer + 9:16 Short)',
-    badge: 'Script Lint + Data Motion + Cutdown',
+    title: 'Latest Gemini Models (Script + Neural Voiceover + 9:16 Short)',
+    badge: 'vct_script + Audio8_TTS + Auto-Mux',
     formatMeta: '16:9 @ 60fps + 9:16 Shorts Cutdown',
     primaryEngine: 'hyperframes',
     brandTemplates: ['tech-promo', 'shorts-vertical'],
     stylePresets: ['lemo-cyber-telemetry', 'opus-kinetic-editorial'],
     shotPresets: ['kinetic-chart', 'split-versus', 'quote-card', 'word-screen'],
     skills: ['yt-research', 'brand-griller', 'motion-director', 'visual-qa-learner'],
-    workspaceFiles: ['gemini-benchmarks.csv', 'narration.md', 'voiceover.wav'],
-    goal: 'Fast-paced AI release explainer comparing benchmarks, context windows, and pricing with a 9:16 Shorts cutdown (16:9 @ 60fps + 9:16 cutdown).',
+    workspaceFiles: ['gemini-benchmarks.csv', 'research-notes.md'],
+    goal: 'Fast-paced AI release explainer authored from a brand-locked script, voiced locally with Audio8_TTS, synced to storyboard shot durations, and rendered in 16:9 + 9:16 Shorts (auto-muxed voiceover & Whisper captions).',
     starterPrompt:
-      'Build a fast-paced explainer on the latest Gemini models from narration.md and gemini-benchmarks.csv in 16:9 at 60fps, plus a 9:16 Shorts cutdown. Lint the script for pacing and AI-slop clichés, use cyber-telemetry benchmark charts and versus cards, and audit the final MP4s.',
+      'Build a fast-paced explainer on the latest Gemini models from gemini-benchmarks.csv and research-notes.md in 16:9 at 60fps, plus a 9:16 Shorts cutdown. Write a concise brand-locked script, generate a local neural voiceover with aligned captions, sync shot durations automatically, and render cyber-telemetry benchmark charts.',
     stages: [
       {
-        stage: '1. Script Pacing & Slop Lint',
-        userSays: 'Check narration.md WPM, hook clarity, and generic AI phrasing before building scenes.',
-        pluginRuns: 'yt-research -> vct_research(mode: "script_check", scriptPath: "narration.md")',
-        artifacts: ['Inline JSON analysis (no file written)'],
-      },
-      {
-        stage: '2. Dual Brand Setup',
-        userSays: 'Lock tech-promo (16:9 @ 60fps) for YouTube and shorts-vertical (9:16) for the cutdown.',
+        stage: '1. Brand & Script Authoring',
+        userSays: 'Lock tech-promo (16:9 @ 60fps) + shorts-vertical (9:16), then save structured beats with WPM & cliché checks.',
         pluginRuns:
-          'brand-griller -> vct_brand(action: "init", templateId: "tech-promo") + shorts-vertical profile',
-        artifacts: ['.vct/brand-design-system.json', '.vct/BRAND.md'],
+          'vct_brand(action: "init", templateId: "tech-promo") -> vct_script(action: "save", targetWpm: 155)',
+        artifacts: ['.vct/brand-design-system.json', '.vct/BRAND.md', '.vct/script.json'],
       },
       {
-        stage: '3. Telemetry & Kinetic Routing',
-        userSays: 'Approve the telemetry HUD style and chart/versus shot sequence.',
+        stage: '2. Neural Voiceover & Duration Sync',
+        userSays: 'Synthesize local Audio8_TTS narration (0.6b), generate Whisper captions, and sync storyboard timings.',
         pluginRuns:
-          'vct_route -> hyperframes / remotion (lemo-cyber-telemetry, opus-kinetic-editorial; kinetic-chart, split-versus, quote-card, word-screen)',
-        artifacts: ['.vct/scenes/gemini-explainer.html'],
+          'vct_voiceover(action: "synthesize", modelVariant: "0.6b", targetLufs: -16, autoTranscribe: true, syncStoryboard: true) -> vct_script(action: "to_storyboard")',
+        artifacts: [
+          '.vct/voiceover/voiceover.wav',
+          '.vct/voiceover/captions.srt',
+          '.vct/voiceover/manifest.json',
+          '.vct/storyboard.json',
+        ],
       },
       {
-        stage: '4. Storyboard Gate',
-        userSays: 'Inspect chart legibility and safe margins for both 16:9 and 9:16 stills.',
-        pluginRuns: 'vct_storyboard(action: "save_shots") -> vct_storyboard(action: "contact_sheet")',
-        artifacts: ['.vct/storyboard.json', '.vct/STORYBOARD.md', '.vct/storyboard_contact_sheet.png'],
-      },
-      {
-        stage: '5. Smoke Test -> Render & QA',
-        userSays: 'Run an 8s smoke test, then render the 16:9 master and 9:16 Shorts cutdown.',
+        stage: '3. Telemetry Routing & Storyboard Gate',
+        userSays: 'Approve the telemetry HUD style and inspect chart legibility on the duration-synced contact sheet.',
         pluginRuns:
-          'vct_render(previewSeconds: 8) -> vct_render(outPath: ".vct/renders/gemini-explainer.mp4") -> vct_render(outPath: ".vct/renders/gemini-shorts.mp4", resolution: "1080x1920") -> vct_qa(videoPath: ".vct/renders/gemini-explainer.mp4")',
+          'vct_route -> hyperframes / remotion (lemo-cyber-telemetry, opus-kinetic-editorial) -> vct_storyboard(action: "contact_sheet")',
+        artifacts: ['.vct/scenes/gemini-explainer.html', '.vct/STORYBOARD.md', '.vct/storyboard_contact_sheet.png'],
+      },
+      {
+        stage: '4. Smoke Test -> Auto-Mux Render & QA',
+        userSays: 'Run an 8s smoke test, then render 16:9 + 9:16 with voiceover.wav & captions.srt auto-attached.',
+        pluginRuns:
+          'vct_render(previewSeconds: 8) -> vct_render(outPath: ".vct/renders/gemini-explainer.mp4") -> vct_render(outPath: ".vct/renders/gemini-shorts.mp4", resolution: "1080x1920") -> vct_qa',
         artifacts: [
           '.vct/renders/hyperframes_smoke.mp4',
           '.vct/renders/gemini-explainer.mp4',
@@ -262,11 +257,11 @@ export const EXAMPLE_WORKFLOWS = [
     ],
     revisionExample: {
       timestamp: '0:18',
-      note: 'At 0:18 highlight the 1M context window bar in cyan.',
+      note: 'At 0:18 update the 1M context narration line, re-synth only that beat, and highlight the bar in cyan.',
       pluginAction:
-        'visual-qa-learner patches only the 0:18 kinetic-chart dataset highlight to #24C1E0 cyan, re-renders the affected segment, and persists a chart rule via vct_learn.',
+        'visual-qa-learner calls vct_script(action: "patch_segment", segmentId: "seg_03") and vct_voiceover(action: "synthesize_segment", segmentId: "seg_03") (reusing SHA-256 cached beats for all other segments), highlights the #24C1E0 bar, and persists a rule via vct_learn.',
       learnedRule:
-        'vct_learn(action: "add", scope: "project", category: "layout", timestamp: "0:18", rule: "Highlight flagship context-window bars in brand accent cyan (#24C1E0) with a peak KPI callout badge.")',
+        'vct_learn(action: "add", scope: "project", category: "layout", timestamp: "0:18", rule: "Highlight flagship context-window bars in brand accent cyan (#24C1E0) with synced segment voiceover callouts.")',
     },
   },
 ];

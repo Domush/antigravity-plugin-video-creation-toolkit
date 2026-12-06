@@ -16,10 +16,10 @@ export default function McpToolsSection({ copiedText, onCopy }) {
             Native Model Context Protocol
           </div>
           <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-            The 12 Dedicated MCP Tools
+            The 14 Dedicated MCP Tools
           </h2>
           <p className="text-slate-400 text-sm sm:text-base mt-2">
-            Every tool is registered natively via <code className="text-slate-300">mcp_config.json</code> with strict JSON Schema validation in <code className="text-slate-300">lib/tool-schemas.js</code>.
+            Every tool is registered natively via <code className="text-slate-300">mcp_config.json</code> with strict JSON Schema validation in <code className="text-slate-300">lib/tool-schemas.js</code> and <code className="text-slate-300">lib/tool-schemas-script.js</code>.
           </p>
         </div>
 

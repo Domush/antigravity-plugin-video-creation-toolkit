@@ -53,10 +53,10 @@ export default function PipelineAndSkillsSection() {
                 Antigravity Video Creation Toolkit
               </div>
               <ul className="space-y-3 text-sm text-slate-300">
-                <li>• Locks palette, typography, and pacing into <code className="text-emerald-300">.vct/BRAND.md</code> first.</li>
-                <li>• Inspects labeled storyboard stills &amp; runs 7–10s smoke tests before full encode.</li>
-                <li>• Patches only the target shot and saves dated rules via <code className="text-emerald-300">vct_learn</code>.</li>
-                <li>• Routes across 6 local engines with automatic runtime fallback and JianYing export.</li>
+                <li>• Locks palette, typography, script voice, and TTS cloning profile into <code className="text-emerald-300">.vct/BRAND.md</code> first.</li>
+                <li>• Authors timed scripts (<code className="text-emerald-300">vct_script</code>) &amp; synthesizes local <code className="text-emerald-300">Audio8_TTS</code> voiceovers with Whisper captions.</li>
+                <li>• Inspects storyboard stills, auto-attaches voiceover/captions, &amp; runs 7–10s smoke tests before full encode.</li>
+                <li>• Patches only the target segment/shot (<code className="text-emerald-300">patch_segment</code> / <code className="text-emerald-300">synthesize_segment</code>) and saves rules via <code className="text-emerald-300">vct_learn</code>.</li>
               </ul>
             </div>
           </div>

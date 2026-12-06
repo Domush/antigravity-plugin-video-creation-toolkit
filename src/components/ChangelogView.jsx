@@ -19,30 +19,27 @@ export default function ChangelogView({
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const matchesItem = (item, version) =>
+      !q ||
+      item.title.toLowerCase().includes(q) ||
+      item.desc.toLowerCase().includes(q) ||
+      version.includes(q);
     return changelogData
       .map((rel) => {
         const added =
-          filterType === 'fixed'
+          filterType === 'changed' || filterType === 'fixed'
             ? []
-            : (rel.added || []).filter(
-                (item) =>
-                  !q ||
-                  item.title.toLowerCase().includes(q) ||
-                  item.desc.toLowerCase().includes(q) ||
-                  rel.version.includes(q)
-              );
+            : (rel.added || []).filter((item) => matchesItem(item, rel.version));
+        const changed =
+          filterType === 'added' || filterType === 'fixed'
+            ? []
+            : (rel.changed || []).filter((item) => matchesItem(item, rel.version));
         const fixed =
-          filterType === 'added'
+          filterType === 'added' || filterType === 'changed'
             ? []
-            : (rel.fixed || []).filter(
-                (item) =>
-                  !q ||
-                  item.title.toLowerCase().includes(q) ||
-                  item.desc.toLowerCase().includes(q) ||
-                  rel.version.includes(q)
-              );
-        if (added.length === 0 && fixed.length === 0) return null;
-        return { ...rel, added, fixed };
+            : (rel.fixed || []).filter((item) => matchesItem(item, rel.version));
+        if (added.length === 0 && changed.length === 0 && fixed.length === 0) return null;
+        return { ...rel, added, changed, fixed };
       })
       .filter(Boolean);
   }, [changelogData, search, filterType]);
@@ -95,6 +92,7 @@ export default function ChangelogView({
             {[
               ['all', 'All Types'],
               ['added', 'Added Only'],
+              ['changed', 'Changed Only'],
               ['fixed', 'Fixed Only'],
             ].map(([key, label]) => (
               <button
@@ -165,6 +163,30 @@ export default function ChangelogView({
                     </div>
                     <ul className="space-y-3">
                       {rel.added.map((item) => (
+                        <li
+                          key={item.title}
+                          className="bg-slate-950/60 border border-slate-800/80 rounded-lg p-3.5"
+                        >
+                          <div className="text-sm font-semibold text-white">{item.title}</div>
+                          <p className="text-xs text-slate-400 mt-1 leading-relaxed">{item.desc}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {rel.changed && rel.changed.length > 0 && (
+                  <div className="mb-6 space-y-3">
+                    <div className="flex items-center gap-2">
+                      <span className="bg-indigo-500/10 text-indigo-400 border border-indigo-500/30 px-2 py-0.5 rounded text-[11px] font-mono font-bold uppercase tracking-wider">
+                        Changed
+                      </span>
+                      <span className="text-xs text-slate-400 font-mono">
+                        ({rel.changed.length} updates)
+                      </span>
+                    </div>
+                    <ul className="space-y-3">
+                      {rel.changed.map((item) => (
                         <li
                           key={item.title}
                           className="bg-slate-950/60 border border-slate-800/80 rounded-lg p-3.5"

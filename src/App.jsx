@@ -26,6 +26,7 @@ function parseMarkdownToChangelog(markdown) {
         date: verMatch[2].trim(),
         isLatest: releases.length === 0,
         added: [],
+        changed: [],
         fixed: [],
       };
       mode = null;
@@ -34,6 +35,10 @@ function parseMarkdownToChangelog(markdown) {
     if (!current) continue;
     if (/^###\s+Added/i.test(line)) {
       mode = 'added';
+      continue;
+    }
+    if (/^###\s+Changed/i.test(line)) {
+      mode = 'changed';
       continue;
     }
     if (/^###\s+Fixed/i.test(line)) {

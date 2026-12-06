@@ -44,7 +44,7 @@ export default function InstallAndFaqSection({ copiedText, onCopy }) {
               Install in 15 Seconds
             </h2>
             <p className="text-slate-400 text-sm sm:text-base mt-2">
-              Requires Node.js 22+ and FFmpeg. Optional Python packages (<code className="text-slate-300">faster-whisper</code>, <code className="text-slate-300">librosa</code>, <code className="text-slate-300">yt-dlp</code>) unlock speech rough cuts, beat sync, and YouTube research.
+              Requires Node.js 22+ and FFmpeg. Optional Python packages (<code className="text-slate-300">faster-whisper</code>, <code className="text-slate-300">librosa</code>, <code className="text-slate-300">yt-dlp</code>) and local <code className="text-slate-300">Audio8_TTS</code> unlock speech rough cuts, neural voiceovers, beat sync, and YouTube research.
             </p>
 
             <div className="inline-flex bg-slate-900 p-1 rounded-xl border border-slate-800 text-xs font-mono mt-6">
@@ -180,6 +180,14 @@ export default function InstallAndFaqSection({ copiedText, onCopy }) {
                   <div className="font-mono text-slate-400 mb-1.5">Python AI Stack (Whisper + librosa + yt-dlp)</div>
                   <CopyCommandBox
                     cmd="pip install faster-whisper librosa yt-dlp opencv-python pillow"
+                    copiedText={copiedText}
+                    onCopy={onCopy}
+                  />
+                </div>
+                <div>
+                  <div className="font-mono text-slate-400 mb-1.5">Local Neural Voiceovers (Audio8_TTS Isolated ONNX)</div>
+                  <CopyCommandBox
+                    cmd='vct_voiceover({ action: "setup", modelVariant: "0.6b", runtime: "onnx" })'
                     copiedText={copiedText}
                     onCopy={onCopy}
                   />
