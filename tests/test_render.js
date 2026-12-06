@@ -185,8 +185,18 @@ test("lib/render-adapters.js - builds deterministic plans for all 6 engines and 
       previewSeconds: 6, platform: "win32"
     });
     assert.equal(hfPlan.command, "npx.cmd");
-    assert.deepEqual(hfPlan.args.slice(0, 3), ["--no-install", "hyperframes", "render"]);
-    assert.ok(hfPlan.args.includes("--duration") && hfPlan.args.includes("6"));
+    assert.deepEqual(hfPlan.args, ["--no-install", "hyperframes", "render", "--output", path.join(worktree, "out", "hf.mp4"), "--fps", "30", "--resolution", "landscape", "--start", "0", "--end", "6", fixtures.hfDir]);
+    for (const f of ["--width", "--height", "--duration"]) assert.equal(hfPlan.args.includes(f), false);
+    const hfComp = path.join(fixtures.hfDir, "compositions", "intro.html");
+    fs.mkdirSync(path.dirname(hfComp), { recursive: true });
+    fs.writeFileSync(hfComp, "<html></html>", "utf8");
+    const hfHtml = buildRenderPlan({
+      engine: "hyperframes", cwd: worktree, entry: "hf_project/compositions/intro.html",
+      outPath: "out/hf-comp.mp4", resolution: "1280x720", durationSec: 9, platform: "linux"
+    });
+    assert.equal(hfHtml.command, "npx");
+    assert.deepEqual(hfHtml.args, ["--no-install", "hyperframes", "render", "-c", "compositions/intro.html", "--output", path.join(worktree, "out", "hf-comp.mp4"), "--fps", "30", "--start", "0", "--end", "9", fixtures.hfDir]);
+    assert.equal(hfHtml.args.includes("--resolution"), false);
 
     const remPlan = buildRenderPlan({
       engine: "remotion", cwd: worktree, entry: "Root.tsx", composition: "HeroPromo",
@@ -248,6 +258,7 @@ test("lib/render-adapters.js - builds deterministic plans for all 6 engines and 
       { engine: "ffmpeg", entry: "clipA.mp4", outPath: "o.mp4", audioPath: 42 },
       { engine: "ffmpeg", entry: "clipA.mp4", outPath: "o.mp4", captionsPath: [] },
       { engine: "p5", entry: "clipA.mp4", outPath: "o.mp4" },
+      { engine: "hyperframes", entry: "clipA.mp4", outPath: "o.mp4" },
       { engine: "blender", entry: "clipA.mp4", outPath: "o.mp4" }
     ]) {
       assert.throws(() => buildRenderPlan({ cwd: worktree, ...bad }), TypeError);

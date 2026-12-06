@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { createFakeFfmpegShims, MINIMAL_PNG } from "./helpers/fake_ffmpeg.js";
+import { captureHtmlWithBrowser, parseViewport } from "../tools/node/browser_capture.mjs";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "..");
 const CONTACT_SHEET_SCRIPT = path.join(REPO_ROOT, "tools", "node", "contact_sheet.mjs");
@@ -53,23 +54,30 @@ test("contact_sheet.mjs - CLI validation errors (columns, rows, tile-width, inte
       [["--tile-width", "119"], /Invalid --tile-width/],
       [["--tile-width", "961"], /Invalid --tile-width/],
       [["--interval", "0"], /Invalid --interval/],
-      [["--interval=-1.5"], /Invalid --interval/]
+      [["--interval=-1.5"], /Invalid --interval/],
+      [["--timestamp=-1"], /Invalid --timestamp/],
+      [["--timestamp", "2abc"], /Invalid --timestamp/],
+      [["--timestamp", ""], /Invalid --timestamp/],
+      [["--viewport", "bad"], /Invalid --viewport/],
+      [["--viewport", "63x1080"], /Invalid --viewport/]
     ]) {
       const badRun = runNodeCli(CONTACT_SHEET_SCRIPT, ["--shots-json", emptyShotsJson, "--out", outPng, ...cliFlags]);
       assert.notEqual(badRun.status, 0);
       assert.match(badRun.stderr, errRe);
     }
 
-    const ambiguousInterval = runNodeCli(CONTACT_SHEET_SCRIPT, [
-      "--shots-json",
-      emptyShotsJson,
-      "--out",
-      outPng,
-      "--interval",
-      "-1.5"
-    ]);
-    assert.notEqual(ambiguousInterval.status, 0);
-    assert.match(ambiguousInterval.stderr, /Option '--interval' argument is ambiguous/);
+    for (const [flagName, flagVal] of [["--interval", "-1.5"], ["--timestamp", "-1"]]) {
+      const ambiguousRun = runNodeCli(CONTACT_SHEET_SCRIPT, [
+        "--shots-json",
+        emptyShotsJson,
+        "--out",
+        outPng,
+        flagName,
+        flagVal
+      ]);
+      assert.notEqual(ambiguousRun.status, 0);
+      assert.match(ambiguousRun.stderr, new RegExp(`Option '${flagName}' argument is ambiguous`));
+    }
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
@@ -133,6 +141,19 @@ test("contact_sheet.mjs - missing htmlPath and invalid shot.url protocol fail fa
     assert.notEqual(urlFail.status, 0);
     assert.match(urlFail.stderr, /has invalid url:/);
     assert.deepEqual(fs.readdirSync(stillsDir), []);
+
+    for (const [badShot, errRe] of [
+      [{ title: "Neg TS", timestampSec: -1 }, /Shot #01 timestampSec must be a non-negative number/],
+      [{ title: "Bad VP", viewport: "bad" }, /Invalid --viewport "bad"/]
+    ]) {
+      const badShotJson = path.join(tmpRoot, "bad_shot.json");
+      fs.writeFileSync(badShotJson, JSON.stringify({ shots: [badShot] }), "utf8");
+      const shotFail = runNodeCli(CONTACT_SHEET_SCRIPT, [
+        "--shots-json", badShotJson, "--stills-dir", stillsDir, "--out", outPng
+      ]);
+      assert.notEqual(shotFail.status, 0);
+      assert.match(shotFail.stderr, errRe);
+    }
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
@@ -402,6 +423,76 @@ test("style_probe.mjs - deterministic FFmpeg/FFprobe shims audio-only rejection,
     assert.equal(invocations.filter((c) => c.tool === "ffprobe").length, 4);
     assert.equal(invocations.filter((c) => c.tool === "ffmpeg" && c.args.includes("volumedetect")).length, 1);
   } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test("browser_capture.mjs - parseViewport bounds, composition viewport override, seek-script execution, and negative paths", async () => {
+  assert.equal(parseViewport(undefined), null);
+  assert.equal(parseViewport(null), null);
+  assert.equal(parseViewport("   "), null);
+  assert.deepEqual(parseViewport(" 1080x1920 "), { width: 1080, height: 1920 });
+  assert.deepEqual(parseViewport("64X64"), { width: 64, height: 64 });
+  assert.deepEqual(parseViewport("16384x16384"), { width: 16384, height: 16384 });
+  for (const bad of ["bad", "1080", "63x1080", "1080x63", "16385x1080", "1080x16385", "1080x1920px"]) {
+    assert.throws(() => parseViewport(bad), (e) => e instanceof TypeError && /Invalid --viewport/.test(e.message));
+  }
+
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-bc-"));
+  const prevDoc = Object.getOwnPropertyDescriptor(globalThis, "document");
+  const prevWin = Object.getOwnPropertyDescriptor(globalThis, "window");
+  const prevRaf = Object.getOwnPropertyDescriptor(globalThis, "requestAnimationFrame");
+  try {
+    const htmlFile = path.join(tmpRoot, "comp.html");
+    const outPng = path.join(tmpRoot, "shot.png");
+    const pwModule = path.join(tmpRoot, "pw_mock.mjs");
+    fs.writeFileSync(htmlFile, "<html><body></body></html>", "utf8");
+    const events = { viewports: [], seekArgs: [], hfSeeks: [], tlCalls: [], closed: false };
+    globalThis.__vctTestCapture = { events, png: MINIMAL_PNG };
+    fs.writeFileSync(pwModule, [
+      'import fs from "node:fs";',
+      "export const chromium = { async launch() { return { async newPage(opts) { globalThis.__vctTestCapture.events.viewports.push(opts.viewport);",
+      "  return { async goto() {}, async setViewportSize(vp) { globalThis.__vctTestCapture.events.viewports.push(vp); },",
+      "    async evaluate(fn, arg) { return await fn(arg); },",
+      "    async screenshot({ path: p }) { fs.writeFileSync(p, globalThis.__vctTestCapture.png); } }; },",
+      "  async close() { globalThis.__vctTestCapture.events.closed = true; } }; } };"
+    ].join("\n"), "utf8");
+
+    const attrs = { "data-width": "720", "data-height": "1280", "data-fps": "60" };
+    globalThis.document = {
+      querySelector: (sel) => (sel === "[data-composition-id]" ? { getAttribute: (k) => attrs[k] ?? null } : null),
+      fonts: { ready: Promise.resolve() }
+    };
+    globalThis.window = {
+      __VCT_ADVANCE_FRAME: async (frame, ts, fps) => { events.seekArgs.push({ frame, ts, fps }); },
+      __timelines: [
+        { pause: (t, s) => events.tlCalls.push(["pause", t, s]) },
+        { seek: (t) => events.tlCalls.push(["seek", t]) }
+      ],
+      __hf: { seek: async (t) => { events.hfSeeks.push(t); } }
+    };
+    globalThis.requestAnimationFrame = (cb) => { cb(0); return 1; };
+
+    await captureHtmlWithBrowser({ target: htmlFile, outPng, playwrightModule: pwModule, width: 1080, height: 1920, timestampSec: 1.5 });
+    assert.deepEqual(events.viewports, [{ width: 1080, height: 1920 }, { width: 720, height: 1280 }]);
+    assert.deepEqual(events.seekArgs, [{ frame: 90, ts: 1.5, fps: 60 }]);
+    assert.deepEqual(events.tlCalls, [["pause", 1.5, false], ["seek", 1.5]]);
+    assert.deepEqual(events.hfSeeks, [1.5]);
+    assert.equal(events.closed, true);
+    assert.equal(fs.existsSync(outPng), true);
+
+    await captureHtmlWithBrowser({ target: htmlFile, outPng, playwrightModule: pwModule, timestampSec: -1 });
+    assert.equal(events.seekArgs.length, 1);
+
+    await assert.rejects(() => captureHtmlWithBrowser({ target: path.join(tmpRoot, "missing.html"), outPng }), /HTML shot file not found/);
+    await assert.rejects(() => captureHtmlWithBrowser({ target: "ftp://example.com/a.html", outPng }), /Unsupported URL protocol/);
+    await assert.rejects(() => captureHtmlWithBrowser({ target: htmlFile, outPng, browserBin: path.join(tmpRoot, "no-chrome") }), /requires Chrome\/Edge or workspace Playwright/);
+  } finally {
+    delete globalThis.__vctTestCapture;
+    for (const [key, desc] of [["document", prevDoc], ["window", prevWin], ["requestAnimationFrame", prevRaf]]) {
+      if (desc) Object.defineProperty(globalThis, key, desc);
+      else Reflect.deleteProperty(globalThis, key);
+    }
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
 });

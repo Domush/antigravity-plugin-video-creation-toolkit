@@ -300,6 +300,7 @@ test("lib/tools-media.js - vct_storyboard stills vs contact_sheet, cwd forwardin
     assert.equal(capturedCalls[0].opts.cwd, ctx.worktree);
     assert.equal(capturedCalls[0].args.includes("--out"), false);
     assert.equal(capturedCalls[0].args[capturedCalls[0].args.indexOf("--mode") + 1], "stills");
+    assert.equal(capturedCalls[0].args[capturedCalls[0].args.indexOf("--viewport") + 1], "1920x1080");
 
     const sheetRes = await ctx.tools.vct_storyboard({
       action: "contact_sheet",
@@ -310,6 +311,17 @@ test("lib/tools-media.js - vct_storyboard stills vs contact_sheet, cwd forwardin
     assert.equal(sheetRes.sheetPath, path.join(ctx.worktree, ".vct", "storyboard_contact_sheet.png"));
     assert.equal(capturedCalls[1].opts.cwd, ctx.worktree);
     assert.equal(capturedCalls[1].args.includes("--out"), true);
+    assert.equal(capturedCalls[1].args[capturedCalls[1].args.indexOf("--viewport") + 1], "1920x1080");
+
+    await ctx.tools.vct_brand({ action: "init", templateId: "neutral", config: { resolution: "1080x1920" } });
+    await ctx.tools.vct_storyboard({
+      action: "contact_sheet",
+      mode: "contact_sheet",
+      shots: [{ title: "Brand Viewport Shot", durationSec: 2 }]
+    });
+    const vpIdx = capturedCalls[2].args.indexOf("--viewport");
+    assert.notEqual(vpIdx, -1);
+    assert.equal(capturedCalls[2].args[vpIdx + 1], "1080x1920");
   } finally {
     ctx.cleanup();
   }

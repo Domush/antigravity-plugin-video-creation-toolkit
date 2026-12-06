@@ -2,9 +2,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFile } from "node:child_process";
-import { pathToFileURL } from "node:url";
 import { parseArgs, promisify } from "node:util";
 import { resolveExecInvocation } from "../../lib/doctor.js";
+import { captureHtmlWithBrowser, parseViewport } from "./browser_capture.mjs";
 
 const execFileAsync = promisify(execFile);
 
@@ -56,63 +56,6 @@ async function runExec(bin, args, timeoutMs = 120000) {
       throw new Error(`Required binary "${bin}" was not found in PATH.`);
     }
     throw new Error(`${bin} failed: ${err?.stderr?.trim() || err?.message || "unknown error"}`);
-  }
-}
-
-async function captureHtmlWithBrowser({ target, outPng, browserBin, playwrightModule, width = 1280, height = 720 }) {
-  let targetUrl;
-  if (/^(https?|file):\/\//i.test(target)) {
-    const parsed = new URL(target);
-    if (!["http:", "https:", "file:"].includes(parsed.protocol)) {
-      throw new Error(`Unsupported URL protocol "${parsed.protocol}" for shot target: ${target}`);
-    }
-    targetUrl = parsed.href;
-  } else {
-    const resolvedTarget = path.resolve(target);
-    if (!fs.existsSync(resolvedTarget) || !fs.statSync(resolvedTarget).isFile()) {
-      throw new Error(`HTML shot file not found: ${resolvedTarget}`);
-    }
-    targetUrl = pathToFileURL(resolvedTarget).href;
-  }
-
-  if (playwrightModule && fs.existsSync(playwrightModule)) {
-    const pw = await import(pathToFileURL(path.resolve(playwrightModule)).href);
-    const chromium = pw.chromium || pw.default?.chromium;
-    if (chromium) {
-      const browser = await chromium.launch({ headless: true });
-      try {
-        const page = await browser.newPage({ viewport: { width, height } });
-        await page.goto(targetUrl, { waitUntil: "networkidle", timeout: 30000 });
-        await page.screenshot({ path: outPng });
-      } finally {
-        await browser.close();
-      }
-      return;
-    }
-  }
-
-  if (!browserBin || !fs.existsSync(browserBin)) {
-    throw new Error(
-      `HTML/URL shot capture requires Chrome/Edge or workspace Playwright (no browser binary found for "${target}").`
-    );
-  }
-
-  await runExec(
-    browserBin,
-    [
-      "--headless=new",
-      "--disable-gpu",
-      "--hide-scrollbars",
-      "--no-first-run",
-      "--no-default-browser-check",
-      `--window-size=${width},${height}`,
-      `--screenshot=${path.resolve(outPng)}`,
-      targetUrl
-    ],
-    45000
-  );
-  if (!fs.existsSync(outPng)) {
-    throw new Error(`Browser screenshot did not produce output file: ${outPng}`);
   }
 }
 
@@ -185,6 +128,13 @@ async function runVideoContactSheet({ videoPath, outPath, stillsDir, mode, inter
   };
 }
 
+function parseExplicitViewport(raw) {
+  if (typeof raw !== "string" || raw.trim() === "") {
+    throw new TypeError(`Invalid --viewport "${String(raw)}". Expected WxH (e.g. 1920x1080).`);
+  }
+  return parseViewport(raw);
+}
+
 function resolveAssetPath(assetPath, fallbackDir) {
   if (path.isAbsolute(assetPath)) return assetPath;
   const cwdCandidate = path.resolve(assetPath);
@@ -203,12 +153,26 @@ async function renderShotStill({
   ffmpegBin,
   browserBin,
   playwrightModule,
-  fontOpt
+  fontOpt,
+  viewport = null,
+  defaultTimestampSec = null
 }) {
   const shotId = String(shot.index ?? idx + 1).padStart(2, "0");
   const rawPath = path.join(stillsDir, `_raw_shot_${shotId}.png`);
   const finalPath = path.join(stillsDir, `shot_${shotId}.png`);
   const tempFiles = [rawPath];
+
+  if (shot.timestampSec !== undefined && shot.timestampSec !== null) {
+    if (typeof shot.timestampSec !== "number" || !Number.isFinite(shot.timestampSec) || shot.timestampSec < 0) {
+      throw new Error(`Shot #${shotId} timestampSec must be a non-negative number.`);
+    }
+  }
+  const htmlTimestampSec =
+    typeof shot.timestampSec === "number" && Number.isFinite(shot.timestampSec) && shot.timestampSec >= 0
+      ? shot.timestampSec
+      : defaultTimestampSec;
+  const shotViewport =
+    shot.viewport !== undefined && shot.viewport !== null ? parseExplicitViewport(shot.viewport) : viewport;
 
   const writeTempText = (suffix, content) => {
     const txtPath = path.join(stillsDir, `_txt_${shotId}_${suffix}.txt`);
@@ -241,7 +205,10 @@ async function renderShotStill({
         target,
         outPng: rawPath,
         browserBin,
-        playwrightModule
+        playwrightModule,
+        width: shotViewport?.width,
+        height: shotViewport?.height,
+        timestampSec: htmlTimestampSec
       });
     } else if (shot.url) {
       let parsedUrl;
@@ -259,7 +226,10 @@ async function renderShotStill({
         target: parsedUrl.href,
         outPng: rawPath,
         browserBin,
-        playwrightModule
+        playwrightModule,
+        width: shotViewport?.width,
+        height: shotViewport?.height,
+        timestampSec: htmlTimestampSec
       });
     } else {
       const titleFile = writeTempText("title", (shot.title || `Shot ${shotId}`).slice(0, 32));
@@ -301,7 +271,9 @@ async function runShotsContactSheet({
   tileWidth,
   ffmpegBin,
   browserBin,
-  playwrightModule
+  playwrightModule,
+  viewport = null,
+  defaultTimestampSec = null
 }) {
   const resolvedJson = path.resolve(shotsJsonPath);
   if (!fs.existsSync(resolvedJson) || !fs.statSync(resolvedJson).isFile()) {
@@ -337,7 +309,9 @@ async function runShotsContactSheet({
       ffmpegBin,
       browserBin,
       playwrightModule,
-      fontOpt
+      fontOpt,
+      viewport,
+      defaultTimestampSec
     });
     stillPaths.push(still);
     cumSec += Number.isFinite(shot.durationSec) && shot.durationSec > 0 ? shot.durationSec : 3;
@@ -397,6 +371,8 @@ async function main() {
       columns: { type: "string", default: "4" },
       rows: { type: "string", default: "3" },
       "tile-width": { type: "string", default: "320" },
+      timestamp: { type: "string" },
+      viewport: { type: "string" },
       ffmpeg: { type: "string", default: "ffmpeg" },
       browser: { type: "string", default: "" },
       "playwright-module": { type: "string", default: "" }
@@ -424,6 +400,17 @@ async function main() {
   if (!Number.isSafeInteger(tileWidth) || tileWidth < 120 || tileWidth > 960) throw new Error("Invalid --tile-width");
   if (!Number.isFinite(interval) || interval <= 0) throw new Error("Invalid --interval");
 
+  let defaultTimestampSec = null;
+  if (values.timestamp !== undefined) {
+    const trimmedTs = values.timestamp.trim();
+    const parsedTs = trimmedTs === "" ? Number.NaN : Number(trimmedTs);
+    if (!Number.isFinite(parsedTs) || parsedTs < 0) {
+      throw new Error(`Invalid --timestamp "${values.timestamp}". Expected a non-negative number.`);
+    }
+    defaultTimestampSec = parsedTs;
+  }
+  const viewport = values.viewport !== undefined ? parseExplicitViewport(values.viewport) : null;
+
   let result;
   if (values["shots-json"]) {
     result = await runShotsContactSheet({
@@ -436,7 +423,9 @@ async function main() {
       tileWidth,
       ffmpegBin: values.ffmpeg,
       browserBin: values.browser,
-      playwrightModule: values["playwright-module"]
+      playwrightModule: values["playwright-module"],
+      viewport,
+      defaultTimestampSec
     });
   } else if (values.video) {
     result = await runVideoContactSheet({
