@@ -10,6 +10,8 @@
 
 > **Status (`v0.2.1`):** Environment diagnostics, workspace brand management, channel and script research, brand-aware script authoring, local neural voiceover synthesis with zero-shot voice cloning and isolated ONNX runtime support, local speech transcription and rough-cut detection, audio beat analysis, curated style and shot presets, smart engine routing, storyboard stills and contact sheets, multi-engine rendering with editor draft export, media inspection, quality checks, learned editing rules, guided production workflows, automatic safety guardrails, and the interactive studio preview pane are active.
 
+<img width="1047" height="973" alt="image_0c487c13d20e2d1f" src="https://github.com/user-attachments/assets/4949bf55-aa0f-4bab-a8d5-265f32c0615a" />
+
 ---
 
 ## Quick Install
@@ -54,6 +56,8 @@ Restart or open the **Google Antigravity App**, and Video Creation Toolkit loads
 │    • Per-shot stills before render + dated rules from user feedback   │
 └──────────────────────────────────────────────────────────────────────┘
 ```
+
+<img width="1030" height="858" alt="image_f050786572897334" src="https://github.com/user-attachments/assets/58d4f5df-99ee-4ad6-a82d-b4d4597d8958" />
 
 ---
 
