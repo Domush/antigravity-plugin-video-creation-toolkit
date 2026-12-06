@@ -5,6 +5,12 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Validate tests and release notes without publishing'
+        type: boolean
+        required: false
+        default: true
 
 jobs:
   publish-to-npm:
@@ -30,28 +36,47 @@ jobs:
       - name: Check npm version
         run: npm --version
 
-      - name: Publish to npm
-        run: npm publish --access public --provenance
-
-      - name: Extract Release Notes from CHANGELOG.md
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Validate Version Parity and Extract Release Notes
         run: |
           node -e '
             const fs = require("fs");
-            const version = process.env.GITHUB_REF_NAME.replace(/^v/, "");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const plugin = JSON.parse(fs.readFileSync("plugin.json", "utf8"));
+            const pkgVersion = typeof pkg.version === "string" ? pkg.version.trim() : "";
+            const pluginVersion = typeof plugin.version === "string" ? plugin.version.trim() : "";
+            if (!pkgVersion || !pluginVersion) {
+              console.error("Error: package.json and plugin.json must both declare a non-empty version.");
+              process.exit(1);
+            }
+            if (pkgVersion !== pluginVersion) {
+              console.error(`Error: Version mismatch between package.json (${pkgVersion}) and plugin.json (${pluginVersion}).`);
+              process.exit(1);
+            }
+            if (process.env.GITHUB_REF && process.env.GITHUB_REF.startsWith("refs/tags/")) {
+              const expectedTag = `v${pkgVersion}`;
+              if (process.env.GITHUB_REF_NAME !== expectedTag) {
+                console.error(`Error: Tag ${process.env.GITHUB_REF_NAME} does not match expected ${expectedTag} (package.json/plugin.json).`);
+                process.exit(1);
+              }
+            }
             const changelog = fs.readFileSync("CHANGELOG.md", "utf8");
-            const escaped = version.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const escaped = pkgVersion.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
             const match = changelog.match(new RegExp(`^## \\[${escaped}\\][^\\r\\n]*\\r?\\n([\\s\\S]*?)(?=\\r?\\n## \\[|(?![\\s\\S]))`, "m"));
             if (!match || !match[1].trim()) {
-              console.error(`Error: No CHANGELOG.md entry found for version ${version}`);
+              console.error(`Error: No non-empty CHANGELOG.md entry found for version ${pkgVersion}`);
               process.exit(1);
             }
             fs.writeFileSync("release_notes.md", match[1].trim() + "\n", "utf8");
+            console.log(`Validated v${pkgVersion} parity and extracted release_notes.md (${match[1].trim().length} chars).`);
           '
+
+      - name: Publish to npm
+        if: startsWith(github.ref, 'refs/tags/') && (github.event_name != 'workflow_dispatch' || !inputs.dry_run)
+        run: npm publish --access public --provenance
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') && (github.event_name != 'workflow_dispatch' || !inputs.dry_run)
         with:
           name: ${{ github.ref_name }}
           body_path: release_notes.md

@@ -3,7 +3,7 @@
 **Date:** 2026-12-05  
 **Plugin ID:** `video-creation-toolkit` (`antigravity-plugin-video-creation-toolkit`)  
 **MCP Server Key:** `mcpServers.vct` (`vct_*` tools)  
-**Status:** Phases 0–6 Complete (`plugin.json`, CLI, `mcpServers.vct`, `config.js`, `store.js`, `doctor.js`, `research.js`, `media.js`, `presets/`, `presets.js`, `router.js`, `render-adapters.js`, `jianying.js`, `studio-state.js`, modularized `tools*.js`, `format*.js`, `tools/python/*`, `tools/node/*`, `rules/AGENTS.md`, 6 `skills/*/SKILL.md`, `hooks.json`, `hooks/*.js`, `sidecars/studio/*`, and test suites) → Phase 7 Verification & Release Readiness Below
+**Status:** Phases 0–7 Complete (v0.1.0 Release Ready) (`plugin.json`, CLI, `mcpServers.vct`, `config.js`, `store.js`, `doctor.js`, `research.js`, `media.js`, `presets/`, `presets.js`, `router.js`, `render-adapters.js`, `jianying.js`, `studio-state.js`, modularized `tools*.js`, `format*.js`, `tools/python/*`, `tools/node/*`, `rules/AGENTS.md`, 6 `skills/*/SKILL.md`, `hooks.json`, `hooks/*.js`, `sidecars/studio/*`, and test suites)
 
 ---
 
@@ -93,7 +93,7 @@ antigravity-plugin-video-creation-toolkit/
 ├── package.json                   # [DONE]
 ├── plugin.json                    # [DONE]
 ├── README.md                      # [DONE]
-└── server.js                      # [FRAMED] CLI entry + Phase 2 stdio JSON-RPC 2.0 MCP server
+└── server.js                      # CLI entry + stdio JSON-RPC 2.0 MCP server
 ```
 
 ---

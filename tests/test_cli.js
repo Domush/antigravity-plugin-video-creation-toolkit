@@ -269,3 +269,107 @@ test("repo bundle validates and executes server.js CLI end-to-end", () => {
   assert.equal(verRun.status, 0);
   assert.equal(verRun.stdout.trim(), `antigravity-plugin-video-creation-toolkit v${ver}`);
 });
+
+test("release-readiness (DEF-01): package.json bin matches package name and files covers required CLI bundle entries", () => {
+  const repoRoot = path.resolve(import.meta.dirname, "..");
+  const packageJson = JSON.parse(fs.readFileSync(path.join(repoRoot, "package.json"), "utf8"));
+
+  assert.equal(packageJson.name, "antigravity-plugin-video-creation-toolkit");
+  assert.equal(typeof packageJson.bin, "object");
+  assert.notEqual(packageJson.bin, null);
+  assert.equal(Array.isArray(packageJson.bin), false);
+  assert.equal(packageJson.bin["antigravity-plugin-video-creation-toolkit"], "server.js");
+  assert.equal(packageJson.bin[packageJson.name], "server.js");
+  assert.equal(fs.statSync(path.join(repoRoot, packageJson.bin[packageJson.name])).isFile(), true);
+
+  assert.equal(Array.isArray(packageJson.files), true);
+  const filesSet = new Set(
+    packageJson.files.map((entry) => entry.replace(/^\.\//, "").replace(/\/+$/, ""))
+  );
+  assert.equal(filesSet.has("!package.json"), false);
+
+  const isCoveredByFiles = (entry) => {
+    if (filesSet.has(entry)) return true;
+    const parts = entry.split("/");
+    for (let i = 1; i < parts.length; i += 1) {
+      if (filesSet.has(parts.slice(0, i).join("/"))) return true;
+    }
+    return false;
+  };
+
+  // npm implicitly includes package.json in tarballs; every other REQUIRED_FILE and REQUIRED_DIR must be in files.
+  for (const reqFile of REQUIRED_FILES) {
+    assert.equal(fs.statSync(path.join(repoRoot, reqFile)).isFile(), true);
+    if (reqFile === "package.json") continue;
+    assert.equal(
+      isCoveredByFiles(reqFile),
+      true,
+      `REQUIRED_FILES entry "${reqFile}" must be covered by package.json files`
+    );
+  }
+
+  for (const reqDir of REQUIRED_DIRS) {
+    assert.equal(fs.statSync(path.join(repoRoot, reqDir)).isDirectory(), true);
+    assert.equal(
+      isCoveredByFiles(reqDir),
+      true,
+      `REQUIRED_DIRS entry "${reqDir}" must be covered by package.json files`
+    );
+  }
+});
+
+test("release-readiness (DEF-05): install skips nested node_modules and __pycache__ directories in required dirs", () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-cli-filter-"));
+  try {
+    const bundleDir = createFakeBundle(path.join(tmpRoot, "bundle"), "0.1.0");
+    const tmpWorkspace = path.join(tmpRoot, "workspace");
+    fs.mkdirSync(tmpWorkspace, { recursive: true });
+
+    const nestedSidecarNodeModules = path.join(bundleDir, "sidecars", "hyperframes", "node_modules", "fake-pkg");
+    const directToolsNodeModules = path.join(bundleDir, "tools", "node_modules", "dep");
+    const nestedLibPycache = path.join(bundleDir, "lib", "sub", "__pycache__");
+    const directToolsPycache = path.join(bundleDir, "tools", "__pycache__");
+    for (const dir of [nestedSidecarNodeModules, directToolsNodeModules, nestedLibPycache, directToolsPycache]) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    fs.writeFileSync(path.join(nestedSidecarNodeModules, "index.js"), "module.exports = {};", "utf8");
+    fs.writeFileSync(path.join(directToolsNodeModules, "dep.js"), "export default 1;", "utf8");
+    fs.writeFileSync(path.join(nestedLibPycache, "helper.cpython-312.pyc"), "bytecode", "utf8");
+    fs.writeFileSync(path.join(directToolsPycache, "tool.cpython-312.pyo"), "bytecode", "utf8");
+    fs.writeFileSync(path.join(bundleDir, "tools", "stale.pyc"), "bytecode", "utf8");
+    fs.writeFileSync(path.join(bundleDir, "tools", "stale.pyo"), "bytecode", "utf8");
+
+    fs.mkdirSync(path.join(bundleDir, "sidecars", "hyperframes"), { recursive: true });
+    fs.mkdirSync(path.join(bundleDir, "tools", "sub"), { recursive: true });
+    fs.writeFileSync(path.join(bundleDir, "sidecars", "hyperframes", "index.mjs"), "export const ok = true;", "utf8");
+    fs.writeFileSync(path.join(bundleDir, "tools", "sub", "script.py"), "print('ok')", "utf8");
+    fs.writeFileSync(path.join(bundleDir, "tools", "node_modules_readme.txt"), "keep-boundary", "utf8");
+
+    const inst = execCli({
+      argv: ["install", "--workspace"],
+      rootDir: bundleDir,
+      cwd: tmpWorkspace,
+      env: {}
+    });
+    assert.deepEqual(inst.res, { handled: true, exitCode: 0 });
+    assert.equal(inst.err, "");
+
+    const wsTarget = path.join(tmpWorkspace, ".gemini", "plugins", PLUGIN_DIR_NAME);
+    assert.equal(fs.existsSync(path.join(wsTarget, "sidecars", "hyperframes", "node_modules")), false);
+    assert.equal(fs.existsSync(path.join(wsTarget, "tools", "node_modules")), false);
+    assert.equal(fs.existsSync(path.join(wsTarget, "lib", "sub", "__pycache__")), false);
+    assert.equal(fs.existsSync(path.join(wsTarget, "tools", "__pycache__")), false);
+    assert.equal(fs.existsSync(path.join(wsTarget, "tools", "stale.pyc")), false);
+    assert.equal(fs.existsSync(path.join(wsTarget, "tools", "stale.pyo")), false);
+
+    assert.equal(
+      fs.readFileSync(path.join(wsTarget, "sidecars", "hyperframes", "index.mjs"), "utf8"),
+      "export const ok = true;"
+    );
+    assert.equal(fs.readFileSync(path.join(wsTarget, "tools", "sub", "script.py"), "utf8"), "print('ok')");
+    assert.equal(fs.readFileSync(path.join(wsTarget, "tools", "node_modules_readme.txt"), "utf8"), "keep-boundary");
+    assert.equal(fs.readFileSync(path.join(wsTarget, "tools", "marker.txt"), "utf8"), "dir:tools");
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
