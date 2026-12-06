@@ -178,6 +178,7 @@ function createStudioHandlers({ store, defaultWorkspace, lockWorkspace, doctorRu
     "/index.html": { file: path.join(__dirname, "index.html"), contentType: "text/html; charset=utf-8", headers: HTML_SECURITY_HEADERS },
     "/styles.css": { file: path.join(__dirname, "styles.css"), contentType: "text/css; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/lightbox.js": { file: path.join(__dirname, "lightbox.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
+    "/overview-view.js": { file: path.join(__dirname, "overview-view.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/jobs-view.js": { file: path.join(__dirname, "jobs-view.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/script-view.js": { file: path.join(__dirname, "script-view.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/app.js": { file: path.join(__dirname, "app.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },

@@ -157,6 +157,10 @@
     }
   }
 
+  function onModalClick(e) {
+    if (e.target === e.currentTarget) close();
+  }
+
   function init() {
     if (initialized) return;
     const { modal, prevBtn, nextBtn, closeBtn } = getEls();
@@ -166,15 +170,20 @@
     prevBtn?.addEventListener("click", prev);
     nextBtn?.addEventListener("click", next);
     closeBtn?.addEventListener("click", close);
-    modal.addEventListener("click", (e) => {
-      if (e.target === e.currentTarget) close();
-    });
+    modal.addEventListener("click", onModalClick);
   }
 
   function destroy() {
     close();
+    const { modal, prevBtn, nextBtn, closeBtn } = getEls();
+    prevBtn?.removeEventListener("click", prev);
+    nextBtn?.removeEventListener("click", next);
+    closeBtn?.removeEventListener("click", close);
+    modal?.removeEventListener("click", onModalClick);
+    initialized = false;
     galleryItems = [];
     activeItems = [];
+    currentIndex = 0;
   }
 
   window.VctStudioLightbox = {

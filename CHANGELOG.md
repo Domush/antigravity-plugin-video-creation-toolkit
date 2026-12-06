@@ -2,6 +2,11 @@
 
 All notable changes to `antigravity-plugin-video-creation-toolkit` will be documented in this file.
 
+## [0.2.1] - 2026-12-06
+
+### Fixed
+- **Studio Preview Header & Panel Responsiveness**: Stopped background status updates from flickering the Refresh and Run Doctor header buttons, kept other studio panels responsive while environment checks run, and stabilized header button layout and media preview lightbox cleanup.
+
 ## [0.2.0] - 2026-12-06
 
 ### Added

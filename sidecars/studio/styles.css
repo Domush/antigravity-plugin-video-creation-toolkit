@@ -36,7 +36,7 @@ body {
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
 .studio-header { display: flex; flex-direction: column; gap: 10px; }
 .header-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.brand-lockup { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand-lockup { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 220px; }
 .brand-logo { flex-shrink: 0; border-radius: 8px; }
 .brand-titles { min-width: 0; }
 .title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -52,10 +52,10 @@ h3 { margin: 0; font-size: 12px; font-weight: 600; color: var(--text-dim); }
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 440px;
+  max-width: 100%;
 }
 
-.header-actions { display: flex; align-items: center; gap: 6px; }
+.header-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .header-meta {
   display: flex;
   align-items: center;
@@ -73,6 +73,7 @@ h3 { margin: 0; font-size: 12px; font-weight: 600; color: var(--text-dim); }
   padding: 5px 10px;
   font-size: 11px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   color: var(--text);
   background: var(--surface-2);
