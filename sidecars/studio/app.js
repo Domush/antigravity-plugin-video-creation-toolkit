@@ -342,58 +342,14 @@
   }
 
   function renderJobs(jobs) {
-    const countPill = document.getElementById("jobs-count-pill");
-    const smokePill = document.getElementById("jobs-smoke-pill");
-    const container = document.getElementById("jobs-container");
-    if (!countPill || !smokePill || !container) return;
-
-    const items = Array.isArray(jobs?.items) ? jobs.items : [];
-    countPill.textContent = `${jobs?.total ?? items.length} job${items.length === 1 ? "" : "s"}`;
-    smokePill.textContent = `Renders: ${jobs?.rendersCount ?? 0} (${jobs?.smokeCount ?? 0} smoke)`;
-
-    if (items.length === 0) {
-      container.replaceChildren(el("div", "empty-note", "No recorded pipeline jobs yet."));
-      return;
+    if (window.VctStudioJobs && typeof window.VctStudioJobs.renderJobs === "function") {
+      window.VctStudioJobs.renderJobs(jobs, {
+        el,
+        formatDuration,
+        buildMediaSrc,
+        openLightbox
+      });
     }
-
-    const table = el("table", "jobs-table");
-    const thead = el("thead");
-    const headRow = el("tr");
-    for (const h of ["Tool", "Engine", "Status", "Mode", "Duration", "Output"]) {
-      headRow.append(el("th", null, h));
-    }
-    thead.append(headRow);
-
-    const tbody = el("tbody");
-    for (const job of items) {
-      const tr = el("tr");
-      tr.append(el("td", "pill-mono", job.tool));
-      tr.append(el("td", null, job.engine || "--"));
-
-      const statusTd = el("td");
-      const statusClass = job.status === "ok" ? "pill-ok" : job.status === "warn" ? "pill-warn" : "pill-err";
-      statusTd.append(el("span", `pill ${statusClass}`, job.status));
-      tr.append(statusTd);
-
-      const modeTd = el("td");
-      if (job.modeBadge) {
-        const modeClass = job.isSmokeTest ? "pill-warn" : "pill-accent";
-        modeTd.append(el("span", `pill ${modeClass}`, job.modeBadge));
-      } else {
-        modeTd.textContent = "--";
-      }
-      tr.append(modeTd);
-
-      tr.append(el("td", "pill-mono", formatDuration(job.durationMs)));
-
-      const outTd = el("td", "path-cell", job.outputPath || job.errorMessage || "--");
-      outTd.title = job.outputPath || job.errorMessage || "";
-      tr.append(outTd);
-      tbody.append(tr);
-    }
-
-    table.append(thead, tbody);
-    container.replaceChildren(table);
   }
 
   function setBusy(busy) {
@@ -479,6 +435,9 @@
         const nextUri = Array.isArray(uris) && uris.length > 0 ? uris[0] : null;
         if (nextUri !== activeWorkspaceUri) {
           activeWorkspaceUri = nextUri;
+          if (window.VctStudioJobs && typeof window.VctStudioJobs.closeVideoPreview === "function") {
+            window.VctStudioJobs.closeVideoPreview();
+          }
           refreshState(false, { queueIfBusy: true });
         }
       });

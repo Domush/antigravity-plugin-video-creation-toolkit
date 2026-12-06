@@ -183,7 +183,41 @@ h3 { margin: 0; font-size: 12px; font-weight: 600; color: var(--text-dim); }
 .jobs-table { width: 100%; border-collapse: collapse; font-size: 11px; }
 .jobs-table th { text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); padding: 6px 8px; border-bottom: 1px solid var(--border); }
 .jobs-table td { padding: 7px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
-.path-cell { font-family: var(--font-mono); color: var(--text-dim); max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.path-cell { font-family: var(--font-mono); color: var(--text-dim); overflow-wrap: anywhere; word-break: break-word; white-space: normal; }
+.path-wrap { overflow-wrap: anywhere; word-break: break-word; white-space: normal; }
+.output-cell-wrap { display: flex; flex-direction: column; gap: 4px; }
+.output-path-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.output-link-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: #a5b4fc;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.output-link-btn:hover { color: #c7d2fe; }
+.output-path-text { overflow-wrap: anywhere; word-break: break-word; }
+.output-actions { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.btn-xs { padding: 2px 7px; font-size: 10px; border-radius: 5px; text-decoration: none; display: inline-flex; align-items: center; }
+.job-error-note { font-family: var(--font-sans); font-size: 11px; color: #fda4af; overflow-wrap: anywhere; word-break: break-word; }
+.video-preview-panel {
+  margin-bottom: 10px;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--surface-3);
+  border: 1px solid var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.video-preview-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.video-preview-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.video-preview-player { width: 100%; max-height: 360px; border-radius: 8px; background: #000000; object-fit: contain; }
 .empty-note { font-size: 12px; color: var(--text-muted); font-style: italic; }
 .hidden { display: none !important; }
 

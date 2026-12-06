@@ -9,7 +9,8 @@ import {
   MediaSecurityError,
   collectStudioState,
   refreshStudioDoctor,
-  resolveSafeMediaFile
+  resolveSafeMediaFile,
+  streamSafeMediaResponse
 } from "../../lib/studio-state.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -23,7 +24,7 @@ const BASE_SECURITY_HEADERS = Object.freeze({
 const HTML_SECURITY_HEADERS = Object.freeze({
   ...BASE_SECURITY_HEADERS,
   "Content-Security-Policy":
-    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'"
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'"
 });
 
 function readStaticAsset(filePath) {
@@ -169,9 +170,13 @@ function createStudioHandlers({
     };
   };
 
-  const getMediaAsset = (params = {}) => {
+  const resolveMediaAsset = (params = {}) => {
     const workspaceRoot = parseWorkspaceParam(params.workspace, defaultWorkspace, lockWorkspace);
-    const resolved = resolveSafeMediaFile(workspaceRoot, params.path);
+    return resolveSafeMediaFile(workspaceRoot, params.path);
+  };
+
+  const getMediaAsset = (params = {}) => {
+    const resolved = resolveMediaAsset(params);
     const body = fs.readFileSync(resolved.filePath);
     return {
       status: 200,
@@ -179,6 +184,7 @@ function createStudioHandlers({
       body,
       headers: {
         ...BASE_SECURITY_HEADERS,
+        "Accept-Ranges": "none",
         "Cache-Control": "no-store"
       }
     };
@@ -188,11 +194,12 @@ function createStudioHandlers({
     "/": { file: path.join(__dirname, "index.html"), contentType: "text/html; charset=utf-8", headers: HTML_SECURITY_HEADERS },
     "/index.html": { file: path.join(__dirname, "index.html"), contentType: "text/html; charset=utf-8", headers: HTML_SECURITY_HEADERS },
     "/styles.css": { file: path.join(__dirname, "styles.css"), contentType: "text/css; charset=utf-8", headers: BASE_SECURITY_HEADERS },
+    "/jobs-view.js": { file: path.join(__dirname, "jobs-view.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/app.js": { file: path.join(__dirname, "app.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/icon.svg": { file: path.join(PLUGIN_ROOT, "assets", "icon.svg"), contentType: "image/svg+xml; charset=utf-8", headers: BASE_SECURITY_HEADERS }
   };
 
-  return { staticPages, getPublicState, postDoctorRefresh, getMediaAsset };
+  return { staticPages, getPublicState, postDoctorRefresh, getMediaAsset, resolveMediaAsset };
 }
 
 function sendJson(res, status, payload) {
@@ -380,14 +387,13 @@ export async function startStudioServer({
         }
 
         if (url.pathname === "/api/media") {
-          if (req.method !== "GET") {
+          if (req.method !== "GET" && req.method !== "HEAD") {
             sendJson(res, 405, { error: "Method Not Allowed" });
             return;
           }
           const params = Object.fromEntries(url.searchParams.entries());
-          const media = handlers.getMediaAsset(params);
-          res.writeHead(media.status, { ...media.headers, "Content-Type": media.contentType });
-          res.end(media.body);
+          const resolved = handlers.resolveMediaAsset(params);
+          streamSafeMediaResponse(req, res, resolved, BASE_SECURITY_HEADERS);
           return;
         }
 

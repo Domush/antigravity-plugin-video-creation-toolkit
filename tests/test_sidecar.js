@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { DOCTOR_CACHE_KEY, DOCTOR_CACHE_TTL_MS, summarizeDoctorReport } from "../lib/doctor.js";
 import { VctStore } from "../lib/store.js";
-import { MediaSecurityError, collectStudioState, resolveSafeMediaFile } from "../lib/studio-state.js";
+import { MediaSecurityError, collectStudioState, parseByteRangeHeader, resolveSafeMediaFile } from "../lib/studio-state.js";
 import { startStudioServer } from "../sidecars/studio/server.mjs";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "..");
@@ -53,6 +53,7 @@ test("sidecar manifest, static UI assets, line limits, and zero-innerHTML checks
     path.join(REPO_ROOT, "sidecars", "studio", "server.mjs"),
     path.join(REPO_ROOT, "sidecars", "studio", "index.html"),
     path.join(REPO_ROOT, "sidecars", "studio", "styles.css"),
+    path.join(REPO_ROOT, "sidecars", "studio", "jobs-view.js"),
     path.join(REPO_ROOT, "sidecars", "studio", "app.js")
   ];
   for (const filePath of filesToCheck) {
@@ -76,77 +77,52 @@ test("collectStudioState - aggregates workspace state and escapes regex metachar
   let store = null;
 
   try {
-    fs.mkdirSync(path.join(vctDir, "storyboard_stills"), { recursive: true });
-    fs.mkdirSync(path.join(vctDir, "beat_sync"), { recursive: true });
-    fs.mkdirSync(path.join(vctDir, "qa_frames"), { recursive: true });
-    fs.mkdirSync(path.join(vctDir, "qa"), { recursive: true });
+    for (const sub of ["storyboard_stills", "beat_sync", "qa_frames", "qa", "renders"]) {
+      fs.mkdirSync(path.join(vctDir, sub), { recursive: true });
+    }
+    fs.mkdirSync(path.join(workspace, "renders"), { recursive: true });
 
     store = new VctStore({ cwd: workspace, dbPath });
     const report = createStubDoctorReport({ ffmpegOk: true, blenderOk: false });
     store.setRuntimeCache(DOCTOR_CACHE_KEY, summarizeDoctorReport(report), { ttlMs: DOCTOR_CACHE_TTL_MS });
 
-    store.setBrandSystem(
-      workspace,
-      {
-        id: "creator",
-        name: "Creator Dark",
-        aspectRatio: "16:9",
-        resolution: "1920x1080",
-        fps: 60,
-        colors: { primary: "#6366f1", accent: "#10b981", badHex: "javascript:alert(1)" },
-        fonts: { heading: "Inter", body: "Inter" },
-        captions: { style: "bold-pop", placement: "bottom" },
-        pacing: { maxShotSeconds: 4, cutsPerMinute: 14 },
-        sfx: { targetDialogueDb: -16 }
-      },
-      { writeFiles: true }
-    );
+    store.setBrandSystem(workspace, {
+      id: "creator", name: "Creator Dark", aspectRatio: "16:9", resolution: "1920x1080", fps: 60,
+      colors: { primary: "#6366f1", accent: "#10b981", badHex: "javascript:alert(1)" },
+      fonts: { heading: "Inter", body: "Inter" }, captions: { style: "bold-pop", placement: "bottom" },
+      pacing: { maxShotSeconds: 4, cutsPerMinute: 14 }, sfx: { targetDialogueDb: -16 }
+    }, { writeFiles: true });
 
     store.addLearnedRule({ scope: "project", worktree: workspace, category: "pacing", timestampRef: "0:23", ruleText: "Center title text at 0:23" });
     store.addLearnedRule({ scope: "global", worktree: workspace, category: "audio", ruleText: "Normalize dialogue to -16 LUFS" });
 
-    fs.writeFileSync(
-      path.join(vctDir, "storyboard.json"),
-      JSON.stringify({
-        updatedAt: "2026-12-05T10:00:00.000Z",
-        totalDurationSec: 8,
-        shots: [
-          { index: 1, title: "Hook", durationSec: 3, kind: "talking-head", notes: "Tight crop" },
-          { index: "[1(a+)+", title: "Metachar", durationSec: 5, kind: "screen-share", notes: "Safe regex" }
-        ]
-      }),
-      "utf8"
-    );
+    fs.writeFileSync(path.join(vctDir, "storyboard.json"), JSON.stringify({
+      updatedAt: "2026-12-05T10:00:00.000Z", totalDurationSec: 8,
+      shots: [
+        { index: 1, title: "Hook", durationSec: 3, kind: "talking-head", notes: "Tight crop" },
+        { index: "[1(a+)+", title: "Metachar", durationSec: 5, kind: "screen-share", notes: "Safe regex" }
+      ]
+    }), "utf8");
     fs.writeFileSync(path.join(vctDir, "storyboard_stills", "shot_1.png"), makeMinimalPngBuffer());
     fs.writeFileSync(path.join(vctDir, "storyboard_contact_sheet.png"), makeMinimalPngBuffer());
-    fs.writeFileSync(
-      path.join(vctDir, "beat_sync", "intro_beat_sync.json"),
-      JSON.stringify({ inputPath: "intro.wav", bpm: 124, beatCount: 32, onsetCount: 48, durationSec: 15.5, fps: 60 }),
-      "utf8"
-    );
+    fs.writeFileSync(path.join(vctDir, "beat_sync", "intro_beat_sync.json"),
+      JSON.stringify({ inputPath: "intro.wav", bpm: 124, beatCount: 32, onsetCount: 48, durationSec: 15.5, fps: 60 }), "utf8");
     fs.writeFileSync(path.join(vctDir, "qa_frames", "qa_frame_1.png"), makeMinimalPngBuffer());
     fs.writeFileSync(path.join(vctDir, "qa", "summary.json"), JSON.stringify({ passed: true, notes: "Clean mix" }), "utf8");
+    fs.writeFileSync(path.join(vctDir, "renders", "main_smoke.mp4"), "mp4-ok", "utf8");
+    fs.writeFileSync(path.join(workspace, "renders", "outside_vct.mp4"), "mp4-outside-vct", "utf8");
+    const externalRenderPath = path.join(tmpRoot, "external_render.mp4");
+    fs.writeFileSync(externalRenderPath, "mp4-external", "utf8");
 
-    store.recordJob({
-      sessionId: "s1",
-      worktree: workspace,
-      tool: "vct_render",
-      engine: "hyperframes",
-      status: "ok",
-      outputPath: ".vct/renders/main_smoke.mp4",
-      durationMs: 1420,
-      metadata: { isSmokeTest: true, previewSeconds: 7, resolution: "1920x1080", fps: 60 }
-    });
-    store.recordJob({
-      sessionId: "s1",
-      worktree: workspace,
-      tool: "vct_qa",
-      engine: "ffmpeg",
-      status: "ok",
-      inputPath: ".vct/renders/main_smoke.mp4",
-      durationMs: 320,
-      metadata: { warnings: [], audioVolume: { meanDb: -16.2, maxDb: -1.4 }, frameCount: 1 }
-    });
+    for (const job of [
+      { tool: "vct_render", engine: "hyperframes", status: "ok", outputPath: ".vct/renders/main_smoke.mp4", durationMs: 1420, metadata: { isSmokeTest: true, previewSeconds: 7, resolution: "1920x1080", fps: 60 } },
+      { tool: "vct_render", engine: "ffmpeg", status: "error", outputPath: ".vct/renders/missing_smoke.mp4", durationMs: 210, metadata: { isSmokeTest: true, previewSeconds: 2, error: "ffmpeg exited with code 1" } },
+      { tool: "vct_render", engine: "ffmpeg", status: "ok", outputPath: "renders/outside_vct.mp4", durationMs: 900, metadata: { isSmokeTest: false } },
+      { tool: "vct_render", engine: "ffmpeg", status: "ok", outputPath: externalRenderPath, durationMs: 850, metadata: { isSmokeTest: false } },
+      { tool: "vct_qa", engine: "ffmpeg", status: "ok", inputPath: ".vct/renders/main_smoke.mp4", durationMs: 320, metadata: { warnings: [], audioVolume: { meanDb: -16.2, maxDb: -1.4 }, frameCount: 1 } }
+    ]) {
+      store.recordJob({ sessionId: "s1", worktree: workspace, ...job });
+    }
 
     let doctorCalls = 0;
     const state = await collectStudioState({
@@ -174,8 +150,21 @@ test("collectStudioState - aggregates workspace state and escapes regex metachar
     assert.equal(state.qa.images.length, 1);
     assert.equal(state.qa.reports.length, 1);
     assert.equal(state.qa.latestJob.passed, true);
-    assert.equal(state.jobs.rendersCount, 1);
-    assert.equal(state.jobs.smokeCount, 1);
+    assert.equal(state.jobs.rendersCount, 4);
+    assert.equal(state.jobs.smokeCount, 2);
+    const byOut = new Map(state.jobs.items.map((j) => [j.outputPath, j]));
+    for (const [key, relPath, mediaUrl, isVideo, errMsg] of [
+      [".vct/renders/main_smoke.mp4", ".vct/renders/main_smoke.mp4", "/api/media?path=renders%2Fmain_smoke.mp4", true, null],
+      [".vct/renders/missing_smoke.mp4", ".vct/renders/missing_smoke.mp4", null, false, "ffmpeg exited with code 1"],
+      ["renders/outside_vct.mp4", "renders/outside_vct.mp4", null, false, null],
+      [externalRenderPath, externalRenderPath.replace(/\\/g, "/"), null, false, null]
+    ]) {
+      const job = byOut.get(key);
+      assert.equal(job.outputRelativePath, relPath);
+      assert.equal(job.outputMediaUrl, mediaUrl);
+      assert.equal(job.outputIsVideo, isVideo);
+      assert.equal(job.errorMessage, errMsg);
+    }
   } finally {
     if (store) store.close();
     fs.rmSync(tmpRoot, { recursive: true, force: true });
@@ -191,33 +180,45 @@ test("resolveSafeMediaFile - enforces .vct containment, extension allowlist, and
 
   try {
     fs.mkdirSync(path.join(vctDir, "storyboard_stills"), { recursive: true });
+    fs.mkdirSync(path.join(vctDir, "renders"), { recursive: true });
     fs.mkdirSync(outsideDir, { recursive: true });
     fs.mkdirSync(siblingVct, { recursive: true });
 
     const validPng = path.join(vctDir, "storyboard_stills", "shot_1.png");
     const validWebp = path.join(vctDir, "qa_strip.webp");
+    const validMp4 = path.join(vctDir, "renders", "clip.mp4");
+    const validWebm = path.join(vctDir, "renders", "clip.webm");
+    const validMov = path.join(vctDir, "renders", "clip.mov");
+    const validGif = path.join(vctDir, "renders", "anim.gif");
     const outsidePng = path.join(outsideDir, "secret.png");
+    const outsideMp4 = path.join(outsideDir, "secret.mp4");
     const siblingPng = path.join(siblingVct, "sneaky.png");
-    fs.writeFileSync(validPng, makeMinimalPngBuffer());
-    fs.writeFileSync(validWebp, makeMinimalPngBuffer());
-    fs.writeFileSync(outsidePng, makeMinimalPngBuffer());
-    fs.writeFileSync(siblingPng, makeMinimalPngBuffer());
+    const siblingMp4 = path.join(siblingVct, "sneaky.mp4");
+    for (const imgPath of [validPng, validWebp, validGif, outsidePng, siblingPng]) fs.writeFileSync(imgPath, makeMinimalPngBuffer());
+    for (const vidPath of [validMp4, validWebm, validMov, outsideMp4, siblingMp4]) fs.writeFileSync(vidPath, "video-bytes", "utf8");
     fs.writeFileSync(path.join(vctDir, "xss.svg"), "<svg></svg>", "utf8");
 
-    assert.equal(resolveSafeMediaFile(workspace, "storyboard_stills/shot_1.png").contentType, "image/png");
-    assert.equal(resolveSafeMediaFile(workspace, ".vct/qa_strip.webp").contentType, "image/webp");
-    assert.equal(resolveSafeMediaFile(workspace, validPng).relativePath, "storyboard_stills/shot_1.png");
+    for (const [reqPath, expectedType, expectedVideo, expectedRel] of [
+      ["storyboard_stills/shot_1.png", "image/png", false, "storyboard_stills/shot_1.png"],
+      [".vct/qa_strip.webp", "image/webp", false, "qa_strip.webp"],
+      ["renders/clip.mp4", "video/mp4", true, "renders/clip.mp4"],
+      [".vct/renders/clip.webm", "video/webm", true, "renders/clip.webm"],
+      ["renders/clip.mov", "video/quicktime", true, "renders/clip.mov"],
+      ["renders/anim.gif", "image/gif", false, "renders/anim.gif"],
+      [validPng, "image/png", false, "storyboard_stills/shot_1.png"],
+      [validMp4, "video/mp4", true, "renders/clip.mp4"]
+    ]) {
+      const resolved = resolveSafeMediaFile(workspace, reqPath);
+      assert.equal(resolved.contentType, expectedType);
+      assert.equal(resolved.isVideo, expectedVideo);
+      assert.equal(resolved.relativePath, expectedRel);
+    }
 
     for (const badPath of [
-      "",
-      "../outside/secret.png",
-      "..\\outside\\secret.png",
-      "storyboard_stills/../../outside/secret.png",
-      outsidePng,
-      siblingPng,
-      "xss.svg",
-      "storyboard.json",
-      "storyboard_stills/shot_1.png\0.png"
+      "", "../outside/secret.png", "..\\outside\\secret.png", "storyboard_stills/../../outside/secret.png",
+      "../outside/secret.mp4", "..\\outside\\secret.mp4", "renders/../../outside/secret.mp4",
+      outsidePng, outsideMp4, siblingPng, siblingMp4,
+      "xss.svg", "storyboard.json", "storyboard_stills/shot_1.png\0.png", "renders/clip.mp4\0.mp4"
     ]) {
       assert.throws(
         () => resolveSafeMediaFile(workspace, badPath),
@@ -226,10 +227,9 @@ test("resolveSafeMediaFile - enforces .vct containment, extension allowlist, and
       );
     }
 
-    assert.throws(
-      () => resolveSafeMediaFile(workspace, "missing.png"),
-      (err) => err instanceof MediaSecurityError && err.statusCode === 404
-    );
+    for (const missingPath of ["missing.png", "renders/missing.mp4"]) {
+      assert.throws(() => resolveSafeMediaFile(workspace, missingPath), (err) => err instanceof MediaSecurityError && err.statusCode === 404);
+    }
 
     const escapeLink = path.join(vctDir, "escape_dir");
     let linkCreated = false;
@@ -240,13 +240,33 @@ test("resolveSafeMediaFile - enforces .vct containment, extension allowlist, and
       // OS policy prevents symlink/junction creation
     }
     if (linkCreated) {
-      assert.throws(
-        () => resolveSafeMediaFile(workspace, "escape_dir/secret.png"),
-        (err) => err instanceof MediaSecurityError && err.statusCode === 403
-      );
+      for (const linkEscape of ["escape_dir/secret.png", "escape_dir/secret.mp4"]) {
+        assert.throws(() => resolveSafeMediaFile(workspace, linkEscape), (err) => err instanceof MediaSecurityError && err.statusCode === 403);
+      }
     }
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test("parseByteRangeHeader - handles full, bounded, open-ended, suffix, and unsatisfiable ranges", () => {
+  for (const [header, totalSize, expected] of [
+    [undefined, 10, { kind: "full" }],
+    ["", 10, { kind: "full" }],
+    ["bytes=0-3", 10, { kind: "partial", start: 0, end: 3 }],
+    ["bytes=6-", 10, { kind: "partial", start: 6, end: 9 }],
+    ["bytes=-4", 10, { kind: "partial", start: 6, end: 9 }],
+    ["bytes=-50", 10, { kind: "partial", start: 0, end: 9 }],
+    ["bytes=2-50", 10, { kind: "partial", start: 2, end: 9 }],
+    ["bytes=0-1", 0, { kind: "unsatisfiable" }],
+    ["items=0-3", 10, { kind: "unsatisfiable" }],
+    ["bytes=0-1,3-4", 10, { kind: "unsatisfiable" }],
+    ["bytes=-", 10, { kind: "unsatisfiable" }],
+    ["bytes=-0", 10, { kind: "unsatisfiable" }],
+    ["bytes=10-", 10, { kind: "unsatisfiable" }],
+    ["bytes=5-2", 10, { kind: "unsatisfiable" }]
+  ]) {
+    assert.deepEqual(parseByteRangeHeader(header, totalSize), expected);
   }
 });
 
@@ -262,8 +282,11 @@ test("startStudioServer - standalone routes, error paths, and store cleanup on l
 
   try {
     fs.mkdirSync(path.join(vctDir, "qa_frames"), { recursive: true });
+    fs.mkdirSync(path.join(vctDir, "renders"), { recursive: true });
     const pngBytes = makeMinimalPngBuffer();
+    const mp4Bytes = Buffer.from("0123456789abcdef");
     fs.writeFileSync(path.join(vctDir, "qa_frames", "qa_frame_1.png"), pngBytes);
+    fs.writeFileSync(path.join(vctDir, "renders", "clip.mp4"), mp4Bytes);
     fs.writeFileSync(path.join(workspace, "outside.png"), pngBytes);
 
     store = new VctStore({ cwd: workspace, dbPath });
@@ -288,9 +311,10 @@ test("startStudioServer - standalone routes, error paths, and store cleanup on l
     const htmlRes = await fetch(`${serverHandle.url}/`);
     assert.equal(htmlRes.status, 200);
     assert.equal(htmlRes.headers.get("x-content-type-options"), "nosniff");
-    assert.ok(htmlRes.headers.get("content-security-policy")?.includes("script-src 'self'"));
+    const htmlCsp = htmlRes.headers.get("content-security-policy") || "";
+    assert.ok(htmlCsp.includes("script-src 'self'") && htmlCsp.includes("media-src 'self'"));
 
-    for (const staticPath of ["/styles.css", "/app.js", "/icon.svg", "/preload.js"]) {
+    for (const staticPath of ["/styles.css", "/jobs-view.js", "/app.js", "/icon.svg", "/preload.js"]) {
       const res = await fetch(`${serverHandle.url}${staticPath}`);
       assert.equal(res.status, 200, `Expected 200 for ${staticPath}`);
     }
@@ -328,7 +352,50 @@ test("startStudioServer - standalone routes, error paths, and store cleanup on l
 
     const okMediaRes = await fetch(`${serverHandle.url}/api/media?path=${encodeURIComponent("qa_frames/qa_frame_1.png")}`);
     assert.equal(okMediaRes.status, 200);
+    assert.equal(okMediaRes.headers.get("accept-ranges"), "bytes");
     assert.deepEqual(Buffer.from(await okMediaRes.arrayBuffer()), pngBytes);
+
+    const mediaMp4Url = `${serverHandle.url}/api/media?path=${encodeURIComponent("renders/clip.mp4")}`;
+    const fullMp4 = await fetch(mediaMp4Url);
+    assert.equal(fullMp4.status, 200);
+    assert.equal(fullMp4.headers.get("accept-ranges"), "bytes");
+    assert.equal(fullMp4.headers.get("content-type"), "video/mp4");
+    assert.deepEqual(Buffer.from(await fullMp4.arrayBuffer()), mp4Bytes);
+
+    const headFull = await fetch(mediaMp4Url, { method: "HEAD" });
+    assert.equal(headFull.status, 200);
+    assert.equal(headFull.headers.get("accept-ranges"), "bytes");
+    assert.equal(headFull.headers.get("content-length"), "16");
+    assert.equal((await headFull.arrayBuffer()).byteLength, 0);
+
+    for (const [rangeHdr, expectedRange, expectedBody] of [
+      ["bytes=2-5", "bytes 2-5/16", "2345"],
+      ["bytes=-4", "bytes 12-15/16", "cdef"],
+      ["bytes=10-", "bytes 10-15/16", "abcdef"]
+    ]) {
+      const part = await fetch(mediaMp4Url, { headers: { Range: rangeHdr } });
+      assert.equal(part.status, 206);
+      assert.equal(part.headers.get("accept-ranges"), "bytes");
+      assert.equal(part.headers.get("content-range"), expectedRange);
+      assert.equal(await part.text(), expectedBody);
+    }
+
+    const headPart = await fetch(mediaMp4Url, { method: "HEAD", headers: { Range: "bytes=0-3" } });
+    assert.equal(headPart.status, 206);
+    assert.equal(headPart.headers.get("content-range"), "bytes 0-3/16");
+    assert.equal(headPart.headers.get("content-length"), "4");
+    assert.equal((await headPart.arrayBuffer()).byteLength, 0);
+
+    const unsatGet = await fetch(mediaMp4Url, { headers: { Range: "bytes=99-120" } });
+    assert.equal(unsatGet.status, 416);
+    assert.equal(unsatGet.headers.get("content-range"), "bytes */16");
+    assert.equal((await unsatGet.json()).error, "Range Not Satisfiable");
+
+    const unsatHead = await fetch(mediaMp4Url, { method: "HEAD", headers: { Range: "bytes=99-120" } });
+    assert.equal(unsatHead.status, 416);
+    assert.equal(unsatHead.headers.get("content-range"), "bytes */16");
+    assert.equal((await unsatHead.arrayBuffer()).byteLength, 0);
+
     assert.equal((await fetch(`${serverHandle.url}/api/media?path=${encodeURIComponent("../outside.png")}`)).status, 403);
     assert.equal((await fetch(`${serverHandle.url}/api/media?path=${encodeURIComponent("storyboard.json")}`)).status, 403);
     assert.equal((await fetch(`${serverHandle.url}/api/media?path=${encodeURIComponent("qa_frames/missing.png")}`)).status, 404);
@@ -358,13 +425,7 @@ test("startStudioServer - sidecar_sdk mode serves pages, token-protected POST, a
   const vctDir = path.join(workspace, ".vct");
   const dbPath = path.join(tmpRoot, "vct.db");
   const sdkStubPath = path.join(REPO_ROOT, "tests", "helpers", "mock_sidecar_sdk.mjs");
-  const envKeys = [
-    "ANTIGRAVITY_SIDECAR_SDK_PATH",
-    "ANTIGRAVITY_LS_ADDRESS",
-    "ANTIGRAVITY_CSRF_TOKEN",
-    "ANTIGRAVITY_SIDECAR_WEB_PORT",
-    "ANTIGRAVITY_SIDECAR_UI_TOKEN"
-  ];
+  const envKeys = ["ANTIGRAVITY_SIDECAR_SDK_PATH", "ANTIGRAVITY_LS_ADDRESS", "ANTIGRAVITY_CSRF_TOKEN", "ANTIGRAVITY_SIDECAR_WEB_PORT", "ANTIGRAVITY_SIDECAR_UI_TOKEN"];
   const savedEnv = Object.fromEntries(envKeys.map((k) => [k, process.env[k]]));
   let store = null;
   let serverHandle = null;
@@ -391,7 +452,8 @@ test("startStudioServer - sidecar_sdk mode serves pages, token-protected POST, a
     assert.equal(serverHandle.mode, "sidecar");
     const pageRes = await fetch(`${serverHandle.url}/`);
     assert.equal(pageRes.status, 200);
-    assert.ok(pageRes.headers.get("content-security-policy")?.includes("script-src 'self'"));
+    const pageCsp = pageRes.headers.get("content-security-policy") || "";
+    assert.ok(pageCsp.includes("script-src 'self'") && pageCsp.includes("media-src 'self'"));
 
     assert.equal((await fetch(`${serverHandle.url}/api/state`)).status, 200);
     const badWsState = await fetch(`${serverHandle.url}/api/state?workspace=${encodeURIComponent(path.join(tmpRoot, "missing"))}`);
@@ -407,14 +469,9 @@ test("startStudioServer - sidecar_sdk mode serves pages, token-protected POST, a
     });
     assert.equal(okDoctor.status, 200);
 
-    const badWsDoctor = await fetch(
-      `${serverHandle.url}/api/doctor/refresh?workspace=${encodeURIComponent(path.join(tmpRoot, "missing"))}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-Sidecar-Token": "ui-secret" },
-        body: "{}"
-      }
-    );
+    const badWsDoctor = await fetch(`${serverHandle.url}/api/doctor/refresh?workspace=${encodeURIComponent(path.join(tmpRoot, "missing"))}`, {
+      method: "POST", headers: { "Content-Type": "application/json", "X-Sidecar-Token": "ui-secret" }, body: "{}"
+    });
     assert.equal(badWsDoctor.status, 400);
 
     const mediaRes = await fetch(`${serverHandle.url}/api/media?path=${encodeURIComponent("qa_frames/qa_frame_1.png")}`);

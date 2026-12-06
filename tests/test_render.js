@@ -402,6 +402,10 @@ test("vct_render - enforces gates, fallback hints, SQLite ok/error jobs, JianYin
     const errJobs = (await failingExecCtx.tools.vct_status({ limit: 5 })).jobs.filter((j) => j.tool === "vct_render");
     assert.equal(errJobs.length, 1);
     assert.equal(errJobs[0].status, "error");
+    const errMeta = JSON.parse(errJobs[0].metadata_json);
+    assert.equal(errMeta.isSmokeTest, true);
+    assert.equal(errMeta.previewSeconds, 2);
+    assert.match(errMeta.error, /ffmpeg exited with code 1/);
   } finally {
     failingExecCtx.cleanup();
   }
