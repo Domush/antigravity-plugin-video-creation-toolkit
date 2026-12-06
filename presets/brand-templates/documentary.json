@@ -1,0 +1,35 @@
+{
+  "id": "documentary",
+  "name": "Editorial & Documentary",
+  "aspectRatio": "16:9",
+  "resolution": "1920x1080",
+  "fps": 24,
+  "colors": {
+    "background": "#161412",
+    "surface": "#24201C",
+    "primary": "#D97706",
+    "accent": "#E5E7EB",
+    "text": "#F5F5F4"
+  },
+  "fonts": {
+    "heading": "Instrument Serif",
+    "body": "Inter",
+    "mono": "IBM Plex Mono"
+  },
+  "captions": {
+    "enabled": true,
+    "position": "bottom-center",
+    "highlightColor": "#F59E0B",
+    "maxWordsPerLine": 7
+  },
+  "pacing": {
+    "maxShotSeconds": 9,
+    "cutOnSilenceMs": 650,
+    "zoomOnEmphasis": false
+  },
+  "sfx": {
+    "ambienceDb": -26,
+    "transitionDb": -20,
+    "bgmDuckDb": -22
+  }
+}

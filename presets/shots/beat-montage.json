@@ -1,0 +1,20 @@
+{
+  "id": "beat-montage",
+  "category": "shot",
+  "name": "Beat-Synced Rapid Montage",
+  "sourceFamily": "video-shotcraft",
+  "engine": "ffmpeg",
+  "compatibleEngines": ["ffmpeg", "remotion", "hyperframes"],
+  "tags": ["montage", "beat-sync", "music", "shorts", "b-roll", "fast"],
+  "defaultDurationSec": 6.0,
+  "aspectRatios": ["16:9", "9:16", "1:1"],
+  "summary": "Frame-accurate visual cuts and micro-zooms locked directly to librosa beat and onset markers.",
+  "parameters": {
+    "snapMode": "downbeat-and-onset",
+    "minClipFrames": 8,
+    "punchZoomOnDownbeat": 1.06,
+    "flashTransitionFrames": 2
+  },
+  "inputs": ["bRollClips", "beatSyncJson", "audioTrack"],
+  "notes": "Run vct_beat_sync first so every clip boundary aligns cleanly with detected beatFrames."
+}

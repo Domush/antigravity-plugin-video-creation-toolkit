@@ -36,7 +36,7 @@
   },
   "scripts": {
     "start": "node server.js",
-    "test": "node --test tests/test_cli.js tests/test_config.js tests/test_store.js tests/test_doctor.js tests/test_tools.js tests/test_pipelines.js tests/test_pipelines_edge.js tests/test_pipelines_node_cli.js tests/test_pipelines_python.js tests/test_mcp.js tests/test_research_format.js"
+    "test": "node --test tests/test_cli.js tests/test_config.js tests/test_store.js tests/test_doctor.js tests/test_tools.js tests/test_pipelines.js tests/test_pipelines_edge.js tests/test_pipelines_node_cli.js tests/test_pipelines_python.js tests/test_mcp.js tests/test_research_format.js tests/test_router.js tests/test_render.js"
   },
   "bin": {
     "antigravity-video-creation-toolkit": "server.js"
@@ -47,6 +47,7 @@
     "plugin.json",
     "mcp_config.json",
     "lib",
+    "presets",
     "tools",
     "assets",
     "README.md",

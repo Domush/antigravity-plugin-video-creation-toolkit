@@ -1,0 +1,35 @@
+{
+  "id": "neutral",
+  "name": "Neutral Studio Baseline",
+  "aspectRatio": "16:9",
+  "resolution": "1920x1080",
+  "fps": 30,
+  "colors": {
+    "background": "#111827",
+    "surface": "#1F2937",
+    "primary": "#3B82F6",
+    "accent": "#10B981",
+    "text": "#F9FAFB"
+  },
+  "fonts": {
+    "heading": "Inter",
+    "body": "Inter",
+    "mono": "JetBrains Mono"
+  },
+  "captions": {
+    "enabled": true,
+    "position": "bottom-center",
+    "highlightColor": "#FBBF24",
+    "maxWordsPerLine": 5
+  },
+  "pacing": {
+    "maxShotSeconds": 5,
+    "cutOnSilenceMs": 450,
+    "zoomOnEmphasis": false
+  },
+  "sfx": {
+    "whooshDb": -18,
+    "popDb": -18,
+    "bgmDuckDb": -22
+  }
+}

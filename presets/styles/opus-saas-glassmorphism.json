@@ -1,0 +1,22 @@
+{
+  "id": "opus-saas-glassmorphism",
+  "category": "style",
+  "name": "Opus SaaS Glassmorphic Launch",
+  "sourceFamily": "opus-video-prompts",
+  "engine": "remotion",
+  "compatibleEngines": ["remotion", "hyperframes"],
+  "brandTemplate": "tech-promo",
+  "tags": ["saas", "product-launch", "promo", "ui", "glassmorphism"],
+  "summary": "Obsidian canvas with luminous indigo gradients, frosted UI mockups, and crisp cursor spotlights.",
+  "tokens": {
+    "palette": ["#09090B", "#18181B", "#6366F1", "#24C1E0", "#FFFFFF"],
+    "typography": { "heading": "Plus Jakarta Sans", "body": "Inter", "mono": "JetBrains Mono" },
+    "lighting": "Ambient radial mesh glow behind elevated glass surfaces",
+    "camera": "Isometric tilt and smooth focus-zoom into active UI regions",
+    "postFx": ["backdrop-blur-glass", "radial-glow", "specular-border"]
+  },
+  "promptHints": [
+    "Keep UI mockups legible: zoom in at least 1.6x when highlighting buttons or charts.",
+    "Maintain 60fps spring physics for cursor travel and panel swaps."
+  ]
+}

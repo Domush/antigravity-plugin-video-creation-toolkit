@@ -1,0 +1,22 @@
+{
+  "id": "opus-kinetic-editorial",
+  "category": "style",
+  "name": "Opus Kinetic Editorial Motion",
+  "sourceFamily": "opus-video-prompts",
+  "engine": "remotion",
+  "compatibleEngines": ["remotion", "hyperframes"],
+  "brandTemplate": "creator",
+  "tags": ["editorial", "typography", "kinetic", "motion", "clean"],
+  "summary": "High-contrast Swiss typographic grid with spring-eased word reveals and micro-parallax cards.",
+  "tokens": {
+    "palette": ["#12131A", "#1E202B", "#4285F4", "#F43F5E", "#F8FAFC"],
+    "typography": { "heading": "Plus Jakarta Sans", "body": "Inter", "mono": "JetBrains Mono" },
+    "lighting": "Clean studio flat with subtle directional drop shadows",
+    "camera": "Snappy 2.5D card dolly with spring damping",
+    "postFx": ["motion-blur-shutter", "subtle-shadow-depth"]
+  },
+  "promptHints": [
+    "Stagger multi-line headlines by 3-4 frames per line for readable rhythm.",
+    "Align key title hits to detected audio downbeats."
+  ]
+}

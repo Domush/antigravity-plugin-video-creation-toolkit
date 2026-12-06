@@ -1,0 +1,22 @@
+{
+  "id": "lemo-golden-editorial",
+  "category": "style",
+  "name": "Lemo Golden 35mm Editorial",
+  "sourceFamily": "lemo-opuscar",
+  "engine": "hyperframes",
+  "compatibleEngines": ["hyperframes", "ffmpeg", "remotion"],
+  "brandTemplate": "documentary",
+  "tags": ["film", "editorial", "documentary", "warm", "essay"],
+  "summary": "Warm Kodak-inspired golden highlights, crisp serif pull-quotes, and unhurried documentary pacing.",
+  "tokens": {
+    "palette": ["#161412", "#24201C", "#D97706", "#FDE68A", "#F5F5F4"],
+    "typography": { "heading": "Instrument Serif", "body": "Inter", "mono": "IBM Plex Mono" },
+    "lighting": "Soft natural window key with warm amber bounce",
+    "camera": "Locked tripod or subtle 1.04x Ken Burns drift",
+    "postFx": ["warm-film-curve", "fine-grain", "soft-vignette"]
+  },
+  "promptHints": [
+    "Anchor quotes on warm paper or charcoal cards with generous padding.",
+    "Keep cuts deliberate (5-8 seconds) except on rhythmic montage beats."
+  ]
+}

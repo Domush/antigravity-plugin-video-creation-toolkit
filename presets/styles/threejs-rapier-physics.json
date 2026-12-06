@@ -1,0 +1,22 @@
+{
+  "id": "threejs-rapier-physics",
+  "category": "style",
+  "name": "Three.js + Rapier Tactile Physics",
+  "sourceFamily": "threejs-rapier",
+  "engine": "threejs",
+  "compatibleEngines": ["threejs"],
+  "brandTemplate": "tech-promo",
+  "tags": ["3d", "threejs", "physics", "rapier", "postprocessing", "data"],
+  "summary": "Tactile 3D rigid-body simulations with soft contact shadows, bloom, and subtle depth of field.",
+  "tokens": {
+    "palette": ["#0B1020", "#162038", "#6366F1", "#34D399", "#F8FAFC"],
+    "typography": { "heading": "Plus Jakarta Sans", "body": "Inter", "mono": "JetBrains Mono" },
+    "lighting": "Three-point studio softbox with HDRI environment reflections",
+    "camera": "35mm orbital sweep with gentle damping and shallow DOF",
+    "postFx": ["unreal-bloom", "smaa-antialias", "subtle-dof"]
+  },
+  "promptHints": [
+    "Step Rapier physics with a fixed dt = 1 / fps inside window.__VCT_RENDER_FRAME.",
+    "Keep metallic/roughness PBR values balanced (roughness 0.25-0.65) for crisp highlights."
+  ]
+}

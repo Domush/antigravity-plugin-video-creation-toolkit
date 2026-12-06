@@ -1,0 +1,35 @@
+{
+  "id": "tech-promo",
+  "name": "SaaS & Product Launch Promo",
+  "aspectRatio": "16:9",
+  "resolution": "1920x1080",
+  "fps": 60,
+  "colors": {
+    "background": "#09090B",
+    "surface": "#18181B",
+    "primary": "#6366F1",
+    "accent": "#24C1E0",
+    "text": "#FFFFFF"
+  },
+  "fonts": {
+    "heading": "Plus Jakarta Sans",
+    "body": "Inter",
+    "mono": "JetBrains Mono"
+  },
+  "captions": {
+    "enabled": false,
+    "position": "bottom-center",
+    "highlightColor": "#24C1E0",
+    "maxWordsPerLine": 5
+  },
+  "pacing": {
+    "maxShotSeconds": 3,
+    "beatSync": true,
+    "zoomOnEmphasis": true
+  },
+  "sfx": {
+    "riserDb": -14,
+    "hitDb": -12,
+    "bgmDuckDb": -18
+  }
+}

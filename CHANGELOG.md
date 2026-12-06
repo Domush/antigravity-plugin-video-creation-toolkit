@@ -5,6 +5,8 @@ All notable changes to `antigravity-plugin-video-creation-toolkit` will be docum
 ## [Unreleased]
 
 ### Added
+- **Style & Engine Router with Curated Presets**: Added a curated library of starter brand templates, film and motion style cards, and shot recipes paired with automatic engine recommendations and runtime fallback guidance.
+- **Multi-Engine Video Rendering & Draft Export**: Added local rendering support across FFmpeg, HyperFrames, Remotion, p5, Three.js, and Blender with brand and storyboard safety gates, short smoke-test previews, headless web canvas frame capture, and optional editor project draft export.
 - **Local Transcription & Rough-Cut Analysis**: Added local multilingual speech transcription with automated silence and repeated-take detection, subtitle export, and video rough-cut plans.
 - **Audio Beat & Tempo Extraction**: Added local music analysis to detect tempo, downbeats, and frame-aligned onset markers for beat-synced editing.
 - **Channel & Social Clip Research**: Added YouTube channel outlier scanning with full pagination support, reference clip downloads with contact sheets, and transcript extraction.

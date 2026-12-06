@@ -1,0 +1,22 @@
+{
+  "id": "threejs-hologram-stage",
+  "category": "style",
+  "name": "Three.js Volumetric Hologram Stage",
+  "sourceFamily": "threejs-postprocessing",
+  "engine": "threejs",
+  "compatibleEngines": ["threejs"],
+  "brandTemplate": "tech-promo",
+  "tags": ["3d", "threejs", "hologram", "particles", "postprocessing", "spatial"],
+  "summary": "Luminous wireframe and point-cloud 3D stage with Fresnel rim shaders, bloom, and film grain.",
+  "tokens": {
+    "palette": ["#050814", "#0C142B", "#38BDF8", "#A855F7", "#F0F9FF"],
+    "typography": { "heading": "Space Grotesk", "body": "Inter", "mono": "JetBrains Mono" },
+    "lighting": "Dark void backdrop with cyan/violet Fresnel rim glow",
+    "camera": "Smooth parallax orbit around hero 3D focal object",
+    "postFx": ["selective-bloom", "film-grain", "vignette"]
+  },
+  "promptHints": [
+    "Drive shader uTime directly from timeSec passed to window.__VCT_RENDER_FRAME.",
+    "Clamp bloom threshold above 0.75 so dark backgrounds stay pure."
+  ]
+}

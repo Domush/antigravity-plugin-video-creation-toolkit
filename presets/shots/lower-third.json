@@ -1,0 +1,20 @@
+{
+  "id": "lower-third",
+  "category": "shot",
+  "name": "Branded Lower-Third Banner",
+  "sourceFamily": "ytb-edit-kit",
+  "engine": "hyperframes",
+  "compatibleEngines": ["hyperframes", "remotion", "ffmpeg"],
+  "tags": ["lower-third", "speaker", "chapter", "title", "documentary"],
+  "defaultDurationSec": 3.5,
+  "aspectRatios": ["16:9", "9:16"],
+  "summary": "Slide-in speaker name, role, or chapter badge anchored safely above caption lanes.",
+  "parameters": {
+    "anchor": "bottom-left",
+    "accentBarWidthPx": 4,
+    "inDurationMs": 320,
+    "outDurationMs": 260
+  },
+  "inputs": ["title", "subtitle", "brandTokens"],
+  "notes": "Offset above bottom-center captions when captions.enabled is true."
+}

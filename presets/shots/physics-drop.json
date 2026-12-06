@@ -1,0 +1,20 @@
+{
+  "id": "physics-drop",
+  "category": "shot",
+  "name": "Rapier 3D Rigid-Body Drop",
+  "sourceFamily": "threejs-rapier",
+  "engine": "threejs",
+  "compatibleEngines": ["threejs"],
+  "tags": ["3d", "threejs", "physics", "rapier", "explainer", "blocks"],
+  "defaultDurationSec": 4.0,
+  "aspectRatios": ["16:9", "9:16", "1:1"],
+  "summary": "Tactile 3D blocks or tokens drop, collide, and settle under deterministic Rapier physics.",
+  "parameters": {
+    "gravityY": -9.81,
+    "restitution": 0.35,
+    "friction": 0.6,
+    "cameraDamping": 0.08
+  },
+  "inputs": ["itemLabels", "brandTokens"],
+  "notes": "Step physics world with fixed dt = 1 / fps inside window.__VCT_RENDER_FRAME."
+}

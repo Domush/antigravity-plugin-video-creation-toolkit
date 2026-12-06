@@ -1,0 +1,22 @@
+{
+  "id": "p5-brush-watercolor",
+  "category": "style",
+  "name": "ClaudeAnimationBase p5.brush Watercolor",
+  "sourceFamily": "ClaudeAnimationBase",
+  "engine": "p5",
+  "compatibleEngines": ["p5"],
+  "brandTemplate": "neutral",
+  "tags": ["p5", "hand-painted", "2d", "watercolor", "character", "explainer"],
+  "summary": "Organic hand-painted ink outlines and watercolor washes on warm textured paper via p5.brush.",
+  "tokens": {
+    "palette": ["#FAF6EE", "#EFE6D5", "#2B4C7E", "#D95D39", "#1F2421"],
+    "typography": { "heading": "Fraunces", "body": "Inter", "mono": "JetBrains Mono" },
+    "lighting": "Soft paper texture illumination with pigment bleed",
+    "camera": "2D storybook pan and character emotion framing",
+    "postFx": ["paper-grain-overlay", "ink-jitter", "watercolor-bleed"]
+  },
+  "promptHints": [
+    "Use fixed randomSeed and noiseSeed per frame or shot for deterministic rendering.",
+    "Expose window.__VCT_RENDER_FRAME(frame, timeSec, fps) for frame-accurate capture."
+  ]
+}

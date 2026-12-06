@@ -1,0 +1,22 @@
+{
+  "id": "blender-exploded-hardware",
+  "category": "style",
+  "name": "Blender Studio Exploded CGI",
+  "sourceFamily": "blender",
+  "engine": "blender",
+  "compatibleEngines": ["blender", "threejs"],
+  "brandTemplate": "tech-promo",
+  "tags": ["blender", "cgi", "3d", "hardware", "exploded", "cycles"],
+  "summary": "Photoreal studio cyclorama lighting with anodized aluminum/glass PBR shaders and macro fly-throughs.",
+  "tokens": {
+    "palette": ["#0D0E12", "#1B1E26", "#E2E8F0", "#38BDF8", "#F97316"],
+    "typography": { "heading": "Plus Jakarta Sans", "body": "Inter", "mono": "JetBrains Mono" },
+    "lighting": "Area strip rim lights + soft overhead key on seamless dark cyclorama",
+    "camera": "85mm macro prime orbital arc with smooth ease-in-out keyframes",
+    "postFx": ["cycles-denoiser", "agx-color-management", "subtle-glare"]
+  },
+  "promptHints": [
+    "Run short previewSeconds smoke renders at lower sample count before final Cycles output.",
+    "Animate exploded component offsets along local normal axes with staggered easing."
+  ]
+}

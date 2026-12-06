@@ -1,0 +1,20 @@
+{
+  "id": "hand-drawn-diagram",
+  "category": "shot",
+  "name": "Hand-Painted Brush Diagram",
+  "sourceFamily": "ClaudeAnimationBase",
+  "engine": "p5",
+  "compatibleEngines": ["p5"],
+  "tags": ["p5", "hand-painted", "diagram", "sketch", "watercolor", "explainer"],
+  "defaultDurationSec": 5.0,
+  "aspectRatios": ["16:9", "9:16"],
+  "summary": "Progressive ink-and-watercolor flowchart and character reaction beat rendered with p5.brush.",
+  "parameters": {
+    "strokeWeight": 2.4,
+    "bleedAmount": 0.18,
+    "seed": 1024,
+    "holdEndSec": 1.2
+  },
+  "inputs": ["nodes", "edges", "brandTokens"],
+  "notes": "Maintain consistent randomSeed(seed) so frame stepping produces zero brush flicker."
+}

@@ -1,0 +1,20 @@
+{
+  "id": "split-versus",
+  "category": "shot",
+  "name": "Split-Screen Versus Comparison",
+  "sourceFamily": "video-shotcraft",
+  "engine": "remotion",
+  "compatibleEngines": ["remotion", "hyperframes", "ffmpeg"],
+  "tags": ["comparison", "before-after", "saas", "promo", "split"],
+  "defaultDurationSec": 4.5,
+  "aspectRatios": ["16:9", "9:16"],
+  "summary": "Animated vertical or horizontal split comparing old vs. new workflows with clear verdict badges.",
+  "parameters": {
+    "dividerWidthPx": 3,
+    "wipeDurationMs": 450,
+    "layout16x9": "left-right",
+    "layout9x16": "top-bottom"
+  },
+  "inputs": ["leftMedia", "rightMedia", "brandTokens"],
+  "notes": "Use muted saturation on the 'Before' panel and brand accent highlight on the 'After' panel."
+}

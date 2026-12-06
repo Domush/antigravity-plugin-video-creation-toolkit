@@ -1,0 +1,35 @@
+{
+  "id": "shorts-vertical",
+  "name": "Vertical Shorts & Reels",
+  "aspectRatio": "9:16",
+  "resolution": "1080x1920",
+  "fps": 30,
+  "colors": {
+    "background": "#0F172A",
+    "surface": "#1E293B",
+    "primary": "#38BDF8",
+    "accent": "#FB7185",
+    "text": "#FFFFFF"
+  },
+  "fonts": {
+    "heading": "Montserrat",
+    "body": "Inter",
+    "mono": "JetBrains Mono"
+  },
+  "captions": {
+    "enabled": true,
+    "position": "center-lower",
+    "highlightColor": "#FDE047",
+    "maxWordsPerLine": 3
+  },
+  "pacing": {
+    "maxShotSeconds": 2.5,
+    "cutOnSilenceMs": 300,
+    "zoomOnEmphasis": true
+  },
+  "sfx": {
+    "whooshDb": -14,
+    "popDb": -14,
+    "bgmDuckDb": -20
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "id": "pixelfx-arcade-crt",
+  "category": "style",
+  "name": "PixelFX Arcade CRT",
+  "sourceFamily": "pixelfx",
+  "engine": "p5",
+  "compatibleEngines": ["p5", "ffmpeg", "hyperframes"],
+  "brandTemplate": "shorts-vertical",
+  "tags": ["pixel", "pixelfx", "retro", "arcade", "crt", "8-bit", "vfx"],
+  "summary": "Crisp nearest-neighbor 16-bit pixel sprites, ordered dithering, and warm phosphor CRT scanlines.",
+  "tokens": {
+    "palette": ["#0D081D", "#1E1342", "#FF3E8A", "#00F5D4", "#FFF3B0"],
+    "typography": { "heading": "JetBrains Mono", "body": "Inter", "mono": "JetBrains Mono" },
+    "lighting": "Phosphor bloom around bright pixel sprites",
+    "camera": "Integer pixel snap scaling with screen-shake impulses on hits",
+    "postFx": ["nearest-neighbor-scale", "crt-scanlines", "ordered-dither"]
+  },
+  "promptHints": [
+    "Set imageSmoothingEnabled = false and CSS image-rendering: pixelated.",
+    "Pair burst particles with crisp pop/hit SFX."
+  ]
+}

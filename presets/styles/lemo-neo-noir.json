@@ -1,0 +1,22 @@
+{
+  "id": "lemo-neo-noir",
+  "category": "style",
+  "name": "Lemo Neo-Noir Anamorphic",
+  "sourceFamily": "lemo-opuscar",
+  "engine": "hyperframes",
+  "compatibleEngines": ["hyperframes", "threejs", "ffmpeg"],
+  "brandTemplate": "documentary",
+  "tags": ["film", "noir", "cinematic", "narrative", "anamorphic"],
+  "summary": "High-contrast tungsten and cyan chiaroscuro with 35mm halation and deliberate camera push-ins.",
+  "tokens": {
+    "palette": ["#0B0F17", "#141D2B", "#06B6D4", "#F59E0B", "#E2E8F0"],
+    "typography": { "heading": "Instrument Serif", "body": "Inter", "mono": "IBM Plex Mono" },
+    "lighting": "Low-key split tungsten key with cool cyan rim fill",
+    "camera": "Slow 2.39:1 dolly push-in, 35mm-50mm prime, shallow depth of field",
+    "postFx": ["subtle-halation", "35mm-film-grain", "letterbox-239"]
+  },
+  "promptHints": [
+    "Preserve negative space around subject silhouettes; avoid flat uniform backgrounds.",
+    "Use 500ms cubic-bezier(0.22, 1, 0.36, 1) eases for chapter titles."
+  ]
+}

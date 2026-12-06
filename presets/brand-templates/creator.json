@@ -1,0 +1,35 @@
+{
+  "id": "creator",
+  "name": "Creator Talking-Head",
+  "aspectRatio": "16:9",
+  "resolution": "1920x1080",
+  "fps": 30,
+  "colors": {
+    "background": "#12131A",
+    "surface": "#1E202B",
+    "primary": "#4285F4",
+    "accent": "#F43F5E",
+    "text": "#F8FAFC"
+  },
+  "fonts": {
+    "heading": "Inter",
+    "body": "Inter",
+    "mono": "JetBrains Mono"
+  },
+  "captions": {
+    "enabled": true,
+    "position": "bottom-center",
+    "highlightColor": "#FACC15",
+    "maxWordsPerLine": 4
+  },
+  "pacing": {
+    "maxShotSeconds": 6,
+    "cutOnSilenceMs": 450,
+    "zoomOnEmphasis": true
+  },
+  "sfx": {
+    "whooshDb": -16,
+    "popDb": -18,
+    "bgmDuckDb": -24
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "id": "word-screen",
+  "category": "shot",
+  "name": "Kinetic Word-Screen",
+  "sourceFamily": "video-shotcraft",
+  "engine": "hyperframes",
+  "compatibleEngines": ["hyperframes", "remotion", "ffmpeg"],
+  "tags": ["typography", "hook", "talking-head", "captions", "kinetic"],
+  "defaultDurationSec": 3.0,
+  "aspectRatios": ["16:9", "9:16", "1:1"],
+  "summary": "Full-screen high-impact word emphasis synced to vocal cadence or musical beat markers.",
+  "parameters": {
+    "maxWordsPerBeat": 3,
+    "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+    "backgroundDim": 0.45,
+    "beatSnap": true
+  },
+  "inputs": ["transcriptWords", "brandTokens"],
+  "notes": "Pair emphasized keywords with a crisp pop SFX at -18 dB."
+}
