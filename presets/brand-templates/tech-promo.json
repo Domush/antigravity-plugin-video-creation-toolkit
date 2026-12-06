@@ -31,5 +31,26 @@
     "riserDb": -14,
     "hitDb": -12,
     "bgmDuckDb": -18
+  },
+  "script": {
+    "tone": "confident",
+    "style": "problem-agitate-solve",
+    "detailLevel": "concise",
+    "targetAudience": "Product builders, engineers, and technical buyers",
+    "targetWpm": 160,
+    "hookStyle": "pain-point-contrast",
+    "instructions": "Lead with the bottleneck, show the product outcome immediately, and end with a crisp call to action.",
+    "forbiddenPhrases": []
+  },
+  "voiceover": {
+    "model": "0.6b",
+    "runtime": "auto",
+    "voiceName": "promo-crisp",
+    "referenceAudio": null,
+    "referenceText": null,
+    "speed": 1.02,
+    "pauseBetweenSegmentsMs": 200,
+    "targetLufs": -14,
+    "autoTranscribe": true
   }
 }

@@ -28,14 +28,16 @@ Lock a deterministic visual and audio design system before choosing colors, font
 
 3. **Path B — Interactive 2-Round `ask_question` Brand Interview:**
    When building a brand from scratch, run **two focused rounds** of `ask_question` (never ask plain-text questionnaires):
-   - **Round 1 — Format, Aesthetic & Engine:**
+   - **Round 1 — Format, Aesthetic, Script Tone & Engine:**
      - Target aspect ratio & frame rate (`16:9 @ 30fps`, `16:9 @ 60fps`, `9:16 @ 30/60fps`, `1:1` / `4:5`).
      - Base template & tone (`creator`, `tech-promo`, `documentary`, `shorts-vertical`, `neutral`).
      - Primary visual medium (talking-head + overlays, SaaS UI promo, hand-painted 2D, 3D/CGI, or retro pixel VFX).
-   - **Round 2 — Typography, Palette, Captions & Pacing:**
+     - Script direction (`script`): `tone` (`conversational`, `authoritative`, `energetic`, `documentary`), `style` (`storytelling`, `direct-tutorial`, `listicle`, `problem-agitate-solve`), `detailLevel` (`concise`, `balanced`, `deep-dive`), `targetAudience`, `targetWpm` (`60–300`, default `150`), `hookStyle`, custom `instructions`, and `forbiddenPhrases`.
+   - **Round 2 — Typography, Palette, Captions, Pacing & Voiceover:**
      - Color mood & hex overrides (dark/high-contrast, warm editorial, neon telemetry, clean light SaaS) or keep template defaults.
      - Caption treatment (bold bottom-third highlight, minimal clean subtitles, kinetic word-by-word, or none).
      - Editing pace & audio target (tight fast cuts `<= 3s`, measured documentary `5–8s`, emphasis zoom on/off, target dialogue loudness `-16 dB` / `-14 dB`).
+     - Voiceover profile (`voiceover`): model variant (`0.6b` default studio quality vs `0.1b` fast/lightweight), runtime (`auto`, `onnx`, `torch`), target loudness (`targetLufs`, default `-16`), automatic Whisper caption alignment (`autoTranscribe`), and optional zero-shot voice cloning (paired workspace `.wav` `referenceAudio` + verbatim `referenceText` transcript).
 
 4. **Persist Brand Artifacts:**
    - Save via `vct_brand(action: "init", templateId: "...", config: { ... }, activeEngine: "...")` (or `action: "set"` for incremental updates).

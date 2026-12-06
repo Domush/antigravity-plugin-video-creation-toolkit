@@ -31,5 +31,26 @@
     "whooshDb": -18,
     "popDb": -18,
     "bgmDuckDb": -22
+  },
+  "script": {
+    "tone": "clear",
+    "style": "direct-tutorial",
+    "detailLevel": "balanced",
+    "targetAudience": "General audience",
+    "targetWpm": 150,
+    "hookStyle": "direct-promise",
+    "instructions": "Be concise, factual, and easy to follow with clear step-by-step phrasing.",
+    "forbiddenPhrases": []
+  },
+  "voiceover": {
+    "model": "0.6b",
+    "runtime": "auto",
+    "voiceName": "studio-neutral",
+    "referenceAudio": null,
+    "referenceText": null,
+    "speed": 1.0,
+    "pauseBetweenSegmentsMs": 250,
+    "targetLufs": -16,
+    "autoTranscribe": true
   }
 }

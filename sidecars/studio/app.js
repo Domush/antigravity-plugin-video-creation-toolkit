@@ -334,6 +334,15 @@
     }
   }
 
+  function renderScriptAndVoiceover(brandSystem, script, voiceover) {
+    if (window.VctStudioScript && typeof window.VctStudioScript.renderScriptAndVoiceover === "function") {
+      window.VctStudioScript.renderScriptAndVoiceover(
+        { brandSystem, script, voiceover },
+        { el, buildMediaSrc }
+      );
+    }
+  }
+
   function renderJobs(jobs) {
     if (window.VctStudioJobs && typeof window.VctStudioJobs.renderJobs === "function") {
       window.VctStudioJobs.renderJobs(jobs, {
@@ -366,6 +375,7 @@
       renderHeader(state);
       renderRuntimeHealth(state.runtimeHealth);
       renderBrandAndRules(state.brandSystem, state.learnedRules);
+      renderScriptAndVoiceover(state.brandSystem, state.script, state.voiceover);
       renderStoryboardAndQa(state.storyboard, state.beatSync, state.qa);
       renderJobs(state.jobs);
     } catch (err) {
@@ -424,6 +434,9 @@
           activeWorkspaceUri = nextUri;
           if (window.VctStudioJobs && typeof window.VctStudioJobs.closeVideoPreview === "function") {
             window.VctStudioJobs.closeVideoPreview();
+          }
+          if (window.VctStudioScript && typeof window.VctStudioScript.resetAudioState === "function") {
+            window.VctStudioScript.resetAudioState();
           }
           if (window.VctStudioLightbox && typeof window.VctStudioLightbox.close === "function") {
             window.VctStudioLightbox.close();

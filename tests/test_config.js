@@ -104,11 +104,13 @@ test("loadConfig - exposes verticalAspect and smokeTestSeconds defaults and env 
     const cfgOverride = loadConfig({
       cwd: tmpRoot,
       dbPath,
-      env: { VCT_VERTICAL_ASPECT: "720x1280", VCT_SMOKE_TEST_SECONDS: "0" }
+      env: { VCT_VERTICAL_ASPECT: "720x1280", VCT_SMOKE_TEST_SECONDS: "0", VCT_TTS_IDLE_TIMEOUT_MS: "0" }
     });
     assert.equal(cfgOverride.verticalAspect, "720x1280");
     // smokeTestSeconds requires a positive integer (> 0), so "0" is ignored and default 10 remains
     assert.equal(cfgOverride.smokeTestSeconds, 10);
+    // ttsIdleTimeoutMs allows 0 to disable idle auto-shutdown
+    assert.equal(cfgOverride.ttsIdleTimeoutMs, 0);
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }

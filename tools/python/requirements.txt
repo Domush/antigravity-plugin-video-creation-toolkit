@@ -1,6 +1,17 @@
+# Core media, transcription, and beat-sync pipeline
 faster-whisper
 librosa
 yt-dlp
 opencv-python-headless
 pillow
 numpy
+
+# Optional local Audio8_TTS voiceover (lightweight ONNX CPU path - recommended)
+# Install with: pip install onnxruntime soundfile huggingface_hub
+# onnxruntime
+# soundfile
+# huggingface_hub
+
+# Optional PyTorch fallback for Audio8_TTS (when using --runtime torch or GPU)
+# torch
+# transformers

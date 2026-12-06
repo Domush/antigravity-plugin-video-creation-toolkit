@@ -31,5 +31,26 @@
     "whooshDb": -14,
     "popDb": -14,
     "bgmDuckDb": -20
+  },
+  "script": {
+    "tone": "energetic",
+    "style": "rapid-hook",
+    "detailLevel": "concise",
+    "targetAudience": "Short-form mobile viewers",
+    "targetWpm": 170,
+    "hookStyle": "stat-shock",
+    "instructions": "Land the hook in the first 2 seconds. Keep every sentence under 12 words with high forward momentum.",
+    "forbiddenPhrases": []
+  },
+  "voiceover": {
+    "model": "0.6b",
+    "runtime": "auto",
+    "voiceName": "shorts-punchy",
+    "referenceAudio": null,
+    "referenceText": null,
+    "speed": 1.05,
+    "pauseBetweenSegmentsMs": 150,
+    "targetLufs": -14,
+    "autoTranscribe": true
   }
 }

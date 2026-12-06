@@ -8,7 +8,7 @@
 
 **Antigravity Video Creation Toolkit** unifies an end-to-end, local-first AI video production workflow into a single **Google Antigravity App** plugin. Instead of juggling disconnected prompts and brittle manual steps, it combines competitor research, interactive brand design systems, local speech rough-cutting, code-driven motion graphics engines, audio beat synchronization, storyboard-first visual verification, and self-learning editing rules.
 
-> **Status (`v0.1.0`):** Environment diagnostics, workspace brand management, channel and script research, local speech transcription and rough-cut detection, audio beat analysis, curated style and shot presets, smart engine routing, storyboard stills and contact sheets, multi-engine rendering with editor draft export, media inspection, quality checks, learned editing rules, guided production workflows, automatic safety guardrails, and the interactive studio preview pane are active.
+> **Status (`v0.1.0`):** Environment diagnostics, workspace brand management, channel and script research, brand-aware script authoring, local neural voiceover synthesis with zero-shot voice cloning, local speech transcription and rough-cut detection, audio beat analysis, curated style and shot presets, smart engine routing, storyboard stills and contact sheets, multi-engine rendering with editor draft export, media inspection, quality checks, learned editing rules, guided production workflows, automatic safety guardrails, and the interactive studio preview pane are active.
 
 ---
 
@@ -32,14 +32,17 @@ Restart or open the **Google Antigravity App**, and Video Creation Toolkit loads
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────┐
-│ 1. Research & Script Intelligence                                    │
-│    • Channel outlier scans, transcripts, contact sheets, hook scoring │
+│ 1. Research & Brand-Aware Script Authoring                          │
+│    • Channel outlier scans, contact sheets, hook & pacing checks     │
+│    • Structured spoken segments with WPM timing & custom brand rules   │
 ├──────────────────────────────────────────────────────────────────────┤
 │ 2. Interactive Brand Design System ("Grill Me")                      │
-│    • Clickable multi-round brand interview or 3-video style cloning   │
+│    • Guided brand interview or 3-video style cloning                 │
+│    • Visual tokens, script voice rules, and voiceover cloning setup  │
 ├──────────────────────────────────────────────────────────────────────┤
-│ 3. Talking-Head Rough Cut & Speech Timing                            │
-│    • Local Whisper transcription, silence/retake removal, captions    │
+│ 3. Local Neural Voiceovers & Talking-Head Rough Cuts                 │
+│    • Studio (0.6b) or fast (0.1b) voiceovers + zero-shot cloning     │
+│    • Automatic caption alignment, silence/retake removal, loudness   │
 ├──────────────────────────────────────────────────────────────────────┤
 │ 4. Code-Driven Video & Motion Graphics Router                        │
 │    • HyperFrames, Remotion ShotCraft, Lemo styles, p5, 3D & Blender  │
@@ -75,7 +78,9 @@ Video Creation Toolkit organizes the workflows, skills, and open-source tools fr
 | Capability | Status | What It Does |
 | :--- | :---: | :--- |
 | **Environment Diagnostics** | Live | Checks installed media tools, Python packages, browsers, and 3D software readiness for your workspace. |
-| **Brand Design System** | Live | Creates, loads, or updates your project's visual identity from starter templates or by cloning colors, pacing, and loudness from 1–3 reference videos. |
+| **Brand Design System** | Live | Creates, loads, or updates your project's visual identity, script tone and pacing rules, and voiceover profile from starter templates or reference videos. |
+| **Script Authoring** | Live | Structures spoken scripts into timed segments with visual cues, brand-specific cliché checks, per-segment editing, and direct storyboard conversion. |
+| **Local Neural Voiceovers** | Live | Generates studio-quality (`0.6b`) or fast (`0.1b`) narration locally with optional zero-shot voice cloning from a short reference clip, automatic caption alignment, loudness normalization, and shot duration sync. |
 | **Learned Editing Rules** | Live | Saves, lists, or removes dated editing preferences learned from your timestamped revision feedback. |
 | **Media Inspection** | Live | Inspects local video, audio, and image files for duration, resolution, frame rate, codecs, and audio channels. |
 | **Video & Script Research** | Live | Scans YouTube channels for high-performing outliers, downloads reference clips with contact sheets, fetches transcripts, and checks spoken script pacing. |
@@ -84,9 +89,9 @@ Video Creation Toolkit organizes the workflows, skills, and open-source tools fr
 | **Storyboard & Shot Stills** | Live | Saves structured shot lists and generates labeled per-shot preview stills or contact sheets before full rendering. |
 | **Quality Assurance** | Live | Checks rendered videos against your brand resolution and frame rate, measures audio loudness, and extracts sample review frames. |
 | **Workspace Status** | Live | Summarizes your active project settings, recent production tasks, and saved editing rules. |
-| **Multi-Engine Video Rendering** | Live | Routes projects to the best-fit engine and preset cards, enforces brand and storyboard safety checks, renders locally across supported engines, and optionally exports editor project drafts. |
-| **Guided Production Workflows & Guardrails** | Live | Provides step-by-step creative workflows for research, brand interviews, talking-head rough cuts, motion directing, and visual QA, backed by automatic session status reporting and overwrite protection. |
-| **Interactive Studio Preview Pane** | Live | Displays a live sidecar studio panel with runtime health status and install hints, brand swatches and learned rules, storyboard stills and contact sheets, beat-sync tempo badges, quality check previews, and render history. |
+| **Multi-Engine Video Rendering** | Live | Routes projects to the best-fit engine and preset cards, enforces brand and storyboard safety checks, automatically attaches generated voiceovers and captions, renders locally across supported engines, and optionally exports editor project drafts. |
+| **Guided Production Workflows & Guardrails** | Live | Provides step-by-step creative workflows for research, brand interviews, script and voiceover production, talking-head rough cuts, motion directing, and visual QA, backed by automatic session status reporting and overwrite protection. |
+| **Interactive Studio Preview Pane** | Live | Displays a live sidecar studio panel with runtime health status and install hints, brand swatches and learned rules, script instructions with inline voiceover audio playback and caption previews, storyboard stills and contact sheets, beat-sync tempo badges, quality check previews, and render history. |
 
 ---
 
@@ -94,7 +99,7 @@ Video Creation Toolkit organizes the workflows, skills, and open-source tools fr
 
 - **Node.js 22 or newer** for running the plugin and interactive setup.
 - **FFmpeg** (including media probing) for video inspection, contact sheets, audio loudness checks, and frame extraction.
-- **Python 3.10 or newer** (optional, for local speech transcription, beat detection, and channel/clip research).
+- **Python 3.10 or newer** (optional, for local speech transcription, neural voiceovers, beat detection, and channel/clip research).
 - **Google Chrome or Microsoft Edge** (optional, for capturing HTML/web motion scenes in storyboards).
 
 ---

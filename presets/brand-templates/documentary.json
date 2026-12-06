@@ -31,5 +31,26 @@
     "ambienceDb": -26,
     "transitionDb": -20,
     "bgmDuckDb": -22
+  },
+  "script": {
+    "tone": "authoritative",
+    "style": "narrative-essay",
+    "detailLevel": "deep-dive",
+    "targetAudience": "Viewers seeking thoughtful, well-researched storytelling",
+    "targetWpm": 135,
+    "hookStyle": "visual-question",
+    "instructions": "Use measured, evocative prose with clear scene transitions and concrete historical or technical evidence.",
+    "forbiddenPhrases": []
+  },
+  "voiceover": {
+    "model": "0.6b",
+    "runtime": "auto",
+    "voiceName": "documentary-calm",
+    "referenceAudio": null,
+    "referenceText": null,
+    "speed": 0.96,
+    "pauseBetweenSegmentsMs": 400,
+    "targetLufs": -16,
+    "autoTranscribe": true
   }
 }

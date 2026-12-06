@@ -49,11 +49,13 @@ test("sidecar manifest, static UI assets, line limits, and zero-innerHTML checks
 
   const filesToCheck = [
     path.join(REPO_ROOT, "lib", "studio-media.js"),
+    path.join(REPO_ROOT, "lib", "studio-script.js"),
     path.join(REPO_ROOT, "lib", "studio-state.js"),
     path.join(REPO_ROOT, "sidecars", "studio", "server.mjs"),
     path.join(REPO_ROOT, "sidecars", "studio", "index.html"),
     path.join(REPO_ROOT, "sidecars", "studio", "styles.css"),
     path.join(REPO_ROOT, "sidecars", "studio", "jobs-view.js"),
+    path.join(REPO_ROOT, "sidecars", "studio", "script-view.js"),
     path.join(REPO_ROOT, "sidecars", "studio", "app.js")
   ];
   for (const filePath of filesToCheck) {
@@ -314,7 +316,7 @@ test("startStudioServer - standalone routes, error paths, and store cleanup on l
     const htmlCsp = htmlRes.headers.get("content-security-policy") || "";
     assert.ok(htmlCsp.includes("script-src 'self'") && htmlCsp.includes("media-src 'self'"));
 
-    for (const staticPath of ["/styles.css", "/jobs-view.js", "/app.js", "/icon.svg", "/preload.js"]) {
+    for (const staticPath of ["/styles.css", "/jobs-view.js", "/script-view.js", "/app.js", "/icon.svg", "/preload.js"]) {
       const res = await fetch(`${serverHandle.url}${staticPath}`);
       assert.equal(res.status, 200, `Expected 200 for ${staticPath}`);
     }

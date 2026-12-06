@@ -31,5 +31,26 @@
     "whooshDb": -16,
     "popDb": -18,
     "bgmDuckDb": -24
+  },
+  "script": {
+    "tone": "conversational",
+    "style": "storytelling",
+    "detailLevel": "balanced",
+    "targetAudience": "Creators, developers, and curious learners",
+    "targetWpm": 150,
+    "hookStyle": "contrarian-claim",
+    "instructions": "Open with immediate stakes, keep sentences punchy for spoken delivery, and explain technical terms with concrete analogies.",
+    "forbiddenPhrases": []
+  },
+  "voiceover": {
+    "model": "0.6b",
+    "runtime": "auto",
+    "voiceName": "creator-warm",
+    "referenceAudio": null,
+    "referenceText": null,
+    "speed": 1.0,
+    "pauseBetweenSegmentsMs": 250,
+    "targetLufs": -16,
+    "autoTranscribe": true
   }
 }

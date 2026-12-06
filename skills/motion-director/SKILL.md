@@ -39,7 +39,8 @@ Select the optimal local rendering engine and curated style/shot recipe—never 
    ```
    - Use the returned `bpm`, `downbeatsSec`, `beatFrames`, and `onsetFrames` (saved under `.vct/beat_sync/`) to snap shot boundaries, scale pops, and scene transitions to exact frame numbers.
 
-3. **Author Scenes & Pre-Render Storyboard:**
+3. **Sync Voiceover, Author Scenes & Pre-Render Storyboard (`Script -> Voiceover -> Storyboard -> Smoke Test -> Render`):**
+   - When using narrated audio, convert `.vct/script.json` to shots via `vct_script(action: "to_storyboard")` and synthesize via `vct_voiceover` so shot `durationSec` values match actual spoken segment durations and `captions.srt` is ready.
    - Apply tokens from `.vct/brand-design-system.json` (never invent off-brand colors or fonts).
    - Register shots via `vct_storyboard(action: "save_shots", shots)` and generate stills/contact sheet via `vct_storyboard(action: "contact_sheet")` (supports video, image, and headless-browser `.html`/URL shots).
    - Visually inspect the contact sheet via `read_file`.
@@ -54,4 +55,5 @@ Select the optimal local rendering engine and curated style/shot recipe—never 
        "audioPath": "audio/track.mp3"
      }
      ```
+   - When `.vct/voiceover/voiceover.wav` and `captions.srt` exist, `vct_render` automatically muxes voiceover audio and captions across engines unless explicitly overridden or disabled.
    - After smoke-test approval, run the full `vct_render` (with `exportJianying: true` if an editable timeline draft is requested).
