@@ -3,7 +3,7 @@
 **Date:** 2026-12-05  
 **Plugin ID:** `video-creation-toolkit` (`antigravity-plugin-video-creation-toolkit`)  
 **MCP Server Key:** `mcpServers.vct` (`vct_*` tools)  
-**Status:** Phases 0–4 Complete (`plugin.json`, CLI, `mcpServers.vct`, `config.js`, `store.js`, `doctor.js`, `research.js`, `media.js`, `presets/`, `presets.js`, `router.js`, `render-adapters.js`, `jianying.js`, modularized `tools*.js`, `format*.js`, `tools/python/*`, `tools/node/*`, and test suites) → Phases 5–7 Planned Below
+**Status:** Phases 0–5 Complete (`plugin.json`, CLI, `mcpServers.vct`, `config.js`, `store.js`, `doctor.js`, `research.js`, `media.js`, `presets/`, `presets.js`, `router.js`, `render-adapters.js`, `jianying.js`, modularized `tools*.js`, `format*.js`, `tools/python/*`, `tools/node/*`, `rules/AGENTS.md`, 6 `skills/*/SKILL.md`, `hooks.json`, `hooks/*.js`, and test suites) → Phases 6–7 Planned Below
 
 ---
 

@@ -8,7 +8,7 @@
 
 **Antigravity Video Creation Toolkit** unifies an end-to-end, local-first AI video production workflow into a single **Google Antigravity App** plugin. Instead of juggling disconnected prompts and brittle manual steps, it combines competitor research, interactive brand design systems, local speech rough-cutting, code-driven motion graphics engines, audio beat synchronization, storyboard-first visual verification, and self-learning editing rules.
 
-> **Status (`v0.1.0`):** Environment diagnostics, workspace brand management, channel and script research, local speech transcription and rough-cut detection, audio beat analysis, curated style and shot presets, smart engine routing, storyboard stills and contact sheets, multi-engine rendering with editor draft export, media inspection, quality checks, and learned editing rules are active. Guided creative workflows and the studio preview interface are planned next.
+> **Status (`v0.1.0`):** Environment diagnostics, workspace brand management, channel and script research, local speech transcription and rough-cut detection, audio beat analysis, curated style and shot presets, smart engine routing, storyboard stills and contact sheets, multi-engine rendering with editor draft export, media inspection, quality checks, learned editing rules, guided production workflows, and automatic safety guardrails are active. The interactive studio preview pane is planned next.
 
 ---
 
@@ -85,6 +85,7 @@ Video Creation Toolkit organizes the workflows, skills, and open-source tools fr
 | **Quality Assurance** | Live | Checks rendered videos against your brand resolution and frame rate, measures audio loudness, and extracts sample review frames. |
 | **Workspace Status** | Live | Summarizes your active project settings, recent production tasks, and saved editing rules. |
 | **Multi-Engine Video Rendering** | Live | Routes projects to the best-fit engine and preset cards, enforces brand and storyboard safety checks, renders locally across supported engines, and optionally exports editor project drafts. |
+| **Guided Production Workflows & Guardrails** | Live | Provides step-by-step creative workflows for research, brand interviews, talking-head rough cuts, motion directing, and visual QA, backed by automatic session status reporting and overwrite protection. |
 
 ---
 

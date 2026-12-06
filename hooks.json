@@ -1,0 +1,30 @@
+{
+  "video-creation-toolkit": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command|write_file|.*vct_render",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./hooks/pre-tool-use.js",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "node ./hooks/session-start.js",
+        "timeout": 10
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "node ./hooks/pre-invocation.js",
+        "timeout": 10
+      }
+    ]
+  }
+}
