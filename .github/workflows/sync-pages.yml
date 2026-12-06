@@ -1,0 +1,28 @@
+name: Sync GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths: ['CHANGELOG.md', 'package.json', 'plugin.json']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  sync-pages:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dispatch GitHub Pages deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          echo "Dispatching deploy.yml on ref gh-pages for ${GH_REPO}..."
+          if ! gh workflow run deploy.yml --ref gh-pages; then
+            echo "::error::Failed to dispatch deploy.yml on ref gh-pages." >&2
+            exit 1
+          fi
+          echo "Successfully dispatched deploy.yml on ref gh-pages."

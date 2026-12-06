@@ -80,3 +80,24 @@ jobs:
         with:
           name: ${{ github.ref_name }}
           body_path: release_notes.md
+
+  sync-pages:
+    needs: publish-to-npm
+    if: startsWith(github.ref, 'refs/tags/') && (github.event_name != 'workflow_dispatch' || !inputs.dry_run)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Dispatch GitHub Pages deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          echo "Dispatching deploy.yml on ref gh-pages for ${GH_REPO} after release ${GITHUB_REF_NAME:-}..."
+          if ! gh workflow run deploy.yml --ref gh-pages; then
+            echo "::error::Failed to dispatch deploy.yml on ref gh-pages." >&2
+            exit 1
+          fi
+          echo "Successfully dispatched deploy.yml on ref gh-pages."
