@@ -1,0 +1,23 @@
+# Changelog
+
+All notable changes to `antigravity-plugin-video-creation-toolkit` will be documented in this file.
+
+## [Unreleased]
+
+### Added
+- **Local Transcription & Rough-Cut Analysis**: Added local multilingual speech transcription with automated silence and repeated-take detection, subtitle export, and video rough-cut plans.
+- **Audio Beat & Tempo Extraction**: Added local music analysis to detect tempo, downbeats, and frame-aligned onset markers for beat-synced editing.
+- **Channel & Social Clip Research**: Added YouTube channel outlier scanning with full pagination support, reference clip downloads with contact sheets, and transcript extraction.
+- **Storyboard Stills & Style Cloning**: Added per-shot still extraction and contact sheet previews for video, image, and web scenes, plus visual style cloning from 1–3 reference videos into workspace brand systems.
+
+### Fixed
+- **Storyboard Reliability & Text Safety**: Improved special-character handling in storyboard labels, guaranteed cleanup of temporary still artifacts, validated HTML/URL shot targets before capture, and ensured individual still extraction mode works cleanly for both videos and shot lists.
+- **Installer Package Isolation**: Excluded cached Python bytecode files when installing the plugin bundle.
+
+## [0.1.0] - 2026-12-05
+
+### Added
+- **Antigravity Plugin & Workspace Persistence**: Established the Antigravity plugin package with layered project and global settings, local workspace history, and environment diagnostics for media, Python, browser, and 3D tools.
+- **Core Production Capabilities**: Added brand design system management, learned editing rule tracking, local media inspection, video and script research, storyboard saving and contact sheets, quality assurance checks, and workspace status reporting.
+- **Command-Line Installer & Uninstaller**: Added global and per-project installation and removal commands with safe link handling and automatic cleanup of legacy install directories.
+- **Automated Release & Testing Pipeline**: Configured automated testing and tag-driven package publishing and release notes generation.

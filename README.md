@@ -1,0 +1,118 @@
+# Antigravity Video Creation Toolkit
+
+> **Research, brand, script, rough-cut, animate, beat-sync, and render studio-grade videos inside the Google Antigravity App.**
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Node.js >= 22](https://img.shields.io/badge/node-%3E%3D22.0.0-brightgreen.svg)]()
+[![Antigravity App Compatible](https://img.shields.io/badge/Antigravity%20App-Native%20Plugin-6366f1.svg)]()
+
+**Antigravity Video Creation Toolkit** unifies an end-to-end, local-first AI video production workflow into a single **Google Antigravity App** plugin. Instead of juggling disconnected prompts and brittle manual steps, it combines competitor research, interactive brand design systems, local speech rough-cutting, code-driven motion graphics engines, audio beat synchronization, storyboard-first visual verification, and self-learning editing rules.
+
+> **Status (`v0.1.0`):** Environment diagnostics, workspace brand management, channel and script research, local speech transcription and rough-cut detection, audio beat analysis, storyboard stills and contact sheets, media inspection, quality checks, and learned editing rules are active. Multi-engine rendering, guided creative workflows, and the studio preview interface are planned next.
+
+---
+
+## Quick Install
+
+Install directly into Google Antigravity using `npx`:
+
+```bash
+# Global install (available across all Antigravity chats)
+npx antigravity-plugin-video-creation-toolkit install
+
+# Or per-project install (scoped to current workspace only)
+npx antigravity-plugin-video-creation-toolkit install --workspace
+```
+
+Restart or open the **Google Antigravity App**, and Video Creation Toolkit loads from `~/.gemini/config/plugins/video-creation-toolkit` (or `.gemini/plugins/video-creation-toolkit` for workspace installs).
+
+---
+
+## Coherent 6-Stage Production Pipeline
+
+```text
+┌──────────────────────────────────────────────────────────────────────┐
+│ 1. Research & Script Intelligence                                    │
+│    • Channel outlier scans, transcripts, contact sheets, hook scoring │
+├──────────────────────────────────────────────────────────────────────┤
+│ 2. Interactive Brand Design System ("Grill Me")                      │
+│    • Clickable multi-round brand interview or 3-video style cloning   │
+├──────────────────────────────────────────────────────────────────────┤
+│ 3. Talking-Head Rough Cut & Speech Timing                            │
+│    • Local Whisper transcription, silence/retake removal, captions    │
+├──────────────────────────────────────────────────────────────────────┤
+│ 4. Code-Driven Video & Motion Graphics Router                        │
+│    • HyperFrames, Remotion ShotCraft, Lemo styles, p5, 3D & Blender  │
+├──────────────────────────────────────────────────────────────────────┤
+│ 5. Audio Beat Sync & Sound Design                                    │
+│    • Tempo/onset extraction to snap cuts, zooms, and overlays to beat │
+├──────────────────────────────────────────────────────────────────────┤
+│ 6. Storyboard Gate, Visual QA & Self-Learning Rules                  │
+│    • Per-shot stills before render + dated rules from user feedback   │
+└──────────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## Integrated Ecosystem & Inspiration
+
+Video Creation Toolkit organizes the workflows, skills, and open-source tools from the community video ecosystem into one cohesive Antigravity bundle:
+
+| Stage | Capabilities & Integrated Tooling |
+| :--- | :--- |
+| **Research & Scripts** | YouTube/Reel/TikTok transcript & frame contact sheets, channel outlier detection, hook rubric grading, and script pacing checks inspired by `ytb-research-skills`. |
+| **Brand & Style Lock** | Interactive choice-driven brand interviews inspired by `grill-me` and `ytb-edit-kit`, plus 3-video frame-by-frame style cloning into reusable brand config files. |
+| **Talking-Head Rough Cuts** | Zero-subscription local Whisper transcription (multilingual), automatic silence/retake trimming, subject cut-out overlays, and burned-in/ASS captions. |
+| **HTML & Promo Rendering** | Deterministic HTML/CSS/GSAP rendering with **HyperFrames** (`heygen-com/hyperframes`) and editable product promo templates with **Remotion ShotCraft** (`video-shotcraft`). |
+| **Film Styles & Prompt Packs** | Curated visual style recipes (`lemo-opuscar`), motion prompt libraries (`awesome-opus5-5-videos`, `opus-video-prompts`), and procedural pixel-art VFX (`pixelfx`). |
+| **2D/3D & Physics Motion** | Hand-painted 2D character animation (`ClaudeAnimationBase` / `p5.js` + `p5.brush`), 3D physics & postprocessing (`three.js`, `react-three-rapier`, `react-postprocessing`), and headless **Blender** scenes (`mcp-for-blender`). |
+| **Beat Sync & Visual QA** | Audio beat/onset detection via `librosa`, mandatory pre-render storyboard contact sheets, frame-level self-checks, and persistent dated rules built from user notes. |
+
+---
+
+## Core Capabilities
+
+| Capability | Status | What It Does |
+| :--- | :---: | :--- |
+| **Environment Diagnostics** | Live | Checks installed media tools, Python packages, browsers, and 3D software readiness for your workspace. |
+| **Brand Design System** | Live | Creates, loads, or updates your project's visual identity from starter templates or by cloning colors, pacing, and loudness from 1–3 reference videos. |
+| **Learned Editing Rules** | Live | Saves, lists, or removes dated editing preferences learned from your timestamped revision feedback. |
+| **Media Inspection** | Live | Inspects local video, audio, and image files for duration, resolution, frame rate, codecs, and audio channels. |
+| **Video & Script Research** | Live | Scans YouTube channels for high-performing outliers, downloads reference clips with contact sheets, fetches transcripts, and checks spoken script pacing. |
+| **Speech Transcription & Rough Cuts** | Live | Transcribes dialogue locally across multiple languages, flags silences and repeated retakes, and prepares captions and cut plans. |
+| **Audio Beat Sync** | Live | Detects song tempo, frame-aligned beat markers, downbeats, and musical onsets for rhythmic editing. |
+| **Storyboard & Shot Stills** | Live | Saves structured shot lists and generates labeled per-shot preview stills or contact sheets before full rendering. |
+| **Quality Assurance** | Live | Checks rendered videos against your brand resolution and frame rate, measures audio loudness, and extracts sample review frames. |
+| **Workspace Status** | Live | Summarizes your active project settings, recent production tasks, and saved editing rules. |
+| **Multi-Engine Video Rendering** | Planned | Renders final videos or editor project drafts across your chosen motion or 3D engine. |
+
+---
+
+## Requirements
+
+- **Node.js 22 or newer** for running the plugin and interactive setup.
+- **FFmpeg** (including media probing) for video inspection, contact sheets, audio loudness checks, and frame extraction.
+- **Python 3.10 or newer** (optional, for local speech transcription, beat detection, and channel/clip research).
+- **Google Chrome or Microsoft Edge** (optional, for capturing HTML/web motion scenes in storyboards).
+
+---
+
+## Managing the Plugin
+
+### Enable / Disable Anytime
+Open the **Google Antigravity App** &rarr; **Customizations** &rarr; **Plugins**, and toggle **Video Creation Toolkit** on or off.
+
+### Uninstall
+```bash
+# Remove global plugin
+npx antigravity-plugin-video-creation-toolkit uninstall
+
+# Remove per-project plugin
+npx antigravity-plugin-video-creation-toolkit uninstall --workspace
+```
+
+---
+
+## License
+
+MIT © [Phillip Webber](https://github.com/Domush)

@@ -1,0 +1,18 @@
+{
+  "name": "video-creation-toolkit",
+  "displayName": "Video Creation Toolkit",
+  "description": "End-to-end AI video creation and editing toolkit for Antigravity: YouTube research, brand design grilling, local Whisper rough cuts, HyperFrames, Remotion ShotCraft, Lemo film styles, 3D/Blender motion graphics, librosa beat sync, and visual QA.",
+  "version": "0.1.0",
+  "author": "Phillip Webber <github@webbsense.com>",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Domush/antigravity-plugin-video-creation-toolkit.git"
+  },
+  "homepage": "https://github.com/Domush/antigravity-plugin-video-creation-toolkit#readme",
+  "logo": "assets/icon.svg",
+  "suggestedPrompts": [
+    "Interview me to build my video brand design system and project workspace",
+    "Research this YouTube video and extract hooks, pacing, and shot structure",
+    "Rough-cut my talking-head video, sync motion graphics to the beat, and preview storyboard frames"
+  ]
+}
