@@ -1,0 +1,288 @@
+export const MCP_TOOLS = [
+  {
+    id: 'vct_doctor',
+    name: 'vct_doctor',
+    category: 'Diagnostics',
+    description: 'Check local video creation runtimes (Node, FFmpeg, ffprobe, Python, Whisper, librosa, yt-dlp, HyperFrames, Remotion, Chrome/Edge, Blender) and workspace readiness.',
+    params: [],
+    example: `// Call
+{}
+
+// Response Summary
+{
+  "ok": true,
+  "runtimes": {
+    "node": "v22.14.0",
+    "ffmpeg": "7.1",
+    "python": "3.12.6 (faster_whisper, librosa, yt_dlp)",
+    "browser": "Chrome 133",
+    "hyperframes": "installed",
+    "remotion": "missing -> npm install --save-dev @remotion/cli remotion"
+  }
+}`,
+  },
+  {
+    id: 'vct_brand',
+    name: 'vct_brand',
+    category: 'Brand Lock',
+    description: 'Get, initialize, update, list starter templates, or clone a style from 1–3 reference videos into .vct/brand-design-system.json and BRAND.md.',
+    params: [
+      { name: 'action', type: 'enum: get | init | set | template_list | clone_style', req: false },
+      { name: 'templateId', type: 'enum: neutral | creator | tech-promo | documentary | shorts-vertical', req: false },
+      { name: 'config', type: 'object (colors, fonts, captions, pacing, sfx, resolution, fps)', req: false },
+      { name: 'referenceVideos', type: 'string[] (1-3 paths or URLs for clone_style)', req: false },
+      { name: 'sourceVideos', type: 'string[] (optional reference paths/URLs for init/set)', req: false },
+      { name: 'activeEngine', type: 'enum: ffmpeg | hyperframes | remotion | p5 | threejs | blender', req: false },
+    ],
+    example: `// Call
+{
+  "action": "init",
+  "templateId": "tech-promo",
+  "activeEngine": "remotion"
+}
+
+// Output -> .vct/brand-design-system.json + .vct/BRAND.md
+{
+  "brandTemplate": "tech-promo",
+  "resolution": "1920x1080",
+  "fps": 60,
+  "colors": {
+    "background": "#09090B",
+    "surface": "#18181B",
+    "primary": "#6366F1",
+    "accent": "#24C1E0",
+    "text": "#FFFFFF"
+  }
+}`,
+  },
+  {
+    id: 'vct_learn',
+    name: 'vct_learn',
+    category: 'Self-Learning',
+    description: 'Persist, list, or remove dated video editing rules learned from timestamped user revision feedback.',
+    params: [
+      { name: 'action', type: 'enum: add | list | remove', req: false },
+      { name: 'scope', type: 'enum: project | global | all', req: false },
+      { name: 'category', type: 'string (captions, pacing, audio, layout, b-roll)', req: false },
+      { name: 'timestamp', type: 'string (e.g. "0:23")', req: false },
+      { name: 'rule', type: 'string', req: false },
+      { name: 'id', type: 'integer (for remove)', req: false },
+      { name: 'limit', type: 'integer (max rules for list, default: 50)', req: false },
+    ],
+    example: `// Call
+{
+  "action": "add",
+  "scope": "project",
+  "category": "captions",
+  "timestamp": "0:23",
+  "rule": "Center lower-third captions above safe zone with 18px bottom margin."
+}
+
+// Saved with ISO date into .vct/learned-rules.json`,
+  },
+  {
+    id: 'vct_probe',
+    name: 'vct_probe',
+    category: 'Media Inspection',
+    description: 'Inspect a local video, audio, or image file via ffprobe and return duration, container format, resolution, fps, codecs, and audio channel details.',
+    params: [{ name: 'filePath', type: 'string', req: true }],
+    example: `// Call
+{ "filePath": "./footage/take-01.mp4" }
+
+// Response
+{
+  "durationSec": 142.4,
+  "resolution": "3840x2160",
+  "fps": 60,
+  "videoCodec": "h264",
+  "audioCodec": "aac",
+  "channels": 2
+}`,
+  },
+  {
+    id: 'vct_research',
+    name: 'vct_research',
+    category: 'Research',
+    description: 'Scan YouTube channels for outlier videos, download video/Reel/TikTok clips with contact sheets, fetch transcripts, or analyze spoken scripts.',
+    params: [
+      { name: 'mode', type: 'enum: video | channel | transcript | script_check', req: false },
+      { name: 'url', type: 'string (YouTube video/channel, Reel, or TikTok)', req: false },
+      { name: 'lang', type: 'string (preferred caption language, default: en)', req: false },
+      { name: 'days', type: 'integer (lookback window, default: 90)', req: false },
+      { name: 'maxItems', type: 'integer (default: 20)', req: false },
+      { name: 'includeContactSheet', type: 'boolean (default: false)', req: false },
+      { name: 'scriptPath', type: 'string (local script path for script_check)', req: false },
+      { name: 'text', type: 'string (inline script text when scriptPath omitted)', req: false },
+      { name: 'save', type: 'boolean (save into .vct/research/, default: false)', req: false },
+    ],
+    example: `// Call
+{
+  "mode": "channel",
+  "url": "https://www.youtube.com/@ExampleChannel",
+  "days": 90,
+  "maxItems": 20
+}
+
+// Returns ranked outlier multiplier scores, hook grades, & saved metadata`,
+  },
+  {
+    id: 'vct_transcribe',
+    name: 'vct_transcribe',
+    category: 'Rough Cuts',
+    description: 'Transcribe spoken audio/video locally via Whisper, detect silences and repeated-phrase retakes, and generate .vct/transcripts artifacts.',
+    params: [
+      { name: 'inputPath', type: 'string', req: true },
+      { name: 'language', type: 'string (ISO code e.g. en, hi, ur)', req: false },
+      { name: 'model', type: 'enum: tiny | base | small | medium | large-v3 | turbo', req: false },
+      { name: 'detectSilences', type: 'boolean (default: true)', req: false },
+      { name: 'minSilenceMs', type: 'integer', req: false },
+      { name: 'detectRetakes', type: 'boolean (default: true)', req: false },
+    ],
+    example: `// Call
+{
+  "inputPath": "./raw/talking-head.mp4",
+  "model": "turbo",
+  "detectSilences": true,
+  "detectRetakes": true
+}
+
+// Generates .vct/transcripts/{words.json, cuts.json, transcript.srt, filter_complex.txt}`,
+  },
+  {
+    id: 'vct_beat_sync',
+    name: 'vct_beat_sync',
+    category: 'Audio Sync',
+    description: 'Extract BPM, frame-aligned beat timestamps, downbeats, and onset markers from an audio or video file using librosa.',
+    params: [
+      { name: 'audioPath', type: 'string', req: true },
+      { name: 'fps', type: 'number (defaults to brand fps)', req: false },
+      { name: 'sensitivity', type: 'number (0.1 to 1.0, default: 0.5)', req: false },
+    ],
+    example: `// Call
+{ "audioPath": "./audio/synthwave-bed.wav", "fps": 60, "sensitivity": 0.6 }
+
+// Response
+{
+  "bpm": 124.0,
+  "beatFrames": [28, 58, 86, 116, 144],
+  "downbeatsSec": [0.46, 2.40, 4.33],
+  "onsetsCount": 86
+}`,
+  },
+  {
+    id: 'vct_route',
+    name: 'vct_route',
+    category: 'Smart Routing',
+    description: 'Recommend the optimal local video engine, runtime fallback, brand template, and curated style/shot presets, or browse the 29-preset catalog.',
+    params: [
+      { name: 'action', type: 'enum: recommend | list_presets | get_preset', req: false },
+      { name: 'projectDir', type: 'string (optional project workspace override)', req: false },
+      { name: 'contentType', type: 'string (e.g. saas-promo, talking-head, 3d-physics)', req: false },
+      { name: 'aesthetic', type: 'string (e.g. glassmorphism, neo-noir, watercolor)', req: false },
+      { name: 'inputs', type: 'object | string[] (input signals or file paths)', req: false },
+      { name: 'aspectRatio', type: 'enum: 16:9 | 9:16 | 1:1 | 4:5', req: false },
+      { name: 'category', type: 'enum: all | brand-template | style | shot', req: false },
+      { name: 'engine', type: 'enum: ffmpeg | hyperframes | remotion | p5 | threejs | blender', req: false },
+      { name: 'tag', type: 'string (filter presets by tag)', req: false },
+      { name: 'query', type: 'string (free-text search for list_presets)', req: false },
+      { name: 'id', type: 'string (preset ID for get_preset)', req: false },
+    ],
+    example: `// Call
+{
+  "action": "recommend",
+  "contentType": "saas-promo",
+  "aesthetic": "glassmorphism",
+  "aspectRatio": "16:9"
+}
+
+// Returns primaryEngine, fallbackEngine, 3 stylePresets, 4 shotPresets, pipeline`,
+  },
+  {
+    id: 'vct_storyboard',
+    name: 'vct_storyboard',
+    category: 'Visual Gate',
+    description: 'Save or retrieve structured shot-by-shot storyboards, or generate labeled per-shot stills and FFmpeg/headless-browser contact sheets before full rendering.',
+    params: [
+      { name: 'action', type: 'enum: get | save_shots | contact_sheet', req: false },
+      { name: 'mode', type: 'enum: stills | contact_sheet', req: false },
+      { name: 'shots', type: 'Shot[] ({ title, durationSec, kind, notes, htmlPath })', req: false },
+      { name: 'videoPath', type: 'string (source video for contact_sheet without shots)', req: false },
+      { name: 'intervalSeconds', type: 'number (sampling interval in seconds, default: 2)', req: false },
+      { name: 'columns', type: 'integer (grid columns, default: 4)', req: false },
+      { name: 'rows', type: 'integer (grid rows, default: 3)', req: false },
+      { name: 'tileWidth', type: 'integer (tile width in px, default: 320)', req: false },
+    ],
+    example: `// Call
+{
+  "action": "contact_sheet",
+  "mode": "contact_sheet",
+  "columns": 4,
+  "rows": 2,
+  "tileWidth": 320
+}
+
+// Generates .vct/storyboard/contact_sheet.png for direct visual inspection`,
+  },
+  {
+    id: 'vct_render',
+    name: 'vct_render',
+    category: 'Rendering',
+    description: 'Execute a deterministic local video render across FFmpeg, HyperFrames, Remotion, p5, Three.js, or Blender with brand/storyboard gates and optional JianYing draft export.',
+    params: [
+      { name: 'engine', type: 'enum: ffmpeg | hyperframes | remotion | p5 | threejs | blender', req: false },
+      { name: 'projectDir', type: 'string (optional project workspace override)', req: false },
+      { name: 'entry', type: 'string (video, image, .html/.js/.tsx, or .blend/.py)', req: false },
+      { name: 'inputs', type: 'string[] (media files for FFmpeg concatenation)', req: false },
+      { name: 'outPath', type: 'string (defaults to .vct/renders/<name>.mp4)', req: false },
+      { name: 'previewSeconds', type: 'number (smoke-test slice before full render)', req: false },
+      { name: 'durationSec', type: 'number (target duration for image/canvas/3D renders)', req: false },
+      { name: 'resolution', type: 'string (WxH, defaults to active brand resolution)', req: false },
+      { name: 'fps', type: 'number (defaults to active brand fps)', req: false },
+      { name: 'composition', type: 'string (Remotion composition ID, default: Main)', req: false },
+      { name: 'audioPath', type: 'string (optional audio track to mux)', req: false },
+      { name: 'captionsPath', type: 'string (optional SRT/ASS file to burn or link)', req: false },
+      { name: 'exportJianying', type: 'boolean (default: false)', req: false },
+      { name: 'jianyingName', type: 'string (optional JianYing draft folder name)', req: false },
+    ],
+    example: `// Call
+{
+  "engine": "remotion",
+  "entry": "./src/Root.tsx",
+  "composition": "LaunchPromo",
+  "previewSeconds": 8,
+  "exportJianying": true
+}
+
+// Enforces Brand-First & Storyboard gates unless smoke-testing`,
+  },
+  {
+    id: 'vct_qa',
+    name: 'vct_qa',
+    category: 'Quality Check',
+    description: 'Audit a rendered video against the active brand design system (resolution, fps), check audio loudness via FFmpeg volumedetect, and extract sample QA frames.',
+    params: [
+      { name: 'videoPath', type: 'string', req: true },
+      { name: 'sampleCount', type: 'integer (default: 4, 0 disables)', req: false },
+    ],
+    example: `// Call
+{ "videoPath": "./.vct/renders/launch-promo.mp4", "sampleCount": 4 }
+
+// Response
+{
+  "brandCompliance": { "resolutionMatch": true, "fpsMatch": true },
+  "loudness": { "meanVolumeDb": -14.2, "maxVolumeDb": -1.1 },
+  "qaFrames": [".vct/qa_frames/frame_01.png", "..."]
+}`,
+  },
+  {
+    id: 'vct_status',
+    name: 'vct_status',
+    category: 'Workspace',
+    description: 'Show Video Creation Toolkit workspace status, active configuration, recent jobs, and learned editing rules.',
+    params: [{ name: 'limit', type: 'integer (max recent jobs, default: 15)', req: false }],
+    example: `// Call
+{ "limit": 10 }
+
+// Summarizes active engine, brand system, storyboard state, and job history`,
+  },
+];

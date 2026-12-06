@@ -1,0 +1,134 @@
+import React from 'react';
+import {
+  Zap,
+  BookOpen,
+  ExternalLink,
+  Copy,
+  Check,
+  Film,
+  Layers,
+  Lock,
+  Cpu,
+} from 'lucide-react';
+
+export default function HeroSection({ latestVersion, navigateTo, copiedText, onCopy }) {
+  const installCmd = 'npx antigravity-plugin-video-creation-toolkit install';
+  const isCopied = copiedText === installCmd;
+
+  return (
+    <section className="relative overflow-hidden pt-12 pb-20 sm:pt-20 sm:pb-24">
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(16,185,129,0.12),transparent_55%)] pointer-events-none" />
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_80%_20%,_rgba(34,211,238,0.10),transparent_45%)] pointer-events-none" />
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
+        <div className="text-center max-w-4xl mx-auto space-y-6">
+          <div className="inline-flex items-center gap-2 bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 px-3.5 py-1 rounded-full text-xs font-mono">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <span>v{latestVersion} • Local-First AI Video Pipeline for Google Antigravity</span>
+          </div>
+
+          <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-white leading-[1.08]">
+            Studio-Grade AI Video.{' '}
+            <span className="bg-gradient-to-r from-emerald-400 via-cyan-400 to-indigo-400 bg-clip-text text-transparent">
+              Code-Driven &amp; Brand-Locked.
+            </span>
+          </h1>
+
+          <p className="text-base sm:text-xl text-slate-400 max-w-3xl mx-auto leading-relaxed">
+            Research YouTube outliers, interview your brand system, rough-cut talking-head footage with local Whisper, beat-sync with librosa, and render deterministically across{' '}
+            <strong className="text-slate-200">6 local engines</strong> and{' '}
+            <strong className="text-slate-200">29 curated presets</strong> — verified via storyboard contact sheets before every full encode.
+          </p>
+
+          <div className="flex flex-wrap items-center justify-center gap-4 pt-3">
+            <a
+              href="#router"
+              className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold px-6 py-3 rounded-xl flex items-center gap-2 shadow-lg hover:shadow-emerald-500/20 transition-all text-sm sm:text-base"
+            >
+              <Zap className="w-5 h-5 text-slate-950 fill-slate-950" />
+              Try Engine Router
+            </a>
+
+            <button
+              type="button"
+              onClick={() => navigateTo('changelog')}
+              className="bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-semibold px-6 py-3 rounded-xl flex items-center gap-2 transition-all text-sm sm:text-base"
+            >
+              <BookOpen className="w-5 h-5 text-emerald-400" />
+              Changelog (v{latestVersion})
+            </button>
+
+            <a
+              href="https://github.com/Domush/antigravity-plugin-video-creation-toolkit"
+              target="_blank"
+              rel="noreferrer"
+              className="bg-transparent hover:bg-slate-900/80 border border-slate-800 text-slate-300 hover:text-white px-5 py-3 rounded-xl flex items-center gap-2 transition-all text-sm"
+            >
+              <ExternalLink className="w-4 h-4" />
+              GitHub
+            </a>
+          </div>
+
+          <div className="pt-2 max-w-xl mx-auto">
+            <button
+              type="button"
+              onClick={() => onCopy(installCmd)}
+              className="w-full cursor-pointer group bg-black/80 border border-slate-800 hover:border-emerald-500/50 rounded-lg p-3 px-4 font-mono text-xs sm:text-sm text-slate-300 flex items-center justify-between transition-colors shadow-inner"
+            >
+              <div className="flex items-center gap-2 truncate">
+                <span className="text-emerald-500 font-bold">$</span>
+                <span className="text-slate-200 truncate">{installCmd}</span>
+              </div>
+              <span className="text-slate-400 group-hover:text-emerald-400 flex items-center gap-1 text-xs shrink-0 ml-2">
+                {isCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                {isCopied ? 'Copied' : 'Copy'}
+              </span>
+            </button>
+            <p className="text-[11px] text-slate-500 mt-2 font-mono text-center">
+              1-command global install into <code className="text-slate-400">~/.gemini/config/plugins/video-creation-toolkit</code>
+            </p>
+          </div>
+        </div>
+
+        {/* Metrics Strip */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-14 max-w-5xl mx-auto">
+          <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-5 backdrop-blur-sm hover:border-emerald-500/50 transition-colors">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-mono text-slate-400 uppercase tracking-wider">MCP Surface</span>
+              <Cpu className="w-4 h-4 text-emerald-400" />
+            </div>
+            <div className="text-3xl font-extrabold text-white">12 Tools</div>
+            <p className="text-xs text-slate-400 mt-1">Research, Brand, Whisper, Librosa, Render &amp; QA</p>
+          </div>
+
+          <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-5 backdrop-blur-sm hover:border-emerald-500/50 transition-colors">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-mono text-slate-400 uppercase tracking-wider">Render Engines</span>
+              <Film className="w-4 h-4 text-cyan-400" />
+            </div>
+            <div className="text-3xl font-extrabold text-white">6 Engines</div>
+            <p className="text-xs text-slate-400 mt-1">HyperFrames, Remotion, p5, Three.js, Blender, FFmpeg</p>
+          </div>
+
+          <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-5 backdrop-blur-sm hover:border-emerald-500/50 transition-colors">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-mono text-slate-400 uppercase tracking-wider">Preset Library</span>
+              <Layers className="w-4 h-4 text-indigo-400" />
+            </div>
+            <div className="text-3xl font-extrabold text-white">29 Presets</div>
+            <p className="text-xs text-slate-400 mt-1">5 brand templates, 12 film/motion styles, 12 shots</p>
+          </div>
+
+          <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-5 backdrop-blur-sm hover:border-emerald-500/50 transition-colors">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-mono text-slate-400 uppercase tracking-wider">Cloud Lock-In</span>
+              <Lock className="w-4 h-4 text-emerald-400" />
+            </div>
+            <div className="text-3xl font-extrabold text-white">0 APIs</div>
+            <p className="text-xs text-slate-400 mt-1">100% local execution, optional JianYing/CapCut export</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
