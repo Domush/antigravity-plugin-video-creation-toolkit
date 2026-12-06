@@ -10,6 +10,10 @@ import { pathToFileURL } from "node:url";
 import { VctStore } from "../lib/store.js";
 import { startMcpServer } from "../lib/mcp-server.js";
 
+const PKG_VERSION = JSON.parse(
+  fs.readFileSync(path.resolve(import.meta.dirname, "..", "package.json"), "utf8")
+).version;
+
 async function waitFor(predicate, timeoutMs = 3000, description = "condition") {
   const deadline = Date.now() + timeoutMs;
   while (!predicate()) {
@@ -139,6 +143,7 @@ test("MCP Server - JSON-RPC handshake, tools/list, and core vct_* tool calls", a
     });
     const initRes = await waitForResponse(1);
     assert.equal(initRes.result.serverInfo.name, "vct");
+    assert.equal(initRes.result.serverInfo.version, PKG_VERSION);
 
     send({ jsonrpc: "2.0", id: 2, method: "tools/list" });
     const listRes = await waitForResponse(2);
@@ -369,7 +374,7 @@ test("startMcpServer - drains in-flight async tools/call on piped stdin EOF befo
     startMcpServer({
       store,
       tools,
-      pkgVersion: "0.1.0",
+      pkgVersion: PKG_VERSION,
       setCwd: () => {},
       setSessionId: () => {},
       input,

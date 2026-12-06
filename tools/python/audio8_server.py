@@ -22,6 +22,7 @@ if _SCRIPT_DIR not in sys.path:
 from audio8_infer import Audio8Engine, Audio8Error, VALID_RUNTIMES  # noqa: E402
 
 MAX_REQUEST_BODY_BYTES = 1024 * 1024  # 1 MiB
+_WIN_FILE_TYPE_PIPE = 3
 
 
 class LocalTtsHttpServer(ThreadingHTTPServer):
@@ -53,6 +54,10 @@ class LocalTtsHttpServer(ThreadingHTTPServer):
         self.engine_lock = threading.Lock()
         self.state_lock = threading.Lock()
         self._shutdown_requested = False
+
+    def is_shutting_down(self) -> bool:
+        with self.state_lock:
+            return self._shutdown_requested
 
     def touch_activity(self, delta_in_flight: int = 0) -> None:
         with self.state_lock:
@@ -143,13 +148,14 @@ class Audio8RequestHandler(BaseHTTPRequestHandler):
         srv: LocalTtsHttpServer = self.server  # type: ignore[assignment]
         with srv.state_lock:
             uptime = round(time.monotonic() - srv.started_at, 3)
+        loaded, loaded_variant, loaded_runtime = srv.engine.status_snapshot()
         self._send_json(
             200,
             {
                 "ok": True,
-                "modelVariant": srv.engine.loaded_variant or srv.default_model,
-                "runtime": srv.engine.loaded_runtime or srv.default_runtime,
-                "loaded": srv.engine.is_loaded,
+                "modelVariant": loaded_variant or srv.default_model,
+                "runtime": loaded_runtime or srv.default_runtime,
+                "loaded": loaded,
                 "pid": os.getpid(),
                 "uptimeSec": uptime,
             },
@@ -186,6 +192,9 @@ class Audio8RequestHandler(BaseHTTPRequestHandler):
         srv.touch_activity(delta_in_flight=1)
         try:
             with srv.engine_lock:
+                if srv.is_shutting_down():
+                    self._send_json(503, {"ok": False, "error": "Server is shutting down."})
+                    return
                 result = srv.engine.synthesize(
                     text=body.get("text") or "",
                     output_path=body.get("outputPath") or "",
@@ -239,14 +248,21 @@ def _start_stdin_watchdog(server: LocalTtsHttpServer) -> None:
             import msvcrt
 
             kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-            handle = msvcrt.get_osfhandle(stdin_fd)
+            try:
+                handle = msvcrt.get_osfhandle(stdin_fd)
+            except (OSError, ValueError):
+                return
+            if kernel32.GetFileType(wintypes.HANDLE(handle)) != _WIN_FILE_TYPE_PIPE:
+                return
             avail = wintypes.DWORD(0)
-            while not server._shutdown_requested:
+            while not server.is_shutting_down():
                 ok = kernel32.PeekNamedPipe(wintypes.HANDLE(handle), None, 0, None, ctypes.byref(avail), None)
                 if not ok:
                     err = ctypes.get_last_error()
                     if err == 109:  # ERROR_BROKEN_PIPE: parent closed stdin or exited
                         server.request_shutdown()
+                        return
+                    if err in (1, 6, 87):  # Non-pipe or invalid handle: stop polling cleanly
                         return
                     time.sleep(0.2)
                     continue
@@ -264,7 +280,7 @@ def _start_stdin_watchdog(server: LocalTtsHttpServer) -> None:
 
         import select
 
-        while not server._shutdown_requested:
+        while not server.is_shutting_down():
             try:
                 readable, _, _ = select.select([stdin_fd], [], [], 0.2)
             except (OSError, ValueError):
@@ -317,65 +333,73 @@ def main() -> None:
         _fail(f"Required auth token environment variable '{token_env}' is missing or empty.")
 
     engine = Audio8Engine(repo_dir=args.repo_dir or None, cache_dir=args.cache_dir or None)
-    if args.preload:
+    server: LocalTtsHttpServer | None = None
+    try:
+        if args.preload:
+            try:
+                engine.ensure_loaded(model_variant=args.model, runtime=args.runtime)
+            except Audio8Error as exc:
+                _fail(str(exc))
+
         try:
-            engine.ensure_loaded(model_variant=args.model, runtime=args.runtime)
-        except Audio8Error as exc:
-            _fail(str(exc))
+            server = LocalTtsHttpServer(
+                ("127.0.0.1", args.port),
+                Audio8RequestHandler,
+                expected_token=expected_token,
+                engine=engine,
+                default_model=args.model,
+                default_runtime=args.runtime,
+                idle_timeout_sec=args.idle_timeout_sec,
+            )
+        except OSError as exc:
+            _fail(f"Failed to bind 127.0.0.1:{args.port}: {exc}")
 
-    try:
-        server = LocalTtsHttpServer(
-            ("127.0.0.1", args.port),
-            Audio8RequestHandler,
-            expected_token=expected_token,
-            engine=engine,
-            default_model=args.model,
-            default_runtime=args.runtime,
-            idle_timeout_sec=args.idle_timeout_sec,
-        )
-    except OSError as exc:
-        _fail(f"Failed to bind 127.0.0.1:{args.port}: {exc}")
+        def _handle_signal(_signum: int, _frame: Any) -> None:
+            if server is not None:
+                server.request_shutdown()
 
-    def _handle_signal(_signum: int, _frame: Any) -> None:
-        server.request_shutdown()
+        if threading.current_thread() is threading.main_thread():
+            for sig_name in ("SIGINT", "SIGTERM"):
+                sig = getattr(signal, sig_name, None)
+                if sig is not None:
+                    try:
+                        signal.signal(sig, _handle_signal)
+                    except (ValueError, OSError) as exc:
+                        print(
+                            f"[audio8_server] Skipping {sig_name} signal handler registration: {exc}",
+                            file=sys.stderr,
+                            flush=True,
+                        )
+        else:
+            print(
+                "[audio8_server] Skipping signal handler registration outside main thread.",
+                file=sys.stderr,
+                flush=True,
+            )
 
-    if threading.current_thread() is threading.main_thread():
-        for sig_name in ("SIGINT", "SIGTERM"):
-            sig = getattr(signal, sig_name, None)
-            if sig is not None:
-                try:
-                    signal.signal(sig, _handle_signal)
-                except (ValueError, OSError) as exc:
-                    print(
-                        f"[audio8_server] Skipping {sig_name} signal handler registration: {exc}",
-                        file=sys.stderr,
-                        flush=True,
-                    )
-    else:
-        print(
-            "[audio8_server] Skipping signal handler registration outside main thread.",
-            file=sys.stderr,
-            flush=True,
-        )
+        _start_idle_watchdog(server)
+        if not args.no_stdin_watch:
+            _start_stdin_watchdog(server)
 
-    _start_idle_watchdog(server)
-    if not args.no_stdin_watch:
-        _start_stdin_watchdog(server)
+        bound_port = int(server.server_address[1])
+        _, loaded_variant, loaded_runtime = engine.status_snapshot()
+        ready_payload = {
+            "ready": True,
+            "port": bound_port,
+            "pid": os.getpid(),
+            "modelVariant": loaded_variant or args.model,
+            "runtime": loaded_runtime or args.runtime,
+        }
+        print(json.dumps(ready_payload, ensure_ascii=False), flush=True)
 
-    bound_port = int(server.server_address[1])
-    ready_payload = {
-        "ready": True,
-        "port": bound_port,
-        "pid": os.getpid(),
-        "modelVariant": engine.loaded_variant or args.model,
-        "runtime": engine.loaded_runtime or args.runtime,
-    }
-    print(json.dumps(ready_payload, ensure_ascii=False), flush=True)
-
-    try:
         server.serve_forever(poll_interval=0.25)
     finally:
-        server.server_close()
+        if server is not None:
+            with server.engine_lock:
+                engine.close()
+            server.server_close()
+        else:
+            engine.close()
 
     sys.exit(0)
 

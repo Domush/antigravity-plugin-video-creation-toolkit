@@ -450,7 +450,7 @@ test("MCP JSON-RPC E2E - dispatches vct_route and vct_render via startMcpServer 
   startMcpServer({
     store: ctx.store,
     tools: ctx.tools,
-    pkgVersion: "0.1.0",
+    pkgVersion: JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, "..", "package.json"), "utf8")).version,
     setCwd: (next) => { activeCwd = next; },
     setSessionId: (next) => { activeSession = next; },
     input,

@@ -9,11 +9,14 @@ import {
   LEGACY_PLUGIN_DIR_NAME,
   REQUIRED_FILES,
   REQUIRED_DIRS,
+  loadPackageVersion,
   removePluginEntry,
   runCli
 } from "../lib/cli.js";
 
-function createFakeBundle(bundleDir, version = "0.1.0") {
+const PKG_VERSION = loadPackageVersion(path.resolve(import.meta.dirname, ".."));
+
+function createFakeBundle(bundleDir, version = PKG_VERSION) {
   fs.mkdirSync(bundleDir, { recursive: true });
   for (const file of REQUIRED_FILES) {
     const content =
@@ -49,7 +52,7 @@ function createDirLink(targetDir, linkPath) {
 test("runCli - TypeError guards on argv, env, rootDir, and workspace cwd plus CLI flag guards", () => {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-cli-edge-guards-"));
   try {
-    const bundleDir = createFakeBundle(path.join(tmpRoot, "bundle"), "0.1.0");
+    const bundleDir = createFakeBundle(path.join(tmpRoot, "bundle"), PKG_VERSION);
 
     for (const badArgv of [null, "install", {}, 42]) {
       assert.throws(
@@ -116,11 +119,11 @@ test("runCli - TypeError guards on argv, env, rootDir, and workspace cwd plus CL
 test("runCli - nested-path self-overwrite refusals (rootDir inside targetDir and targetDir inside rootDir)", () => {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-cli-edge-nested-"));
   try {
-    const bundleDir = createFakeBundle(path.join(tmpRoot, "bundle"), "0.1.0");
+    const bundleDir = createFakeBundle(path.join(tmpRoot, "bundle"), PKG_VERSION);
 
     // 1. Exact workspace self-overwrite
     const selfWs = path.join(tmpRoot, "self-ws");
-    const selfRoot = createFakeBundle(path.join(selfWs, ".gemini", "plugins", PLUGIN_DIR_NAME), "0.1.0");
+    const selfRoot = createFakeBundle(path.join(selfWs, ".gemini", "plugins", PLUGIN_DIR_NAME), PKG_VERSION);
     const selfRes = execCli({ argv: ["install", "-w"], rootDir: selfRoot, cwd: selfWs, env: {} });
     assert.deepEqual(selfRes.res, { handled: true, exitCode: 1 });
     assert.ok(selfRes.err.includes("matches or encloses source directory"));
@@ -130,7 +133,7 @@ test("runCli - nested-path self-overwrite refusals (rootDir inside targetDir and
     const encWs = path.join(tmpRoot, "enc-ws");
     const nestedBundle = createFakeBundle(
       path.join(encWs, ".gemini", "plugins", PLUGIN_DIR_NAME, "nested"),
-      "0.1.0"
+      PKG_VERSION
     );
     const encRes = execCli({ argv: ["install", "-w"], rootDir: nestedBundle, cwd: encWs, env: {} });
     assert.deepEqual(encRes.res, { handled: true, exitCode: 1 });
@@ -161,7 +164,7 @@ test("runCli - bundle validation rejects missing or non-matching required files 
     const expectedTarget = path.join(targetHome, ".gemini", "config", "plugins", PLUGIN_DIR_NAME);
 
     for (const missingFile of ["hooks.json", "mcp_config.json", "plugin.json", "server.js"]) {
-      const bundleDir = createFakeBundle(path.join(tmpRoot, `missing-file-${missingFile}`), "0.1.0");
+      const bundleDir = createFakeBundle(path.join(tmpRoot, `missing-file-${missingFile}`), PKG_VERSION);
       fs.rmSync(path.join(bundleDir, missingFile));
       const res = execCli({
         argv: ["install"],
@@ -176,7 +179,7 @@ test("runCli - bundle validation rejects missing or non-matching required files 
     }
 
     // Required file path exists as a directory instead of a file
-    const fileAsDirBundle = createFakeBundle(path.join(tmpRoot, "file-as-dir"), "0.1.0");
+    const fileAsDirBundle = createFakeBundle(path.join(tmpRoot, "file-as-dir"), PKG_VERSION);
     fs.rmSync(path.join(fileAsDirBundle, "hooks.json"));
     fs.mkdirSync(path.join(fileAsDirBundle, "hooks.json"));
     const fileAsDirRes = execCli({
@@ -191,7 +194,7 @@ test("runCli - bundle validation rejects missing or non-matching required files 
     assert.equal(fs.existsSync(expectedTarget), false);
 
     for (const missingDir of ["sidecars", "presets", "tools", "assets"]) {
-      const bundleDir = createFakeBundle(path.join(tmpRoot, `missing-dir-${missingDir}`), "0.1.0");
+      const bundleDir = createFakeBundle(path.join(tmpRoot, `missing-dir-${missingDir}`), PKG_VERSION);
       fs.rmSync(path.join(bundleDir, missingDir), { recursive: true, force: true });
       const res = execCli({
         argv: ["install"],
@@ -206,7 +209,7 @@ test("runCli - bundle validation rejects missing or non-matching required files 
     }
 
     // Required directory path exists as a regular file instead of a directory
-    const dirAsFileBundle = createFakeBundle(path.join(tmpRoot, "dir-as-file"), "0.1.0");
+    const dirAsFileBundle = createFakeBundle(path.join(tmpRoot, "dir-as-file"), PKG_VERSION);
     fs.rmSync(path.join(dirAsFileBundle, "presets"), { recursive: true, force: true });
     fs.writeFileSync(path.join(dirAsFileBundle, "presets"), "not-a-directory", "utf8");
     const dirAsFileRes = execCli({
@@ -227,7 +230,7 @@ test("runCli - bundle validation rejects missing or non-matching required files 
 test("runCli - symlink/junction replacement at targetDir, legacyDir uninstall, and active source in legacyDir", () => {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-cli-edge-links-"));
   try {
-    const bundleDir = createFakeBundle(path.join(tmpRoot, "bundle"), "0.1.0");
+    const bundleDir = createFakeBundle(path.join(tmpRoot, "bundle"), PKG_VERSION);
     const tmpHome = path.join(tmpRoot, "home");
     const pluginsDir = path.join(tmpHome, ".gemini", "config", "plugins");
     const targetDir = path.join(pluginsDir, PLUGIN_DIR_NAME);
@@ -289,7 +292,7 @@ test("runCli - symlink/junction replacement at targetDir, legacyDir uninstall, a
     const activeWs = path.join(tmpRoot, "active-legacy-ws");
     const activeLegacyRoot = createFakeBundle(
       path.join(activeWs, ".gemini", "plugins", LEGACY_PLUGIN_DIR_NAME),
-      "0.1.0"
+      PKG_VERSION
     );
     const activeRes = execCli({ argv: ["install", "-w"], rootDir: activeLegacyRoot, cwd: activeWs, env: {} });
     assert.deepEqual(activeRes.res, { handled: true, exitCode: 0 });
@@ -299,7 +302,7 @@ test("runCli - symlink/junction replacement at targetDir, legacyDir uninstall, a
     const nestedWs = path.join(tmpRoot, "nested-legacy-ws");
     const nestedLegacySrc = createFakeBundle(
       path.join(nestedWs, ".gemini", "plugins", LEGACY_PLUGIN_DIR_NAME, "sub-bundle"),
-      "0.1.0"
+      PKG_VERSION
     );
     const nestedRes = execCli({ argv: ["install", "-w"], rootDir: nestedLegacySrc, cwd: nestedWs, env: {} });
     assert.deepEqual(nestedRes.res, { handled: true, exitCode: 0 });
@@ -313,7 +316,7 @@ test("runCli - symlink/junction replacement at targetDir, legacyDir uninstall, a
 test("runCli & removePluginEntry - mocked EACCES lstatSync/rmSync error handling and entry guards", () => {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-cli-edge-eacces-"));
   try {
-    const bundleDir = createFakeBundle(path.join(tmpRoot, "bundle"), "0.1.0");
+    const bundleDir = createFakeBundle(path.join(tmpRoot, "bundle"), PKG_VERSION);
 
     for (const invalidPath of ["", "   ", null, undefined, 42, {}]) {
       assert.throws(
@@ -386,7 +389,7 @@ test("runCli - active-session lock on legacyDir logs warning and completes insta
   let spawnErrored = false;
 
   try {
-    const bundleDir = createFakeBundle(path.join(tmpRoot, "bundle"), "0.1.0");
+    const bundleDir = createFakeBundle(path.join(tmpRoot, "bundle"), PKG_VERSION);
     const tmpHome = path.join(tmpRoot, "home");
     const pluginsDir = path.join(tmpHome, ".gemini", "config", "plugins");
     const targetDir = path.join(pluginsDir, PLUGIN_DIR_NAME);

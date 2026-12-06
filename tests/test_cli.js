@@ -16,7 +16,9 @@ import {
   runCli
 } from "../lib/cli.js";
 
-function createFakeBundle(bundleDir, version = "0.1.0", { withOptional = false } = {}) {
+const PKG_VERSION = loadPackageVersion(path.resolve(import.meta.dirname, ".."));
+
+function createFakeBundle(bundleDir, version = PKG_VERSION, { withOptional = false } = {}) {
   fs.mkdirSync(bundleDir, { recursive: true });
   for (const file of REQUIRED_FILES) {
     const content =
@@ -87,8 +89,8 @@ test("loadPackageVersion - valid and fail-fast error cases", () => {
 
     const validDir = path.join(tmpRoot, "valid");
     fs.mkdirSync(validDir);
-    fs.writeFileSync(path.join(validDir, "package.json"), JSON.stringify({ version: " 0.1.0 " }), "utf8");
-    assert.equal(loadPackageVersion(validDir), "0.1.0");
+    fs.writeFileSync(path.join(validDir, "package.json"), JSON.stringify({ version: ` ${PKG_VERSION} ` }), "utf8");
+    assert.equal(loadPackageVersion(validDir), PKG_VERSION);
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
@@ -97,7 +99,7 @@ test("loadPackageVersion - valid and fail-fast error cases", () => {
 test("runCli - empty argv, --help, and --version", () => {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-cli-help-"));
   try {
-    const bundleDir = createFakeBundle(path.join(tmpRoot, "bundle"), "0.1.0");
+    const bundleDir = createFakeBundle(path.join(tmpRoot, "bundle"), PKG_VERSION);
 
     const empty = execCli({ argv: [], rootDir: bundleDir, env: {} });
     assert.deepEqual(empty.res, { handled: false, exitCode: 0 });
@@ -107,14 +109,14 @@ test("runCli - empty argv, --help, and --version", () => {
     for (const flag of ["--version", "-v"]) {
       const r = execCli({ argv: [flag], rootDir: bundleDir, env: {} });
       assert.deepEqual(r.res, { handled: true, exitCode: 0 });
-      assert.equal(r.out, "antigravity-plugin-video-creation-toolkit v0.1.0");
+      assert.equal(r.out, `antigravity-plugin-video-creation-toolkit v${PKG_VERSION}`);
       assert.equal(r.err, "");
     }
 
     for (const flag of ["--help", "-h"]) {
       const r = execCli({ argv: [flag], rootDir: bundleDir, env: {} });
       assert.deepEqual(r.res, { handled: true, exitCode: 0 });
-      assert.ok(r.out.includes("Antigravity Video Creation Toolkit CLI (v0.1.0)"));
+      assert.ok(r.out.includes(`Antigravity Video Creation Toolkit CLI (v${PKG_VERSION})`));
       assert.ok(r.out.includes("--global, -g"));
       assert.ok(r.out.includes("--workspace, -w"));
     }
@@ -134,7 +136,7 @@ test("runCli - empty argv, --help, and --version", () => {
 test("runCli - global and workspace install/uninstall with required and optional bundle items", () => {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-cli-inst-"));
   try {
-    const bundleDir = createFakeBundle(path.join(tmpRoot, "bundle"), "0.1.0", { withOptional: true });
+    const bundleDir = createFakeBundle(path.join(tmpRoot, "bundle"), PKG_VERSION, { withOptional: true });
     const tmpHome = path.join(tmpRoot, "home-userprofile");
     const tmpAltHome = path.join(tmpRoot, "home-posix");
     const tmpWorkspace = path.join(tmpRoot, "workspace");
@@ -189,7 +191,7 @@ test("runCli - global and workspace install/uninstall with required and optional
 test("runCli - legacy directory and symlink/junction safety", () => {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-cli-legacy-"));
   try {
-    const bundleDir = createFakeBundle(path.join(tmpRoot, "bundle"), "0.1.0");
+    const bundleDir = createFakeBundle(path.join(tmpRoot, "bundle"), PKG_VERSION);
     const tmpHome = path.join(tmpRoot, "home");
     const pluginsDir = path.join(tmpHome, ".gemini", "config", "plugins");
     const targetDir = path.join(pluginsDir, PLUGIN_DIR_NAME);
@@ -220,7 +222,7 @@ test("runCli - legacy directory and symlink/junction safety", () => {
 test("runCli - rejects invalid flags, conflicting scopes, missing home, and self-overwrite", () => {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-cli-err-"));
   try {
-    const bundleDir = createFakeBundle(path.join(tmpRoot, "bundle"), "0.1.0");
+    const bundleDir = createFakeBundle(path.join(tmpRoot, "bundle"), PKG_VERSION);
 
     const badCmd = execCli({ argv: ["status"], rootDir: bundleDir, env: {} });
     assert.deepEqual(badCmd.res, { handled: true, exitCode: 1 });
@@ -236,7 +238,7 @@ test("runCli - rejects invalid flags, conflicting scopes, missing home, and self
     const selfTargetHome = path.join(tmpRoot, "self-home");
     const selfRepo = createFakeBundle(
       path.join(selfTargetHome, ".gemini", "config", "plugins", PLUGIN_DIR_NAME),
-      "0.1.0"
+      PKG_VERSION
     );
     const selfInst = execCli({ argv: ["install"], rootDir: selfRepo, cwd: tmpRoot, env: { USERPROFILE: selfTargetHome } });
     assert.deepEqual(selfInst.res, { handled: true, exitCode: 1 });
@@ -321,7 +323,7 @@ test("release-readiness (DEF-01): package.json bin matches package name and file
 test("release-readiness (DEF-05): install skips nested node_modules and __pycache__ directories in required dirs", () => {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-cli-filter-"));
   try {
-    const bundleDir = createFakeBundle(path.join(tmpRoot, "bundle"), "0.1.0");
+    const bundleDir = createFakeBundle(path.join(tmpRoot, "bundle"), PKG_VERSION);
     const tmpWorkspace = path.join(tmpRoot, "workspace");
     fs.mkdirSync(tmpWorkspace, { recursive: true });
 

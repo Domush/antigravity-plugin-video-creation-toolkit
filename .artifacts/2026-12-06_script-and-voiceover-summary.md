@@ -3,7 +3,7 @@
 **Date:** 2026-12-06  
 **Plan Reference:** [2026-12-06_script-and-voiceover.md](file:///c:/GitHub/antigravity-plugin-video-creation-toolkit/.artifacts/2026-12-06_script-and-voiceover.md)  
 **Review Reference:** [2026-12-06_script-and-voiceover-review.md](file:///c:/GitHub/antigravity-plugin-video-creation-toolkit/.artifacts/2026-12-06_script-and-voiceover-review.md)  
-**QA Test Log:** [qa-final-test.log](file:///c:/GitHub/antigravity-plugin-video-creation-toolkit/Logs/qa-final-test.log)
+**QA Test Log:** [qa-v0.2.0-test.log](file:///c:/GitHub/antigravity-plugin-video-creation-toolkit/Logs/qa-v0.2.0-test.log)
 
 ---
 
@@ -16,7 +16,7 @@ End-to-end agent-authored script structuring and local neural voiceover generati
 2. **Agent-Authored `vct_script` (`get`, `save`, `patch_segment`, `to_storyboard`):**
    - Implemented agent-authored script authoring with zero external LLM client dependencies. Validates segments, computes WPM-based durations, runs `analyzeScript` cliché linting extended with brand `forbiddenPhrases`, tracks per-segment staleness via hashing, persists `.vct/script.json`, `.vct/SCRIPT.md`, and SQLite `project_scripts`, and converts script segments to storyboard shots preserving `segmentId`.
 3. **Local `Audio8_TTS` Dual Adapter & Managed HTTP Daemon:**
-   - Added dual ONNX/PyTorch Python adapter (`tools/python/audio8_infer.py` + `tools/python/audio8_server.py`) supporting `0.6b` (default) and `0.1b` (fast) variants plus zero-shot voice cloning (`referenceAudio` + `referenceText`).
+   - Added dual ONNX/PyTorch Python adapter (`tools/python/audio8_infer.py`, `tools/python/audio8_media.py` [126 lines], `tools/python/audio8_onnx.py`, `tools/python/audio8_torch.py` [142 lines], and `tools/python/audio8_server.py`) supporting `0.6b` (default) and `0.1b` (fast) variants plus zero-shot voice cloning (`referenceAudio` + `referenceText`), isolated ONNX `.venv` provisioning, automatic `default` voice registration from `runtime_manifest.json`, persistent warm `arktts_runtime` worker execution, and FFmpeg `atempo` speed control.
    - Added `lib/tts-daemon.js` managing a lazy-started localhost HTTP daemon bound to `127.0.0.1:0` with a per-process `X-VCT-TTS-Token` header, variant hot-swapping, configurable idle auto-shutdown (`ttsIdleTimeoutMs`, with `0` disabling the timer), `external_http` and `oneshot` modes, and MCP shutdown cleanup hooks.
 4. **`vct_voiceover` (`synthesize`, `synthesize_segment`, `status`, `stop`, `setup`):**
    - Implemented ID-keyed segment caching (`buildSegmentWavFilename` with collision guards and `audioPath` verification), FFmpeg concat and LUFS normalization (`lib/media-audio.js`), optional Whisper word/SRT alignment, and `segmentId`-based `.vct/storyboard.json` `durationSec` synchronization.
@@ -29,7 +29,7 @@ End-to-end agent-authored script structuring and local neural voiceover generati
 
 ---
 
-## 2. Created Files (21 Files)
+## 2. Created Files (24 Files)
 
 - **Artifacts (`.artifacts/`):**
   - `.artifacts/2026-12-06_script-and-voiceover.md`
@@ -51,6 +51,9 @@ End-to-end agent-authored script structuring and local neural voiceover generati
   - `sidecars/studio/script-view.js`
 - **Python TTS Adapter & Server (`tools/python/`):**
   - `tools/python/audio8_infer.py`
+  - `tools/python/audio8_media.py` (126 lines)
+  - `tools/python/audio8_onnx.py`
+  - `tools/python/audio8_torch.py` (142 lines)
   - `tools/python/audio8_server.py`
 - **Test Suites (`tests/`):**
   - `tests/test_phase5.js`
@@ -79,13 +82,15 @@ End-to-end agent-authored script structuring and local neural voiceover generati
 
 ## 4. Verified QA & Audit Results
 
-- **`npm test` ([Logs/qa-final-test.log](file:///c:/GitHub/antigravity-plugin-video-creation-toolkit/Logs/qa-final-test.log)):** `117` tests across `21` suites (`117` passed, `0` failed, `0` skipped, exit code `0`).
+- **`npm test` ([Logs/qa-v0.2.0-test.log](file:///c:/GitHub/antigravity-plugin-video-creation-toolkit/Logs/qa-v0.2.0-test.log)):** `117/117` tests passed (`0` failed, `0` skipped, `0` warnings, exit code `0`).
 - **Syntax & Compilation Checks:**
   - `node --check`: `70` JS/MJS files checked (`0` failed).
-  - `python -m py_compile` on `tools/python/audio8_infer.py`, `tools/python/audio8_server.py`, and `tools/python/whisper_cut.py` (exit code `0`).
+  - `python -m py_compile` (`5/5` Python files): `tools/python/audio8_infer.py`, `tools/python/audio8_media.py`, `tools/python/audio8_onnx.py`, `tools/python/audio8_torch.py`, and `tools/python/audio8_server.py` (plus `tools/python/whisper_cut.py`) (exit code `0`).
 - **Static Audit Gate & Structural Compliance:**
   - `audit-gate.js` and `< 500` line ceiling checks: `PASS (0 violations detected)` across all touched files.
   - Studio UI DOM safety check: `0` `.innerHTML =` matches in Studio UI.
 - **Live Smoke Checks:**
   - `tools/python/audio8_server.py`: returned `401` on missing token, `200` on authenticated `/health`, and exited cleanly with code `0` on `/shutdown`.
+  - `tools/python/audio8_infer.py --setup --model 0.1b --runtime onnx`: returned `{"ok": true, "modelVariant": "0.1b", "runtime": "onnx"}` with isolated `onnx_runtime_0_1b_int8/.venv` provisioned and verified (exit code `0`).
+  - `tools/python/audio8_infer.py --model 0.1b --runtime onnx`: live synthesis smoke test returned `{"ok": true, "sampleRate": 44100, "durationSec": 47.554, "inferenceMs": 99624}` and wrote a valid PCM WAV file (exit code `0`).
   - `vct_doctor`: completed with exit code `0`.

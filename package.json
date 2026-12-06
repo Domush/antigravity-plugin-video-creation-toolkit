@@ -1,8 +1,8 @@
 {
   "name": "antigravity-plugin-video-creation-toolkit",
   "displayName": "Video Creation Toolkit: A plugin for Google Antigravity App",
-  "version": "0.1.0",
-  "description": "Unified AI video creation toolkit for Google Antigravity App: YouTube research, interactive brand design systems, Whisper rough cuts, HyperFrames, Remotion ShotCraft, Lemo Opuscar film styles, p5/Three.js/Blender motion graphics, and librosa beat sync.",
+  "version": "0.2.0",
+  "description": "Unified AI video creation toolkit for Google Antigravity App: YouTube research, interactive brand design systems, brand-aware script authoring, local neural voiceovers, Whisper rough cuts, HyperFrames, Remotion ShotCraft, Lemo Opuscar film styles, p5/Three.js/Blender motion graphics, and librosa beat sync.",
   "type": "module",
   "license": "MIT",
   "author": "Phillip Webber <github@webbsense.com>",

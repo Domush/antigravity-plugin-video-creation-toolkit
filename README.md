@@ -8,7 +8,7 @@
 
 **Antigravity Video Creation Toolkit** unifies an end-to-end, local-first AI video production workflow into a single **Google Antigravity App** plugin. Instead of juggling disconnected prompts and brittle manual steps, it combines competitor research, interactive brand design systems, local speech rough-cutting, code-driven motion graphics engines, audio beat synchronization, storyboard-first visual verification, and self-learning editing rules.
 
-> **Status (`v0.1.0`):** Environment diagnostics, workspace brand management, channel and script research, brand-aware script authoring, local neural voiceover synthesis with zero-shot voice cloning, local speech transcription and rough-cut detection, audio beat analysis, curated style and shot presets, smart engine routing, storyboard stills and contact sheets, multi-engine rendering with editor draft export, media inspection, quality checks, learned editing rules, guided production workflows, automatic safety guardrails, and the interactive studio preview pane are active.
+> **Status (`v0.2.0`):** Environment diagnostics, workspace brand management, channel and script research, brand-aware script authoring, local neural voiceover synthesis with zero-shot voice cloning and isolated ONNX runtime support, local speech transcription and rough-cut detection, audio beat analysis, curated style and shot presets, smart engine routing, storyboard stills and contact sheets, multi-engine rendering with editor draft export, media inspection, quality checks, learned editing rules, guided production workflows, automatic safety guardrails, and the interactive studio preview pane are active.
 
 ---
 
@@ -80,7 +80,7 @@ Video Creation Toolkit organizes the workflows, skills, and open-source tools fr
 | **Environment Diagnostics** | Live | Checks installed media tools, Python packages, browsers, and 3D software readiness for your workspace. |
 | **Brand Design System** | Live | Creates, loads, or updates your project's visual identity, script tone and pacing rules, and voiceover profile from starter templates or reference videos. |
 | **Script Authoring** | Live | Structures spoken scripts into timed segments with visual cues, brand-specific cliché checks, per-segment editing, and direct storyboard conversion. |
-| **Local Neural Voiceovers** | Live | Generates studio-quality (`0.6b`) or fast (`0.1b`) narration locally with optional zero-shot voice cloning from a short reference clip, automatic caption alignment, loudness normalization, and shot duration sync. |
+| **Local Neural Voiceovers** | Live | Generates studio-quality (`0.6b`) or fast (`0.1b`) narration locally via isolated ONNX or PyTorch runtimes, with optional zero-shot voice cloning from a short reference clip, pitch-preserving speed control, automatic caption alignment, loudness normalization, and shot duration sync. |
 | **Learned Editing Rules** | Live | Saves, lists, or removes dated editing preferences learned from your timestamped revision feedback. |
 | **Media Inspection** | Live | Inspects local video, audio, and image files for duration, resolution, frame rate, codecs, and audio channels. |
 | **Video & Script Research** | Live | Scans YouTube channels for high-performing outliers, downloads reference clips with contact sheets, fetches transcripts, and checks spoken script pacing. |

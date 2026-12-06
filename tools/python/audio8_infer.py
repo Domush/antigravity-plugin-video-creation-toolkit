@@ -8,7 +8,6 @@ from dataclasses import dataclass
 import gc
 import importlib.util
 import json
-import math
 import os
 from pathlib import Path
 import re
@@ -16,7 +15,29 @@ import subprocess
 import sys
 import time
 from typing import Any
-import wave
+
+_PY_DIR = str(Path(__file__).resolve().parent)
+if _PY_DIR not in sys.path:
+    sys.path.insert(0, _PY_DIR)
+
+from audio8_media import (  # noqa: E402
+    Audio8Error,
+    has_module as _has_module,
+    inspect_wav_metadata,
+    validate_speed,
+)
+from audio8_onnx import (  # noqa: E402
+    ensure_default_voice,
+    ensure_onnx_venv,
+    get_venv_python,
+    load_onnx_backend,
+)
+from audio8_torch import (  # noqa: E402
+    find_infer_script,
+    load_torch_state,
+    run_infer_cli,
+    run_torch_synthesis,
+)
 
 REPO_URL = "https://github.com/Edge0-AI/Audio8_TTS.git"
 DEFAULT_REPO_DIR = Path.home() / ".vct" / "engines" / "Audio8_TTS"
@@ -27,10 +48,6 @@ MODEL_VARIANTS: dict[str, dict[str, str]] = {
     "0.6b": {"onnx": "Edge0/Audio8-TTS-Preview-0.6B-ONNX-INT4", "torch": "Edge0/Audio8-TTS-Preview-0.6b", "onnx_subdir": "onnx_runtime"},
     "0.1b": {"onnx": "Edge0/audio8-TTS-0.1B-ONNX-INT8", "torch": "Edge0/Audio8-TTS-Preview-0.1b", "onnx_subdir": "onnx_runtime_0_1b_int8"},
 }
-
-
-class Audio8Error(RuntimeError):
-    """Explicit fail-fast error for Audio8_TTS validation, setup, or inference failures."""
 
 
 @dataclass(frozen=True)
@@ -44,10 +61,6 @@ class ResolvedTarget:
     model_dir: Path
     onnx_subdir: str
     is_local_dir: bool
-
-
-def _has_module(name: str) -> bool:
-    return importlib.util.find_spec(name) is not None
 
 
 def _dir_non_empty(path: Path) -> bool:
@@ -89,9 +102,7 @@ def validate_synthesis_inputs(
     if not raw_output:
         raise Audio8Error("Synthesis requires non-empty --output (.wav file path).")
     resolved_output = Path(raw_output).expanduser().resolve()
-
-    if not isinstance(speed, (int, float)) or not math.isfinite(float(speed)) or speed <= 0.25 or speed > 4.0:
-        raise Audio8Error(f"Invalid speed={speed!r}; must be a finite number in (0.25, 4.0].")
+    valid_speed = validate_speed(speed)
 
     ref_audio_raw = str(reference_audio or "").strip()
     ref_text_clean = (reference_text or "").strip()
@@ -106,7 +117,15 @@ def validate_synthesis_inputs(
         if resolved_ref_audio.stat().st_size == 0:
             raise Audio8Error(f"Reference audio file is empty (0 bytes): {resolved_ref_audio}")
 
-    return clean_text, resolved_output, float(speed), resolved_ref_audio, ref_text_clean or None
+    return clean_text, resolved_output, valid_speed, resolved_ref_audio, ref_text_clean or None
+
+
+def _find_onnx_dir(repo_dir: Path, onnx_subdir: str = "onnx_runtime") -> Path | None:
+    for subdir in (onnx_subdir, "onnx_runtime", "onnx_runtime_0_1b_int8"):
+        candidate = repo_dir / subdir
+        if candidate.is_dir():
+            return candidate
+    return None
 
 
 def resolve_runtime(runtime: str | None, target_variant: str, repo_dir: Path, model_dir: Path) -> str:
@@ -118,9 +137,10 @@ def resolve_runtime(runtime: str | None, target_variant: str, repo_dir: Path, mo
         return req
 
     onnx_subdir = MODEL_VARIANTS.get(target_variant, {}).get("onnx_subdir", "onnx_runtime")
+    onnx_dir = _find_onnx_dir(repo_dir, onnx_subdir)
     onnx_ready = (
-        _has_module("onnxruntime")
-        and ((repo_dir / onnx_subdir).is_dir() or (repo_dir / "onnx_runtime").is_dir())
+        onnx_dir is not None
+        and (_has_module("onnxruntime") or get_venv_python(onnx_dir).is_file())
         and _dir_non_empty(model_dir)
     )
     if onnx_ready:
@@ -177,65 +197,7 @@ def format_setup_instructions(target: ResolvedTarget, missing_reason: str) -> st
 
 
 def _find_onnx_runtime_dir(target: ResolvedTarget) -> Path | None:
-    for subdir in (target.onnx_subdir, "onnx_runtime", "onnx_runtime_0_1b_int8"):
-        candidate = target.repo_dir / subdir
-        if candidate.is_dir():
-            return candidate
-    return None
-
-
-def _find_infer_script(search_dir: Path) -> Path | None:
-    for rel in ("audio8_tts_infer.py", "infer.py", "scripts/infer.py", "scripts/audio8_tts_infer.py"):
-        candidate = search_dir / rel
-        if candidate.is_file():
-            return candidate
-    return None
-
-
-def inspect_wav_metadata(wav_path: Path) -> tuple[int, float]:
-    """Verify non-empty WAV file and extract (sample_rate, duration_sec)."""
-    if not wav_path.is_file():
-        raise Audio8Error(f"Synthesized WAV output was not created: {wav_path}")
-    size = wav_path.stat().st_size
-    if size <= 44:
-        raise Audio8Error(f"Synthesized WAV output is empty or truncated ({size} bytes): {wav_path}")
-
-    try:
-        with wave.open(str(wav_path), "rb") as wf:
-            sr, frames = int(wf.getframerate()), int(wf.getnframes())
-            if sr <= 0 or frames <= 0:
-                raise Audio8Error(f"Synthesized WAV has invalid audio stream (sr={sr}, frames={frames}): {wav_path}")
-            return sr, round(frames / float(sr), 3)
-    except wave.Error as wave_err:
-        if _has_module("soundfile"):
-            import soundfile as sf  # type: ignore
-
-            info = sf.info(str(wav_path))
-            if info.samplerate <= 0 or info.frames <= 0:
-                raise Audio8Error(f"Synthesized WAV has invalid stream metadata: {wav_path}") from wave_err
-            return int(info.samplerate), round(float(info.duration), 3)
-        raise Audio8Error(f"Failed to read WAV header from {wav_path}: {wave_err}") from wave_err
-
-
-def _write_wav_array(output_path: Path, audio_data: Any, sample_rate: int) -> None:
-    import numpy as np  # type: ignore
-
-    arr = np.asarray(audio_data, dtype=np.float32).squeeze()
-    if arr.size == 0:
-        raise Audio8Error("TTS model returned 0 audio samples.")
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    if _has_module("soundfile"):
-        import soundfile as sf  # type: ignore
-
-        sf.write(str(output_path), arr, int(sample_rate), subtype="PCM_16")
-        return
-
-    pcm16 = (np.clip(arr, -1.0, 1.0) * 32767.0).astype(np.int16)
-    with wave.open(str(output_path), "wb") as wf:
-        wf.setnchannels(1)
-        wf.setsampwidth(2)
-        wf.setframerate(int(sample_rate))
-        wf.writeframes(pcm16.tobytes())
+    return _find_onnx_dir(target.repo_dir, target.onnx_subdir)
 
 
 class Audio8Engine:
@@ -252,11 +214,21 @@ class Audio8Engine:
 
     @property
     def loaded_variant(self) -> str | None:
-        return self._state["target"].model_variant if self._state else None
+        state = self._state
+        return state["target"].model_variant if state else None
 
     @property
     def loaded_runtime(self) -> str | None:
-        return self._state["target"].runtime if self._state else None
+        state = self._state
+        return state["target"].runtime if state else None
+
+    def status_snapshot(self) -> tuple[bool, str | None, str | None]:
+        """Atomically read (is_loaded, model_variant, runtime) from current state."""
+        state = self._state
+        if state is None:
+            return False, None, None
+        target: ResolvedTarget = state["target"]
+        return True, target.model_variant, target.runtime
 
     def setup(self, model: str = "0.6b", runtime: str = "auto", repo_dir: str | Path | None = None, cache_dir: str | Path | None = None) -> dict[str, Any]:
         """Clone Audio8_TTS repository (for ONNX) and download Hugging Face model weights."""
@@ -273,6 +245,8 @@ class Audio8Engine:
                 )
             except FileNotFoundError as exc:
                 raise Audio8Error("git is required to clone Edge0-AI/Audio8_TTS during setup.") from exc
+            except subprocess.TimeoutExpired as exc:
+                raise Audio8Error(f"Timed out after 300s cloning {REPO_URL} into {target.repo_dir}.") from exc
             except subprocess.CalledProcessError as exc:
                 err_msg = (exc.stderr or exc.stdout or str(exc)).strip()
                 raise Audio8Error(f"Failed to clone {REPO_URL} into {target.repo_dir}: {err_msg}") from exc
@@ -290,7 +264,36 @@ class Audio8Engine:
             except Exception as exc:
                 raise Audio8Error(f"Failed to download model '{target.hf_repo}' to {target.model_dir}: {exc}") from exc
 
-        return {"ok": True, "modelVariant": target.model_variant, "runtime": target.runtime, "repoDir": str(target.repo_dir), "modelDir": str(target.model_dir)}
+        venv_python: Path | None = None
+        if target.runtime == "onnx":
+            runtime_dir = _find_onnx_runtime_dir(target)
+            if runtime_dir is None:
+                raise Audio8Error(f"Audio8_TTS ONNX runtime directory not found under {target.repo_dir}.")
+            if (runtime_dir / "arktts_runtime").is_dir():
+                venv_python = ensure_onnx_venv(runtime_dir, target.model_dir)
+                ensure_default_voice(target.model_dir, runtime_dir, venv_python=venv_python)
+
+        res: dict[str, Any] = {
+            "ok": True, "modelVariant": target.model_variant, "runtime": target.runtime,
+            "repoDir": str(target.repo_dir), "modelDir": str(target.model_dir),
+        }
+        if venv_python is not None:
+            res["venvPython"] = str(venv_python)
+        return res
+
+    def close(self) -> None:
+        """Release any loaded runtime state or persistent ONNX worker subprocess."""
+        state = self._state
+        if state is None:
+            return
+        try:
+            for key in ("onnx_backend", "inproc_engine"):
+                resource = state.get(key)
+                if resource is not None and hasattr(resource, "close"):
+                    resource.close()
+        finally:
+            self._state = None
+            gc.collect()
 
     def ensure_loaded(self, model_variant: str = "0.6b", runtime: str = "auto", auto_download: bool = False) -> dict[str, Any]:
         """Ensure the requested variant/runtime is ready and warm, hot-swapping if changed."""
@@ -299,8 +302,7 @@ class Audio8Engine:
             cur: ResolvedTarget = self._state["target"]
             if cur.model_variant == target.model_variant and cur.runtime == target.runtime:
                 return self._state
-            self._state = None
-            gc.collect()
+            self.close()
 
         if auto_download:
             missing_onnx_repo = target.runtime == "onnx" and _find_onnx_runtime_dir(target) is None
@@ -309,20 +311,33 @@ class Audio8Engine:
                 self.setup(model=model_variant, runtime=target.runtime)
                 target = build_target(model_variant, target.runtime, self.repo_dir, self.cache_dir)
 
-        self._state = self._load_onnx_state(target) if target.runtime == "onnx" else self._load_torch_state(target)
+        self._state = (
+            self._load_onnx_state(target)
+            if target.runtime == "onnx"
+            else load_torch_state(target, _dir_non_empty, format_setup_instructions)
+        )
         return self._state
 
     def _load_onnx_state(self, target: ResolvedTarget) -> dict[str, Any]:
-        if not _has_module("onnxruntime"):
-            raise Audio8Error("Missing Python package 'onnxruntime'. Install with: pip install onnxruntime soundfile huggingface_hub")
         runtime_dir = _find_onnx_runtime_dir(target)
         if runtime_dir is None:
             raise Audio8Error(format_setup_instructions(target, f"Audio8_TTS ONNX runtime directory not found under {target.repo_dir}."))
-        infer_script = _find_infer_script(runtime_dir) or _find_infer_script(target.repo_dir)
-        if infer_script is None:
-            raise Audio8Error(format_setup_instructions(target, f"Audio8_TTS inference script not found inside {runtime_dir}."))
         if not _dir_non_empty(target.model_dir):
             raise Audio8Error(format_setup_instructions(target, f"Audio8_TTS ONNX model weights not found at {target.model_dir}."))
+
+        if (runtime_dir / "arktts_runtime").is_dir():
+            venv_py = get_venv_python(runtime_dir)
+            voices_dir = ensure_default_voice(
+                target.model_dir, runtime_dir, venv_python=venv_py if venv_py.is_file() else None
+            )
+            onnx_backend = load_onnx_backend(runtime_dir, target.model_dir, voices_dir)
+            return {"target": target, "runtime_dir": runtime_dir, "onnx_backend": onnx_backend}
+
+        if not _has_module("onnxruntime"):
+            raise Audio8Error("Missing Python package 'onnxruntime'. Install with: pip install onnxruntime soundfile huggingface_hub")
+        infer_script = find_infer_script(runtime_dir)
+        if infer_script is None:
+            raise Audio8Error(format_setup_instructions(target, f"Audio8_TTS inference script or arktts_runtime package not found inside {runtime_dir}."))
 
         inproc_engine = self._try_load_inprocess_onnx(runtime_dir, infer_script, target.model_dir)
         return {"target": target, "runtime_dir": runtime_dir, "infer_script": infer_script, "inproc_engine": inproc_engine}
@@ -348,26 +363,6 @@ class Audio8Engine:
             return None
         return None
 
-    def _load_torch_state(self, target: ResolvedTarget) -> dict[str, Any]:
-        if not _has_module("torch") or not _has_module("transformers"):
-            raise Audio8Error("PyTorch TTS runtime requires 'torch' and 'transformers'. Install with: pip install torch transformers soundfile huggingface_hub")
-        if not _dir_non_empty(target.model_dir):
-            raise Audio8Error(format_setup_instructions(target, f"Audio8_TTS PyTorch model weights not found at {target.model_dir}."))
-
-        from transformers import AutoModel, pipeline  # type: ignore
-
-        model_source = str(target.model_dir)
-        try:
-            return {"target": target, "torch_kind": "automodel", "model": AutoModel.from_pretrained(model_source, trust_remote_code=True)}
-        except Exception as auto_err:
-            try:
-                return {"target": target, "torch_kind": "pipeline", "model": pipeline("text-to-speech", model=model_source, trust_remote_code=True)}
-            except Exception as pipe_err:
-                infer_script = _find_infer_script(target.repo_dir)
-                if infer_script is not None:
-                    return {"target": target, "torch_kind": "script", "infer_script": infer_script}
-                raise Audio8Error(f"Failed to load PyTorch model from {model_source} (AutoModel: {auto_err}; pipeline: {pipe_err})") from pipe_err
-
     def synthesize(
         self, text: str, output_path: str | Path, model_variant: str = "0.6b", runtime: str = "auto",
         speed: float = 1.0, reference_audio: str | Path | None = None, reference_text: str | None = None,
@@ -385,7 +380,7 @@ class Audio8Engine:
         if target.runtime == "onnx":
             self._run_onnx_synthesis(state, clean_text, resolved_output, valid_speed, resolved_ref_audio, clean_ref_text)
         else:
-            self._run_torch_synthesis(state, clean_text, resolved_output, valid_speed, resolved_ref_audio, clean_ref_text)
+            run_torch_synthesis(state, clean_text, resolved_output, valid_speed, resolved_ref_audio, clean_ref_text)
         inference_ms = int(round((time.perf_counter() - t0) * 1000))
 
         sample_rate, duration_sec = inspect_wav_metadata(resolved_output)
@@ -395,23 +390,11 @@ class Audio8Engine:
             "runtime": target.runtime, "inferenceMs": inference_ms,
         }
 
-    def _run_infer_cli(
-        self, infer_script: Path, work_dir: Path, model_arg: str, text: str, output_path: Path, speed: float, ref_audio: Path | None, ref_text: str | None
-    ) -> None:
-        cmd = [sys.executable, "-B", str(infer_script), "--model", model_arg, "--text", text, "--output", str(output_path)]
-        if abs(speed - 1.0) > 1e-4:
-            cmd.extend(["--speed", f"{speed:.3f}"])
-        if ref_audio is not None and ref_text:
-            cmd.extend(["--reference-audio", str(ref_audio), "--reference-text", ref_text])
-        try:
-            subprocess.run(cmd, cwd=str(work_dir), check=True, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
-        except subprocess.TimeoutExpired as exc:
-            raise Audio8Error(f"Audio8_TTS inference timed out after 300s ({infer_script.name}).") from exc
-        except subprocess.CalledProcessError as exc:
-            detail = (exc.stderr or exc.stdout or str(exc)).strip()
-            raise Audio8Error(f"Audio8_TTS inference failed: {detail[:600]}") from exc
-
     def _run_onnx_synthesis(self, state: dict[str, Any], text: str, output_path: Path, speed: float, ref_audio: Path | None, ref_text: str | None) -> None:
+        backend = state.get("onnx_backend")
+        if backend is not None:
+            backend.synthesize(text=text, output_path=output_path, speed=speed, ref_audio=ref_audio, ref_text=ref_text)
+            return
         target: ResolvedTarget = state["target"]
         inproc = state.get("inproc_engine")
         if inproc is not None and hasattr(inproc, "synthesize"):
@@ -420,31 +403,7 @@ class Audio8Engine:
                 kwargs["reference_audio"], kwargs["reference_text"] = str(ref_audio), ref_text
             inproc.synthesize(**kwargs)
             return
-        self._run_infer_cli(state["infer_script"], state["runtime_dir"], str(target.model_dir), text, output_path, speed, ref_audio, ref_text)
-
-    def _run_torch_synthesis(self, state: dict[str, Any], text: str, output_path: Path, speed: float, ref_audio: Path | None, ref_text: str | None) -> None:
-        target, kind = state["target"], state["torch_kind"]
-        if kind == "script":
-            self._run_infer_cli(state["infer_script"], target.repo_dir, str(target.model_dir), text, output_path, speed, ref_audio, ref_text)
-            return
-        model = state["model"]
-        if kind == "pipeline":
-            fwd = {"reference_audio": str(ref_audio), "reference_text": ref_text} if (ref_audio and ref_text) else {}
-            out = model(text, forward_params=fwd) if fwd else model(text)
-            _write_wav_array(output_path, out.get("audio"), int(out.get("sampling_rate") or 44100))
-            return
-        if hasattr(model, "synthesize"):
-            kwargs: dict[str, Any] = {"text": text, "speed": speed}
-            if ref_audio is not None and ref_text:
-                kwargs["reference_audio"], kwargs["reference_text"] = str(ref_audio), ref_text
-            res = model.synthesize(**kwargs)
-            if isinstance(res, tuple) and len(res) == 2:
-                _write_wav_array(output_path, res[0], int(res[1]))
-                return
-            if isinstance(res, dict) and "audio" in res:
-                _write_wav_array(output_path, res["audio"], int(res.get("sampling_rate") or 44100))
-                return
-        raise Audio8Error(f"Loaded PyTorch model at {target.model_dir} does not expose a compatible synthesize() or pipeline() interface.")
+        run_infer_cli(state["infer_script"], state["runtime_dir"], str(target.model_dir), text, output_path, speed, ref_audio, ref_text)
 
 
 def _fail(message: str, code: int = 1) -> None:
@@ -470,8 +429,8 @@ def main() -> None:
     parser.add_argument("--auto-download", action="store_true", help="Auto-download missing repo/weights")
     args = parser.parse_args()
 
+    engine = Audio8Engine(repo_dir=args.repo_dir or None, cache_dir=args.cache_dir or None)
     try:
-        engine = Audio8Engine(repo_dir=args.repo_dir or None, cache_dir=args.cache_dir or None)
         if args.setup:
             result = engine.setup(model=args.model, runtime=args.runtime)
         else:
@@ -484,6 +443,8 @@ def main() -> None:
         _fail(str(exc))
     except Exception as exc:
         _fail(f"Unexpected Audio8_TTS error: {exc}")
+    finally:
+        engine.close()
 
     print(json.dumps(result, ensure_ascii=False))
 
