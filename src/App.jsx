@@ -9,58 +9,36 @@ import McpToolsSection from './components/McpToolsSection.jsx';
 import InstallAndFaqSection from './components/InstallAndFaqSection.jsx';
 import ChangelogView from './components/ChangelogView.jsx';
 import Footer from './components/Footer.jsx';
-import { BUNDLED_CHANGELOG } from './data/siteContent.js';
+import liveFallback from './data/liveFallback.json';
+import { BUNDLED_CHANGELOG, BUNDLED_VERSION } from './data/siteContent.js';
+import { parseMarkdownToChangelog, pickHighestVersion } from './utils/changelog.js';
 
-function parseMarkdownToChangelog(markdown) {
-  const releases = [];
-  let current = null;
-  let mode = null;
+const NPM_LATEST_URL =
+  'https://registry.npmjs.org/antigravity-plugin-video-creation-toolkit/latest';
+const MAIN_PKG_URL =
+  'https://raw.githubusercontent.com/Domush/antigravity-plugin-video-creation-toolkit/main/package.json';
+const MAIN_CHANGELOG_URL =
+  'https://raw.githubusercontent.com/Domush/antigravity-plugin-video-creation-toolkit/main/CHANGELOG.md';
+const FETCH_TIMEOUT_MS = 6000;
 
-  for (const rawLine of markdown.split(/\r?\n/)) {
-    const line = rawLine.trim();
-    const verMatch = line.match(/^##\s+\[([^\]]+)\]\s*-\s*(.+)$/);
-    if (verMatch) {
-      if (current) releases.push(current);
-      current = {
-        version: verMatch[1].trim(),
-        date: verMatch[2].trim(),
-        isLatest: releases.length === 0,
-        added: [],
-        changed: [],
-        fixed: [],
-      };
-      mode = null;
-      continue;
-    }
-    if (!current) continue;
-    if (/^###\s+Added/i.test(line)) {
-      mode = 'added';
-      continue;
-    }
-    if (/^###\s+Changed/i.test(line)) {
-      mode = 'changed';
-      continue;
-    }
-    if (/^###\s+Fixed/i.test(line)) {
-      mode = 'fixed';
-      continue;
-    }
-    const itemMatch = line.match(/^-\s+\*\*([^*]+)\*\*:\s*(.+)$/);
-    if (itemMatch && mode) {
-      current[mode].push({ title: itemMatch[1].trim(), desc: itemMatch[2].trim() });
-    }
-  }
-  if (current) releases.push(current);
-  return releases;
-}
+const FALLBACK_CHANGELOG =
+  Array.isArray(liveFallback?.changelog) && liveFallback.changelog.length > 0
+    ? liveFallback.changelog
+    : BUNDLED_CHANGELOG;
+const FALLBACK_VERSION =
+  pickHighestVersion(
+    liveFallback?.version,
+    BUNDLED_VERSION,
+    FALLBACK_CHANGELOG?.[0]?.version
+  ) || '0.2.1';
 
 export default function App() {
   const [currentPage, setCurrentPage] = useState(() =>
     window.location.hash === '#changelog' ? 'changelog' : 'home'
   );
   const [copiedText, setCopiedText] = useState('');
-  const [changelogData, setChangelogData] = useState(BUNDLED_CHANGELOG);
-  const [latestVersion, setLatestVersion] = useState(BUNDLED_CHANGELOG[0].version);
+  const [changelogData, setChangelogData] = useState(FALLBACK_CHANGELOG);
+  const [latestVersion, setLatestVersion] = useState(FALLBACK_VERSION);
   const [loadingChangelog, setLoadingChangelog] = useState(false);
   const [changelogSource, setChangelogSource] = useState('Bundled Fallback');
   const copyTimerRef = useRef(null);
@@ -85,52 +63,78 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 8000);
     let cancelled = false;
+    const controllers = [];
+    const timerIds = [];
+
+    function fetchWithTimeout(url, parseBody) {
+      const controller = new AbortController();
+      controllers.push(controller);
+      const timerId = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+      timerIds.push(timerId);
+
+      return fetch(url, { signal: controller.signal })
+        .then(async (res) => {
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status} fetching ${url}`);
+          }
+          return parseBody(res);
+        })
+        .finally(() => {
+          clearTimeout(timerId);
+        });
+    }
 
     async function hydrateLiveMeta() {
       setLoadingChangelog(true);
       try {
-        const npmRes = await fetch(
-          'https://registry.npmjs.org/antigravity-plugin-video-creation-toolkit/latest',
-          { signal: controller.signal }
-        );
-        if (npmRes.ok) {
-          const pkg = await npmRes.json();
-          if (!cancelled && pkg?.version) {
-            setLatestVersion(pkg.version);
-          }
-        }
-      } catch {
-        // Offline, aborted, or unpublished yet — keep bundled version fallback
-      }
+        const [npmResult, mainPkgResult, changelogResult] = await Promise.allSettled([
+          fetchWithTimeout(NPM_LATEST_URL, (res) => res.json()),
+          fetchWithTimeout(MAIN_PKG_URL, (res) => res.json()),
+          fetchWithTimeout(MAIN_CHANGELOG_URL, (res) => res.text()),
+        ]);
 
-      try {
-        const mdRes = await fetch(
-          'https://raw.githubusercontent.com/Domush/antigravity-plugin-video-creation-toolkit/main/CHANGELOG.md',
-          { signal: controller.signal }
-        );
-        if (mdRes.ok) {
-          const mdText = await mdRes.text();
-          const parsed = parseMarkdownToChangelog(mdText);
-          if (!cancelled && parsed.length > 0) {
-            setChangelogData(parsed);
+        if (cancelled) return;
+
+        const npmPkg = npmResult.status === 'fulfilled' ? npmResult.value : null;
+        const mainPkg = mainPkgResult.status === 'fulfilled' ? mainPkgResult.value : null;
+        const mdText = changelogResult.status === 'fulfilled' ? changelogResult.value : '';
+
+        let parsedChangelog = null;
+        if (typeof mdText === 'string' && mdText.trim().length > 0) {
+          parsedChangelog = parseMarkdownToChangelog(mdText);
+          if (parsedChangelog.length > 0) {
+            setChangelogData(parsedChangelog);
             setChangelogSource('GitHub Live CHANGELOG.md');
           }
         }
-      } catch {
-        // Keep bundled fallback
+
+        const bestVersion = pickHighestVersion(
+          FALLBACK_VERSION,
+          npmPkg?.version,
+          mainPkg?.version,
+          parsedChangelog?.[0]?.version
+        );
+        if (bestVersion) {
+          setLatestVersion(bestVersion);
+        }
       } finally {
-        clearTimeout(timeoutId);
-        if (!cancelled) setLoadingChangelog(false);
+        if (!cancelled) {
+          setLoadingChangelog(false);
+        }
       }
     }
+
     hydrateLiveMeta();
+
     return () => {
       cancelled = true;
-      clearTimeout(timeoutId);
-      controller.abort();
+      for (const timerId of timerIds) {
+        clearTimeout(timerId);
+      }
+      for (const controller of controllers) {
+        controller.abort();
+      }
     };
   }, []);
 

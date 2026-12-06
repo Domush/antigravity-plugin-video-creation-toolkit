@@ -21,14 +21,25 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout gh-pages
         uses: actions/checkout@v4
+
+      - name: Checkout main metadata
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: _main
 
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: 'npm'
+
+      - name: Sync main version and changelog
+        run: |
+          node scripts/sync-main-meta.mjs --main-dir _main
+          rm -rf _main
 
       - name: Install dependencies
         run: npm ci
