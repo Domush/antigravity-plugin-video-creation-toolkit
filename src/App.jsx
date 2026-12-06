@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Navbar from './components/Navbar.jsx';
 import HeroSection from './components/HeroSection.jsx';
+import WorkflowWalkthroughSection from './components/WorkflowWalkthroughSection.jsx';
 import StudioPreviewSection from './components/StudioPreviewSection.jsx';
 import RouterPlayground from './components/RouterPlayground.jsx';
 import PipelineAndSkillsSection from './components/PipelineAndSkillsSection.jsx';
@@ -175,6 +176,7 @@ export default function App() {
               copiedText={copiedText}
               onCopy={handleCopy}
             />
+            <WorkflowWalkthroughSection copiedText={copiedText} onCopy={handleCopy} />
             <StudioPreviewSection />
             <RouterPlayground />
             <PipelineAndSkillsSection />

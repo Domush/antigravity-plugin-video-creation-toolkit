@@ -62,7 +62,10 @@ export default function Navbar({ currentPage, latestVersion, navigateTo }) {
           </div>
         </button>
 
-        <nav className="hidden md:flex items-center gap-4 lg:gap-6 text-sm font-medium text-slate-300">
+        <nav className="hidden md:flex items-center gap-4 lg:gap-5 text-sm font-medium text-slate-300">
+          <button type="button" onClick={() => handleSectionClick('examples')} className={navLinkClass}>
+            Examples
+          </button>
           <button type="button" onClick={() => handleSectionClick('studio')} className={navLinkClass}>
             Studio UI
           </button>
@@ -126,6 +129,7 @@ export default function Navbar({ currentPage, latestVersion, navigateTo }) {
       {mobileOpen && (
         <div className="md:hidden border-t border-slate-800 bg-slate-950/95 px-4 py-4 space-y-2 text-sm text-slate-300">
           {[
+            ['examples', 'Examples & How to Use'],
             ['studio', 'Studio UI'],
             ['router', 'Engine Router'],
             ['how-it-works', 'Pipeline & Skills'],
