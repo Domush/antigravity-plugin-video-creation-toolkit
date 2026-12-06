@@ -44,6 +44,18 @@
       <div id="runtime-hints" class="hints-drawer hidden"></div>
     </section>
 
+    <section id="latest-video-section" class="card featured-video-card is-empty" aria-labelledby="latest-video-heading">
+      <div class="section-head">
+        <div class="section-title-group">
+          <h2 id="latest-video-heading">Latest Rendered Video</h2>
+          <span id="latest-video-mode-pill" class="pill pill-muted hidden"></span>
+          <span id="latest-video-specs-pill" class="pill pill-mono hidden"></span>
+        </div>
+        <div id="latest-video-actions" class="output-actions"></div>
+      </div>
+      <div id="latest-video-body" class="featured-video-body"></div>
+    </section>
+
     <section class="card" aria-labelledby="brand-heading">
       <div class="section-head">
         <div class="section-title-group">
@@ -84,7 +96,6 @@
         </div>
         <span id="jobs-smoke-pill" class="meta-text"></span>
       </div>
-      <div id="jobs-video-preview" class="video-preview-panel hidden"></div>
       <div id="jobs-container" class="jobs-table-wrap"></div>
     </section>
   </div>
@@ -93,13 +104,19 @@
     <div class="lightbox-card">
       <div class="lightbox-head">
         <span id="lightbox-title" class="meta-text">Preview</span>
-        <button id="lightbox-close-btn" type="button" class="btn btn-secondary">Close</button>
+        <div class="lightbox-controls">
+          <button id="lightbox-prev-btn" type="button" class="btn btn-secondary btn-xs" aria-label="Previous image" title="Previous (ArrowLeft)">&larr;</button>
+          <button id="lightbox-next-btn" type="button" class="btn btn-secondary btn-xs" aria-label="Next image" title="Next (ArrowRight)">&rarr;</button>
+          <button id="lightbox-close-btn" type="button" class="btn btn-secondary">Close</button>
+        </div>
       </div>
       <img id="lightbox-img" alt="Studio preview frame">
+      <div id="lightbox-caption" class="lightbox-caption meta-text hidden"></div>
     </div>
   </div>
 
-  <script src="/jobs-view.js"></script>
-  <script src="/app.js"></script>
+  <script defer src="/lightbox.js"></script>
+  <script defer src="/jobs-view.js"></script>
+  <script defer src="/app.js"></script>
 </body>
 </html>

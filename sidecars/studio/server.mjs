@@ -5,13 +5,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { runDoctor } from "../../lib/doctor.js";
 import { VctStore } from "../../lib/store.js";
-import {
-  MediaSecurityError,
-  collectStudioState,
-  refreshStudioDoctor,
-  resolveSafeMediaFile,
-  streamSafeMediaResponse
-} from "../../lib/studio-state.js";
+import { MediaSecurityError, collectStudioState, refreshStudioDoctor, resolveSafeMediaFile, streamSafeMediaResponse } from "../../lib/studio-state.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PLUGIN_ROOT = path.resolve(__dirname, "..", "..");
@@ -101,13 +95,7 @@ function parseWorkspaceParam(rawWorkspace, defaultWorkspace, lockWorkspace) {
   return resolved;
 }
 
-function createStudioHandlers({
-  store,
-  defaultWorkspace,
-  lockWorkspace,
-  doctorRunner,
-  env = process.env
-}) {
+function createStudioHandlers({ store, defaultWorkspace, lockWorkspace, doctorRunner, env = process.env }) {
   const fullReportCache = new Map();
   const inFlightDoctor = new Map();
 
@@ -177,16 +165,11 @@ function createStudioHandlers({
 
   const getMediaAsset = (params = {}) => {
     const resolved = resolveMediaAsset(params);
-    const body = fs.readFileSync(resolved.filePath);
     return {
       status: 200,
       contentType: resolved.contentType,
-      body,
-      headers: {
-        ...BASE_SECURITY_HEADERS,
-        "Accept-Ranges": "none",
-        "Cache-Control": "no-store"
-      }
+      body: fs.readFileSync(resolved.filePath),
+      headers: { ...BASE_SECURITY_HEADERS, "Accept-Ranges": "none", "Cache-Control": "no-store" }
     };
   };
 
@@ -194,6 +177,7 @@ function createStudioHandlers({
     "/": { file: path.join(__dirname, "index.html"), contentType: "text/html; charset=utf-8", headers: HTML_SECURITY_HEADERS },
     "/index.html": { file: path.join(__dirname, "index.html"), contentType: "text/html; charset=utf-8", headers: HTML_SECURITY_HEADERS },
     "/styles.css": { file: path.join(__dirname, "styles.css"), contentType: "text/css; charset=utf-8", headers: BASE_SECURITY_HEADERS },
+    "/lightbox.js": { file: path.join(__dirname, "lightbox.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/jobs-view.js": { file: path.join(__dirname, "jobs-view.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/app.js": { file: path.join(__dirname, "app.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/icon.svg": { file: path.join(PLUGIN_ROOT, "assets", "icon.svg"), contentType: "image/svg+xml; charset=utf-8", headers: BASE_SECURITY_HEADERS }
@@ -245,14 +229,8 @@ function readJsonBody(req, maxBytes = 1024 * 1024) {
  * or a standalone 127.0.0.1 HTTP server otherwise.
  */
 export async function startStudioServer({
-  cwd = null,
-  store = null,
-  doctorRunner = runDoctor,
-  port = null,
-  host = "127.0.0.1",
-  lockWorkspace = Boolean(cwd),
-  forceStandalone = false,
-  env = process.env
+  cwd = null, store = null, doctorRunner = runDoctor, port = null, host = "127.0.0.1",
+  lockWorkspace = Boolean(cwd), forceStandalone = false, env = process.env
 } = {}) {
   const ownsStore = !store;
   const activeStore = store || new VctStore({ cwd: cwd || process.cwd() });
@@ -271,12 +249,8 @@ export async function startStudioServer({
       ? { SidecarApp: null, ResponseClass: null }
       : await loadSidecarSdk(env);
     const isSidecarEnv = Boolean(
-      !forceStandalone &&
-        env.ANTIGRAVITY_LS_ADDRESS &&
-        env.ANTIGRAVITY_CSRF_TOKEN &&
-        env.ANTIGRAVITY_SIDECAR_WEB_PORT &&
-        SidecarApp &&
-        ResponseClass
+      !forceStandalone && env.ANTIGRAVITY_LS_ADDRESS && env.ANTIGRAVITY_CSRF_TOKEN &&
+        env.ANTIGRAVITY_SIDECAR_WEB_PORT && SidecarApp && ResponseClass
     );
 
     if (isSidecarEnv) {
@@ -438,8 +412,7 @@ export async function startStudioServer({
 
 const isMain = Boolean(
   process.argv[1] &&
-    path.resolve(fileURLToPath(import.meta.url)).toLowerCase() ===
-      path.resolve(process.argv[1]).toLowerCase()
+    path.resolve(fileURLToPath(import.meta.url)).toLowerCase() === path.resolve(process.argv[1]).toLowerCase()
 );
 
 if (isMain) {

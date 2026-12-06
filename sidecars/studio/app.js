@@ -73,20 +73,15 @@
   }
 
   function openLightbox(title, src) {
-    const modal = document.getElementById("lightbox-modal");
-    const titleEl = document.getElementById("lightbox-title");
-    const imgEl = document.getElementById("lightbox-img");
-    if (!modal || !titleEl || !imgEl) return;
-    titleEl.textContent = title || "Preview";
-    imgEl.src = src;
-    modal.classList.remove("hidden");
+    window.VctStudioLightbox?.open(title, src);
   }
 
-  function closeLightbox() {
-    const modal = document.getElementById("lightbox-modal");
-    const imgEl = document.getElementById("lightbox-img");
-    if (modal) modal.classList.add("hidden");
-    if (imgEl) imgEl.removeAttribute("src");
+  function openCarouselEntry(index, label, src) {
+    if (index >= 0 && window.VctStudioLightbox?.openAt) {
+      window.VctStudioLightbox.openAt(index);
+    } else {
+      openLightbox(label, src);
+    }
   }
 
   function renderHeader(state) {
@@ -158,13 +153,9 @@
       statusPill.className = `pill ${brandSystem?.error ? "pill-err" : "pill-muted"}`;
       sourceLabel.textContent = "";
       contentEl.replaceChildren(
-        el(
-          "div",
-          "empty-note",
-          brandSystem?.error
-            ? `Brand config error: ${brandSystem.error}`
-            : "No .vct/brand-design-system.json configured yet. Run vct_brand to initialize."
-        )
+        el("div", "empty-note", brandSystem?.error
+          ? `Brand config error: ${brandSystem.error}`
+          : "No .vct/brand-design-system.json configured yet. Run vct_brand to initialize.")
       );
     } else {
       statusPill.textContent = brand.name || brand.id || "Active";
@@ -244,25 +235,36 @@
     if (beatItems.length === 0) {
       beatEl.replaceChildren(el("span", "pill pill-muted", "Beat Sync: none"));
     } else {
-      const badges = beatItems.map((b) =>
-        el(
-          "span",
-          "pill pill-accent pill-mono",
-          `${b.inputName}: ${b.bpm ?? "--"} BPM · ${b.beatCount} beats · ${b.onsetCount} onsets`
+      beatEl.replaceChildren(
+        ...beatItems.map((b) =>
+          el("span", "pill pill-accent pill-mono", `${b.inputName}: ${b.bpm ?? "--"} BPM · ${b.beatCount} beats · ${b.onsetCount} onsets`)
         )
       );
-      beatEl.replaceChildren(...badges);
     }
 
+    const carouselItems = [];
+    const srcToIndex = new Map();
+    const addCarouselItem = (label, mediaUrl, caption = "") => {
+      const src = buildMediaSrc(mediaUrl);
+      if (!src) return { src: "", index: -1 };
+      if (srcToIndex.has(src)) {
+        const existingIdx = srcToIndex.get(src);
+        if (caption && !carouselItems[existingIdx].caption) carouselItems[existingIdx].caption = caption;
+        return { src, index: existingIdx };
+      }
+      const index = carouselItems.length;
+      carouselItems.push({ label, src, caption });
+      srcToIndex.set(src, index);
+      return { src, index };
+    };
+
     const galleryThumbs = [];
-    for (const sheet of storyboard?.contactSheets || []) {
-      galleryThumbs.push({ label: `Sheet: ${sheet.name}`, src: buildMediaSrc(sheet.mediaUrl) });
-    }
-    for (const qaImg of qa?.images || []) {
-      galleryThumbs.push({ label: `QA: ${qaImg.name}`, src: buildMediaSrc(qaImg.mediaUrl) });
-    }
-    for (const still of storyboard?.stills || []) {
-      galleryThumbs.push({ label: `Still: ${still.name}`, src: buildMediaSrc(still.mediaUrl) });
+    for (const [prefix, list] of [["Sheet", storyboard?.contactSheets], ["QA", qa?.images], ["Still", storyboard?.stills]]) {
+      for (const entry of list || []) {
+        const label = `${prefix}: ${entry.name}`;
+        const { src, index } = addCarouselItem(label, entry.mediaUrl);
+        galleryThumbs.push({ label, src, index });
+      }
     }
 
     if (galleryThumbs.length === 0) {
@@ -276,7 +278,7 @@
         img.alt = item.label;
         img.loading = "lazy";
         btn.append(img, el("span", "thumb-caption", item.label));
-        btn.addEventListener("click", () => openLightbox(item.label, item.src));
+        btn.addEventListener("click", () => openCarouselEntry(item.index, item.label, item.src));
         return btn;
       });
       galleryEl.replaceChildren(...thumbNodes);
@@ -285,29 +287,22 @@
     const shots = Array.isArray(storyboard?.shots) ? storyboard.shots : [];
     if (shots.length === 0) {
       shotsEl.replaceChildren(
-        el(
-          "div",
-          "empty-note",
-          storyboard?.error
-            ? `Storyboard error: ${storyboard.error}`
-            : "No .vct/storyboard.json shots saved yet."
-        )
+        el("div", "empty-note", storyboard?.error ? `Storyboard error: ${storyboard.error}` : "No .vct/storyboard.json shots saved yet.")
       );
     } else {
       const shotNodes = shots.map((s) => {
         const card = el("div", "shot-card");
         const head = el("div", "shot-head");
-        head.append(
-          el("span", "shot-title", `#${s.index} ${s.title}`),
-          el("span", "pill pill-mono", `${s.durationSec ?? "--"}s`)
-        );
+        head.append(el("span", "shot-title", `#${s.index} ${s.title}`), el("span", "pill pill-mono", `${s.durationSec ?? "--"}s`));
         card.append(head, el("span", "pill pill-muted", s.kind || "scene"));
         if (s.mediaUrl) {
+          const shotLabel = `Shot #${s.index}: ${s.title}`;
+          const shotCaption = s.notes ? `${shotLabel} — ${s.notes}` : shotLabel;
+          const { src, index } = addCarouselItem(shotLabel, s.mediaUrl, shotCaption);
           const img = el("img", "thumb-img");
-          const src = buildMediaSrc(s.mediaUrl);
           img.src = src;
           img.alt = s.title;
-          img.addEventListener("click", () => openLightbox(`Shot #${s.index}: ${s.title}`, src));
+          img.addEventListener("click", () => openCarouselEntry(index, shotLabel, src));
           card.append(img);
         }
         if (s.notes) card.append(el("div", "shot-notes", s.notes));
@@ -315,6 +310,8 @@
       });
       shotsEl.replaceChildren(...shotNodes);
     }
+
+    window.VctStudioLightbox?.setGallery(carouselItems);
 
     const latestQa = qa?.latestJob;
     if (!latestQa) {
@@ -327,11 +324,7 @@
       const qaNodes = [];
       if (latestQa.audioVolume) {
         qaNodes.push(
-          el(
-            "div",
-            "meta-text",
-            `Audio loudness: mean ${latestQa.audioVolume.meanDb ?? "--"} dB · max ${latestQa.audioVolume.maxDb ?? "--"} dB`
-          )
+          el("div", "meta-text", `Audio loudness: mean ${latestQa.audioVolume.meanDb ?? "--"} dB · max ${latestQa.audioVolume.maxDb ?? "--"} dB`)
         );
       }
       for (const warn of latestQa.warnings || []) {
@@ -422,13 +415,7 @@
       hintsExpanded = !hintsExpanded;
       document.getElementById("runtime-hints")?.classList.toggle("hidden", !hintsExpanded);
     });
-    document.getElementById("lightbox-close-btn")?.addEventListener("click", closeLightbox);
-    document.getElementById("lightbox-modal")?.addEventListener("click", (e) => {
-      if (e.target === e.currentTarget) closeLightbox();
-    });
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") closeLightbox();
-    });
+    window.VctStudioLightbox?.init();
 
     if (window.sidecar && typeof window.sidecar.onWorkspaceChange === "function") {
       window.sidecar.onWorkspaceChange((uris) => {
@@ -437,6 +424,9 @@
           activeWorkspaceUri = nextUri;
           if (window.VctStudioJobs && typeof window.VctStudioJobs.closeVideoPreview === "function") {
             window.VctStudioJobs.closeVideoPreview();
+          }
+          if (window.VctStudioLightbox && typeof window.VctStudioLightbox.close === "function") {
+            window.VctStudioLightbox.close();
           }
           refreshState(false, { queueIfBusy: true });
         }
