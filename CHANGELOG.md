@@ -5,6 +5,7 @@ All notable changes to `antigravity-plugin-video-creation-toolkit` will be docum
 ## [Unreleased]
 
 ### Added
+- **Interactive Studio Preview Pane**: Added a live auxiliary studio view showing local runtime health with setup hints, active brand palette swatches and learned editing rules, storyboard stills and contact sheets, beat-sync tempo summaries, quality assurance frame strips, and recent render history.
 - **Guided Production Workflows, Always-On Rules & Safety Hooks**: Added six step-by-step production workflows (master pipeline orchestration, channel research, interactive brand interview, talking-head rough cuts, motion directing, and visual QA learning), always-on production standards, session startup diagnostics, mid-session change notices, and automatic protection against overwriting source media or rendering before storyboarding.
 - **Style & Engine Router with Curated Presets**: Added a curated library of starter brand templates, film and motion style cards, and shot recipes paired with automatic engine recommendations and runtime fallback guidance.
 - **Multi-Engine Video Rendering & Draft Export**: Added local rendering support across FFmpeg, HyperFrames, Remotion, p5, Three.js, and Blender with brand and storyboard safety gates, short smoke-test previews, headless web canvas frame capture, and optional editor project draft export.
