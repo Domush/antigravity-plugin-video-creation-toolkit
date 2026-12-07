@@ -10,7 +10,7 @@
 
 > **Status (`v0.3.0`):** Environment diagnostics, workspace-local `.vct/` state and brand management, channel and script research, brand-aware script authoring, local neural voiceover synthesis powered by Higgs Audio v3 (`audio.cpp`) with zero-shot voice cloning, local speech transcription and rough-cut detection, audio beat analysis, curated style and shot presets, smart engine routing, storyboard stills and contact sheets, multi-engine rendering with editor draft export, detached `async: true` background jobs with `vct_status` log/cancel/PID tracking, media inspection, quality checks, learned editing rules, guided production workflows, consent and preview guardrails, and the collapsible Studio preview pane with `Media & Asset Approval` are active.
 
-<img width="1047" height="973" alt="image_0c487c13d20e2d1f" src="https://github.com/user-attachments/assets/4949bf55-aa0f-4bab-a8d5-265f32c0615a" />
+<img width="1026" height="996" alt="image_118ecae7c261dcb1" src="https://github.com/user-attachments/assets/7e365ec5-3953-45a7-890d-9eec49889869" />
 
 ---
 
@@ -57,7 +57,7 @@ Restart or open the **Google Antigravity App**, and Video Creation Toolkit loads
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
-<img width="1030" height="858" alt="image_f050786572897334" src="https://github.com/user-attachments/assets/58d4f5df-99ee-4ad6-a82d-b4d4597d8958" />
+<img width="1011" height="509" alt="image_b2baeb1a21948b87" src="https://github.com/user-attachments/assets/11ddcb49-32d8-423a-a7b7-6e699de24015" />
 
 ---
 
@@ -76,6 +76,8 @@ Video Creation Toolkit organizes the workflows, skills, and open-source tools fr
 | **Beat Sync & Visual QA** | Audio beat/onset detection via `librosa`, mandatory pre-render storyboard contact sheets, frame-level self-checks, and persistent dated rules built from user notes. |
 
 ---
+
+<img width="1010" height="876" alt="image_7dea2cb23e2ac5ba" src="https://github.com/user-attachments/assets/05cf3ec5-86b5-4a37-aea8-4a1573bcf003" />
 
 ## Core Capabilities
 
@@ -99,6 +101,8 @@ Video Creation Toolkit organizes the workflows, skills, and open-source tools fr
 
 ---
 
+<img width="1014" height="781" alt="image_a04b6cd72462988e" src="https://github.com/user-attachments/assets/1d764859-3659-42c5-af40-4a14697bfb2f" />
+
 ## Async Background Jobs & `vct_status`
 
 Long-running MCP tools accept `async: true` to spawn a detached worker (`lib/job-worker.js`) and return a `jobId` immediately for sleep/wake polling:
@@ -111,6 +115,8 @@ Long-running MCP tools accept `async: true` to spawn a detached worker (`lib/job
   - `action: "cancel"`: terminates an active detached worker process for `jobId` and marks the job `cancelled`.
 
 ---
+
+<img width="1004" height="701" alt="image_7d4b04d039f492fc" src="https://github.com/user-attachments/assets/a2a9f2ba-43fb-43eb-8628-388f3b505389" />
 
 ## Studio Preview Pane & Media Approval
 
