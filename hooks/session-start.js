@@ -8,11 +8,14 @@ import {
   SNAPSHOT_META_PREFIX,
   buildSessionDeltaState,
   collectWorkspaceSnapshot,
+  extractHookCwd,
   formatRuntimeLine,
   formatSystemMessageResponse,
+  openGlobalHookStore,
   openHookStore,
   parseHookPayload,
   readStdin,
+  recordActiveWorkspace,
   resolveSharedSessionId,
   summarizeDoctorReport
 } from "./hook-utils.js";
@@ -44,21 +47,24 @@ export async function handleSessionStart(
   payload = {},
   { doctorRunner = runDoctor, env = process.env } = {}
 ) {
-  const cwd = payload.cwd || process.cwd();
+  const cwd = extractHookCwd(payload, env);
   const sessionId = resolveSharedSessionId(payload, env);
-  const store = openHookStore(cwd);
+  recordActiveWorkspace(cwd, sessionId, env);
+  const store = openHookStore(cwd, env);
+  const globalStore = store ? null : openGlobalHookStore(env);
 
   try {
-    let snapshot = collectWorkspaceSnapshot({ cwd, store, env });
+    let snapshot = collectWorkspaceSnapshot({ cwd, store, globalStore, env });
 
     if (!snapshot.runtimeSummary && typeof doctorRunner === "function") {
       try {
         const report = await doctorRunner({ config: snapshot.config, cwd, env });
         const summary = summarizeDoctorReport(report);
-        if (store) {
-          store.setRuntimeCache(DOCTOR_CACHE_KEY, summary, { ttlMs: DOCTOR_CACHE_TTL_MS });
+        const cacheTarget = store || globalStore;
+        if (cacheTarget) {
+          cacheTarget.setRuntimeCache(DOCTOR_CACHE_KEY, summary, { ttlMs: DOCTOR_CACHE_TTL_MS });
         }
-        snapshot = collectWorkspaceSnapshot({ cwd, store, env });
+        snapshot = collectWorkspaceSnapshot({ cwd, store, globalStore, env });
         if (!snapshot.runtimeSummary) {
           snapshot = {
             ...snapshot,
@@ -81,6 +87,13 @@ export async function handleSessionStart(
     if (store) {
       try {
         store.close();
+      } catch {
+        // Ignore close error on shutdown
+      }
+    }
+    if (globalStore) {
+      try {
+        globalStore.close();
       } catch {
         // Ignore close error on shutdown
       }

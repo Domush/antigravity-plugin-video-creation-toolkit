@@ -12,62 +12,78 @@ import {
 } from "../lib/doctor.js";
 
 test("runDoctor - computes stage readiness and recommendations from probe outputs", async () => {
-  const mockProbe = async (cmd, args) => {
-    if (cmd === "ffmpeg" || cmd === "ffprobe") {
-      return { ok: true, command: cmd, output: `${cmd} version 7.1` };
-    }
-    if (cmd === "python" || cmd === "python3") {
-      if (args[0] === "--version") {
-        return { ok: true, command: cmd, output: "Python 3.12.2" };
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-doc-ready-"));
+  try {
+    const mockProbe = async (cmd, args) => {
+      if (cmd === "ffmpeg" || cmd === "ffprobe") {
+        return { ok: true, command: cmd, output: `${cmd} version 7.1` };
       }
-      return {
-        ok: true,
-        command: cmd,
-        output: JSON.stringify({
-          faster_whisper: true,
-          whisper: false,
-          librosa: true,
-          yt_dlp: false,
-          cv2: false,
-          PIL: true
-        })
-      };
-    }
-    if (args.includes("hyperframes")) {
-      return { ok: true, command: cmd, output: "1.4.0" };
-    }
-    return { ok: false, command: cmd, error: "not found in PATH" };
-  };
+      if (cmd === "python" || cmd === "python3") {
+        if (args[0] === "--version") {
+          return { ok: true, command: cmd, output: "Python 3.12.2" };
+        }
+        return {
+          ok: true,
+          command: cmd,
+          output: JSON.stringify({
+            faster_whisper: true,
+            whisper: false,
+            librosa: true,
+            yt_dlp: false,
+            cv2: false,
+            PIL: true
+          })
+        };
+      }
+      if (args.includes("hyperframes")) {
+        return { ok: true, command: cmd, output: "1.4.0" };
+      }
+      return { ok: false, command: cmd, error: "not found in PATH" };
+    };
 
-  const report = await runDoctor({
-    config: {},
-    env: {},
-    probeRunner: mockProbe
-  });
+    const report = await runDoctor({
+      config: {},
+      env: { VCT_AUDIOCPP_DIR: path.join(tmpRoot, "no-bin"), VCT_TTS_CACHE_DIR: path.join(tmpRoot, "no-cache") },
+      cwd: tmpRoot,
+      pluginRoot: tmpRoot,
+      ttsHardwareDetector: async () => null,
+      probeRunner: mockProbe
+    });
 
-  assert.equal(report.runtimes.node.ok, true);
-  assert.equal(report.runtimes.ffmpeg.ok, true);
-  assert.equal(report.runtimes.ffprobe.ok, true);
-  assert.equal(report.runtimes.python.ok, true);
-  assert.equal(report.capabilities.mediaProbeAndStoryboard, true);
-  assert.equal(report.capabilities.whisperRoughCut, true);
-  assert.equal(report.capabilities.beatSync, true);
-  assert.equal(report.capabilities.hyperframesRender, true);
-  assert.equal(report.capabilities.blender3D, false);
-  assert.ok(report.recommendations.some((r) => r.includes("yt-dlp")));
+    assert.equal(report.runtimes.node.ok, true);
+    assert.equal(report.runtimes.ffmpeg.ok, true);
+    assert.equal(report.runtimes.ffprobe.ok, true);
+    assert.equal(report.runtimes.python.ok, true);
+    assert.equal(report.capabilities.mediaProbeAndStoryboard, true);
+    assert.equal(report.capabilities.whisperRoughCut, true);
+    assert.equal(report.capabilities.beatSync, true);
+    assert.equal(report.capabilities.hyperframesRender, true);
+    assert.equal(report.capabilities.blender3D, false);
+    assert.ok(report.recommendations.some((r) => r.includes("yt-dlp")));
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
 });
 
 test("runDoctor - recommends FFmpeg and Python when missing", async () => {
-  const report = await runDoctor({
-    config: {},
-    env: {},
-    probeRunner: async (cmd) => ({ ok: false, command: cmd, error: "not found in PATH" })
-  });
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-doc-missing-"));
+  try {
+    const report = await runDoctor({
+      config: {},
+      env: { VCT_AUDIOCPP_DIR: path.join(tmpRoot, "no-bin"), VCT_TTS_CACHE_DIR: path.join(tmpRoot, "no-cache") },
+      cwd: tmpRoot,
+      pluginRoot: tmpRoot,
+      ttsHardwareDetector: async () => null,
+      probeRunner: async (cmd) => ({ ok: false, command: cmd, error: "not found in PATH" })
+    });
 
-  assert.equal(report.capabilities.mediaProbeAndStoryboard, false);
-  assert.equal(report.capabilities.whisperRoughCut, false);
-  assert.ok(report.recommendations.some((r) => r.includes("FFmpeg")));
-  assert.ok(report.recommendations.some((r) => r.includes("Python")));
+    assert.equal(report.capabilities.mediaProbeAndStoryboard, false);
+    assert.equal(report.capabilities.whisperRoughCut, false);
+    assert.ok(report.recommendations.some((r) => r.includes("FFmpeg")));
+    assert.ok(report.recommendations.some((r) => r.includes("Python")));
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
 });
 
 test("probeCommand - captures stdout/stderr separately and reports failure and missing binary diagnostics", async () => {
@@ -122,9 +138,10 @@ test("runDoctor - surfaces ffmpeg and ffprobe failure diagnostics via probeRunne
         ffmpegPath: customFfmpeg,
         ffprobePath: customFfprobe
       },
-      env: {},
+      env: { VCT_AUDIOCPP_DIR: path.join(tmpRoot, "no-bin"), VCT_TTS_CACHE_DIR: path.join(tmpRoot, "no-cache") },
       cwd: tmpRoot,
       pluginRoot: tmpRoot,
+      ttsHardwareDetector: async () => null,
       probeRunner: async (cmd, args) => {
         probeCalls.push({ cmd, args });
         if (cmd === customFfmpeg) {
@@ -249,43 +266,55 @@ test("resolvePythonCommand - layered discovery order, best score selection, and 
 });
 
 test("runDoctor - invokes npx.cmd via ComSpec on win32 and npx directly elsewhere", async () => {
-  const calls = [];
-  const customComSpec = "C:\\Windows\\System32\\cmd.exe";
-  await runDoctor({
-    config: {},
-    env: { ComSpec: customComSpec },
-    probeRunner: async (cmd, args) => {
-      calls.push({ cmd, args });
-      return { ok: false, command: cmd, error: "not found in PATH" };
-    }
-  });
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-doc-npx-"));
+  try {
+    const calls = [];
+    const customComSpec = "C:\\Windows\\System32\\cmd.exe";
+    await runDoctor({
+      config: {},
+      env: {
+        ComSpec: customComSpec,
+        VCT_AUDIOCPP_DIR: path.join(tmpRoot, "no-bin"),
+        VCT_TTS_CACHE_DIR: path.join(tmpRoot, "no-cache")
+      },
+      cwd: tmpRoot,
+      pluginRoot: tmpRoot,
+      ttsHardwareDetector: async () => null,
+      probeRunner: async (cmd, args) => {
+        calls.push({ cmd, args });
+        return { ok: false, command: cmd, error: "not found in PATH" };
+      }
+    });
 
-  if (process.platform === "win32") {
-    assert.ok(
-      calls.some(
-        (c) =>
-          c.cmd === customComSpec &&
-          JSON.stringify(c.args) === JSON.stringify(["/d", "/c", "npx.cmd", "--no-install", "hyperframes", "--version"])
-      )
-    );
-    assert.ok(
-      calls.some(
-        (c) =>
-          c.cmd === customComSpec &&
-          JSON.stringify(c.args) === JSON.stringify(["/d", "/c", "npx.cmd", "--no-install", "remotion", "--help"])
-      )
-    );
-  } else {
-    assert.ok(
-      calls.some(
-        (c) => c.cmd === "npx" && JSON.stringify(c.args) === JSON.stringify(["--no-install", "hyperframes", "--version"])
-      )
-    );
-    assert.ok(
-      calls.some(
-        (c) => c.cmd === "npx" && JSON.stringify(c.args) === JSON.stringify(["--no-install", "remotion", "--help"])
-      )
-    );
+    if (process.platform === "win32") {
+      assert.ok(
+        calls.some(
+          (c) =>
+            c.cmd === customComSpec &&
+            JSON.stringify(c.args) === JSON.stringify(["/d", "/c", "npx.cmd", "--no-install", "hyperframes", "--version"])
+        )
+      );
+      assert.ok(
+        calls.some(
+          (c) =>
+            c.cmd === customComSpec &&
+            JSON.stringify(c.args) === JSON.stringify(["/d", "/c", "npx.cmd", "--no-install", "remotion", "--help"])
+        )
+      );
+    } else {
+      assert.ok(
+        calls.some(
+          (c) => c.cmd === "npx" && JSON.stringify(c.args) === JSON.stringify(["--no-install", "hyperframes", "--version"])
+        )
+      );
+      assert.ok(
+        calls.some(
+          (c) => c.cmd === "npx" && JSON.stringify(c.args) === JSON.stringify(["--no-install", "remotion", "--help"])
+        )
+      );
+    }
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
 });
 
@@ -302,9 +331,10 @@ test("runDoctor - extracts clean Remotion CLI version from multi-line ANSI --hel
 
     const report = await runDoctor({
       config: {},
-      env: {},
+      env: { VCT_AUDIOCPP_DIR: path.join(tmpRoot, "no-bin"), VCT_TTS_CACHE_DIR: path.join(tmpRoot, "no-cache") },
       cwd: tmpRoot,
       pluginRoot: tmpRoot,
+      ttsHardwareDetector: async () => null,
       probeRunner: async (cmd, args) => {
         if (args.includes("remotion") && args.includes("--help")) {
           return {
@@ -325,9 +355,10 @@ test("runDoctor - extracts clean Remotion CLI version from multi-line ANSI --hel
 
     const fallbackReport = await runDoctor({
       config: {},
-      env: {},
+      env: { VCT_AUDIOCPP_DIR: path.join(tmpRoot, "no-bin"), VCT_TTS_CACHE_DIR: path.join(tmpRoot, "no-cache") },
       cwd: tmpRoot,
       pluginRoot: tmpRoot,
+      ttsHardwareDetector: async () => null,
       probeRunner: async (cmd, args) => {
         if (args.includes("remotion") && args.includes("--help")) {
           return {
@@ -347,9 +378,10 @@ test("runDoctor - extracts clean Remotion CLI version from multi-line ANSI --hel
 
     const failedReport = await runDoctor({
       config: {},
-      env: {},
+      env: { VCT_AUDIOCPP_DIR: path.join(tmpRoot, "no-bin"), VCT_TTS_CACHE_DIR: path.join(tmpRoot, "no-cache") },
       cwd: tmpRoot,
       pluginRoot: tmpRoot,
+      ttsHardwareDetector: async () => null,
       probeRunner: async (cmd, args) => {
         if (args.includes("remotion") && args.includes("--help")) {
           return {
@@ -380,9 +412,10 @@ test("runDoctor - keeps hyperframesRender and remotionShotcraft false when brows
 
     const report = await runDoctor({
       config: { chromePath: fakeChrome },
-      env: {},
+      env: { VCT_AUDIOCPP_DIR: path.join(tmpRoot, "no-bin"), VCT_TTS_CACHE_DIR: path.join(tmpRoot, "no-cache") },
       cwd: tmpRoot,
       pluginRoot: tmpRoot,
+      ttsHardwareDetector: async () => null,
       probeRunner: async (cmd) => {
         if (cmd === "ffmpeg" || cmd === "ffprobe") {
           return { ok: true, command: cmd, output: `${cmd} version 7.1`, stdout: `${cmd} version 7.1\n`, stderr: "" };

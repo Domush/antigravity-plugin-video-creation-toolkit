@@ -3,15 +3,152 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { BRAND_TEMPLATES, VctStore } from "../lib/store.js";
+import { DOCTOR_CACHE_KEY } from "../lib/doctor.js";
+import { BRAND_TEMPLATES, VctGlobalStore, VctStore, VctStoreRegistry } from "../lib/store.js";
+import {
+  PLUGIN_ROOT,
+  isPluginRootPath,
+  resolveGlobalDbPath,
+  resolveWorkspaceDbPath
+} from "../lib/store-schema.js";
+
+function makeIsolatedEnv(tmpRoot) {
+  return {
+    VCT_GLOBAL_DB_PATH: path.join(tmpRoot, "global.db"),
+    VCT_CONFIG_PATH: path.join(tmpRoot, "vct.json")
+  };
+}
+
+test("store-schema - isPluginRootPath containment, resolveWorkspaceDbPath, and fail-fast store rejection", () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-store-rootguard-"));
+  const env = makeIsolatedEnv(tmpRoot);
+  try {
+    assert.equal(isPluginRootPath(PLUGIN_ROOT), true);
+    assert.equal(isPluginRootPath(path.join(PLUGIN_ROOT, "sidecars", "studio")), true);
+    assert.equal(isPluginRootPath(path.join(PLUGIN_ROOT, "lib")), true);
+    assert.equal(isPluginRootPath(`${PLUGIN_ROOT}-sibling`), false);
+    assert.equal(isPluginRootPath(""), false);
+    assert.equal(isPluginRootPath("   "), false);
+    assert.equal(isPluginRootPath(null), false);
+
+    assert.equal(resolveWorkspaceDbPath(PLUGIN_ROOT, {}), null);
+    assert.equal(resolveWorkspaceDbPath(path.join(PLUGIN_ROOT, "sidecars", "studio"), {}), null);
+
+    const extProj = path.join(tmpRoot, "my-video-project");
+    fs.mkdirSync(extProj, { recursive: true });
+    assert.equal(resolveWorkspaceDbPath(extProj, {}), path.join(extProj, ".vct", "vct.db"));
+    assert.equal(
+      resolveWorkspaceDbPath(PLUGIN_ROOT, { VCT_DB_PATH: path.join(tmpRoot, "override.db") }),
+      path.join(tmpRoot, "override.db")
+    );
+
+    assert.equal(resolveGlobalDbPath(env), path.resolve(env.VCT_GLOBAL_DB_PATH));
+    assert.equal(resolveGlobalDbPath({}), path.join(os.homedir(), ".vct", "global.db"));
+
+    // VctStore and VctStoreRegistry must refuse to open inside PLUGIN_ROOT or nested subpaths
+    assert.throws(
+      () => new VctStore({ cwd: PLUGIN_ROOT, env }),
+      /Refusing to open project VctStore inside VCT plugin directory/
+    );
+    assert.throws(
+      () => new VctStore({ cwd: path.join(PLUGIN_ROOT, "sidecars", "studio"), env }),
+      /Refusing to open project VctStore inside VCT plugin directory/
+    );
+
+    const registry = new VctStoreRegistry(null, { env });
+    assert.throws(
+      () => registry.getStore(PLUGIN_ROOT),
+      /Refusing to open VctStore inside VCT plugin directory/
+    );
+    assert.throws(
+      () => registry.getStore(path.join(PLUGIN_ROOT, "sidecars", "studio")),
+      /Refusing to open VctStore inside VCT plugin directory/
+    );
+    registry.closeAll();
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test("VctGlobalStore & VctStoreRegistry - cross-project global rules/doctor cache sharing & project isolation", () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-store-global-"));
+  const env = makeIsolatedEnv(tmpRoot);
+  const projA = path.join(tmpRoot, "project-alpha");
+  const projB = path.join(tmpRoot, "project-beta");
+  fs.mkdirSync(projA, { recursive: true });
+  fs.mkdirSync(projB, { recursive: true });
+
+  const registry = new VctStoreRegistry(null, { env });
+  const globalDirect = new VctGlobalStore({ env });
+  try {
+    const storeA = registry.getStore(projA);
+    const storeB = registry.getStore(projB);
+    assert.equal(storeA.dbPath, path.join(projA, ".vct", "vct.db"));
+    assert.equal(storeB.dbPath, path.join(projB, ".vct", "vct.db"));
+    assert.equal(registry.getStore(projA), storeA);
+
+    const globalRule = storeA.addLearnedRule({
+      scope: "global",
+      worktree: projA,
+      category: "audio",
+      ruleText: "Normalize voiceover to -16 LUFS."
+    });
+    const projARule = storeA.addLearnedRule({
+      scope: "project",
+      worktree: projA,
+      category: "layout",
+      timestampRef: "0:12",
+      ruleText: "Use dark grid overlay on alpha."
+    });
+
+    // Global rule is visible in project B and direct VctGlobalStore; project rule stays isolated in project A
+    assert.equal(globalDirect.countGlobalRules(), 1);
+    const bAll = storeB.listLearnedRules({ scope: "all", worktree: projB });
+    assert.equal(bAll.length, 1);
+    assert.equal(bAll[0].id, globalRule.id);
+    assert.equal(bAll[0].scope, "global");
+    assert.equal(storeB.listLearnedRules({ scope: "project", worktree: projB }).length, 0);
+    assert.equal(storeB.getStats(projB).totalRules, 1);
+
+    const aAll = storeA.listLearnedRules({ scope: "all", worktree: projA });
+    assert.equal(aAll.length, 2);
+    assert.equal(aAll.some((r) => r.id === projARule.id), true);
+
+    // Doctor summary runtime_cache is routed through VctGlobalStore and shared across projects
+    const doctorSummary = { updatedAt: "2026-12-06T00:00:00.000Z", available: ["node", "ffmpeg"], missing: [], flags: { node: true, ffmpeg: true } };
+    storeA.setRuntimeCache(DOCTOR_CACHE_KEY, doctorSummary, { ttlMs: 60000 });
+    assert.deepEqual(storeB.getRuntimeCache(DOCTOR_CACHE_KEY), doctorSummary);
+    assert.deepEqual(globalDirect.getRuntimeCache(DOCTOR_CACHE_KEY), doctorSummary);
+
+    // Negative path: VctGlobalStore input validation
+    assert.throws(() => globalDirect.addGlobalRule({ ruleText: "   " }), TypeError);
+    assert.throws(() => globalDirect.removeGlobalRule(0), TypeError);
+    assert.throws(() => globalDirect.removeGlobalRule(-5), TypeError);
+    assert.equal(globalDirect.removeGlobalRule(999999), false);
+
+    // closeExcept closes storeA while keeping storeB open
+    registry.closeExcept(projB);
+    assert.equal(storeA._closed, true);
+    assert.equal(storeB._closed, false);
+
+    // Removing global rule from storeB removes it across both stores
+    assert.equal(storeB.removeLearnedRule(globalRule.id, { scope: "global", worktree: projB }), true);
+    assert.equal(globalDirect.countGlobalRules(), 0);
+  } finally {
+    globalDirect.close();
+    registry.closeAll();
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
 
 test("VctStore - brand systems, project metadata, and disk artifact sync", () => {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-store-brand-"));
+  const env = makeIsolatedEnv(tmpRoot);
   const dbPath = path.join(tmpRoot, "vct.db");
   const worktree = path.join(tmpRoot, "workspace");
   fs.mkdirSync(worktree, { recursive: true });
 
-  const store = new VctStore({ dbPath, cwd: worktree });
+  const store = new VctStore({ dbPath, globalDbPath: env.VCT_GLOBAL_DB_PATH, env, cwd: worktree });
   try {
     assert.equal(store.getBrandSystem(worktree), null);
 
@@ -38,13 +175,14 @@ test("VctStore - brand systems, project metadata, and disk artifact sync", () =>
 
 test("VctStore - learned rules persistence, filtering, removal, and job pruning", () => {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-store-rules-"));
+  const env = makeIsolatedEnv(tmpRoot);
   const dbPath = path.join(tmpRoot, "vct.db");
   const worktreeA = path.join(tmpRoot, "projA");
   const worktreeB = path.join(tmpRoot, "projB");
   fs.mkdirSync(worktreeA, { recursive: true });
   fs.mkdirSync(worktreeB, { recursive: true });
 
-  const store = new VctStore({ dbPath, cwd: worktreeA });
+  const store = new VctStore({ dbPath, globalDbPath: env.VCT_GLOBAL_DB_PATH, env, cwd: worktreeA });
   try {
     const rGlobal = store.addLearnedRule({
       scope: "global",
@@ -95,8 +233,9 @@ test("VctStore - learned rules persistence, filtering, removal, and job pruning"
 
 test("VctStore - runtime_cache set, get, TTL expiry, invalidation, and validation", () => {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-store-cache-"));
+  const env = makeIsolatedEnv(tmpRoot);
   const dbPath = path.join(tmpRoot, "vct.db");
-  const store = new VctStore({ dbPath, cwd: tmpRoot });
+  const store = new VctStore({ dbPath, globalDbPath: env.VCT_GLOBAL_DB_PATH, env, cwd: tmpRoot });
 
   try {
     store.setRuntimeCache("yt:abc", { title: "Demo", views: 42 }, { ttlMs: 60000 });
@@ -135,8 +274,9 @@ test("VctStore - runtime_cache set, get, TTL expiry, invalidation, and validatio
 
 test("VctStore - prune removes expired cache, aged jobs, and compacts when over maxDatabaseSizeMB", () => {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-store-prune-"));
+  const env = makeIsolatedEnv(tmpRoot);
   const dbPath = path.join(tmpRoot, "vct.db");
-  const store = new VctStore({ dbPath, cwd: tmpRoot });
+  const store = new VctStore({ dbPath, globalDbPath: env.VCT_GLOBAL_DB_PATH, env, cwd: tmpRoot });
 
   try {
     store.setRuntimeCache("expired-key", { v: 1 }, { ttlMs: 1000 });
@@ -174,6 +314,7 @@ test("VctStore - prune removes expired cache, aged jobs, and compacts when over 
 
 test("VctStore - validates inputs, reports corrupt workspace brand file path, and closes idempotently", () => {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-store-neg-"));
+  const env = makeIsolatedEnv(tmpRoot);
   const dbPath = path.join(tmpRoot, "vct.db");
   const worktree = path.join(tmpRoot, "ws");
   const vctDir = path.join(worktree, ".vct");
@@ -182,7 +323,7 @@ test("VctStore - validates inputs, reports corrupt workspace brand file path, an
   const corruptBrandPath = path.join(vctDir, "brand-design-system.json");
   fs.writeFileSync(corruptBrandPath, "{corrupt json", "utf8");
 
-  const store = new VctStore({ dbPath, cwd: worktree });
+  const store = new VctStore({ dbPath, globalDbPath: env.VCT_GLOBAL_DB_PATH, env, cwd: worktree });
   try {
     assert.throws(
       () => store.getBrandSystem(worktree),

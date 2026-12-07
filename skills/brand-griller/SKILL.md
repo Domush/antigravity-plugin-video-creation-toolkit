@@ -37,7 +37,7 @@ Lock a deterministic visual and audio design system before choosing colors, font
      - Color mood & hex overrides (dark/high-contrast, warm editorial, neon telemetry, clean light SaaS) or keep template defaults.
      - Caption treatment (bold bottom-third highlight, minimal clean subtitles, kinetic word-by-word, or none).
      - Editing pace & audio target (tight fast cuts `<= 3s`, measured documentary `5–8s`, emphasis zoom on/off, target dialogue loudness `-16 dB` / `-14 dB`).
-     - Voiceover profile (`voiceover`): model variant (`0.6b` default studio quality vs `0.1b` fast/lightweight), runtime (`auto`, `onnx`, `torch`), target loudness (`targetLufs`, default `-16`), automatic Whisper caption alignment (`autoTranscribe`), and optional zero-shot voice cloning (paired workspace `.wav` `referenceAudio` + verbatim `referenceText` transcript).
+     - Voiceover profile (`voiceover`): GGUF quantization (`auto` selects `bf16` or `q8_0` from VRAM/RAM, or explicit `q8_0` / `bf16`), backend (`auto`, `vulkan`, `cpu`, `metal`), target loudness (`targetLufs`, default `-16`), automatic Whisper caption alignment (`autoTranscribe`), and optional zero-shot voice cloning (paired workspace `.wav` `referenceAudio` + verbatim `referenceText` transcript).
 
 4. **Persist Brand Artifacts:**
    - Save via `vct_brand(action: "init", templateId: "...", config: { ... }, activeEngine: "...")` (or `action: "set"` for incremental updates).

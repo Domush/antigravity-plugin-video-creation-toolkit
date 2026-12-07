@@ -92,12 +92,19 @@
     return btn;
   }
 
-  function createOpenLink(el, mediaSrc) {
+  function createOpenLink(el, mediaSrc, rawMediaUrl, resolveMediaObjectUrl) {
     const link = el("a", "btn btn-xs", "Open");
     link.href = mediaSrc;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     link.title = "Open media in new tab";
+    if (typeof resolveMediaObjectUrl === "function" && rawMediaUrl) {
+      resolveMediaObjectUrl(mediaSrc)
+        .then((objUrl) => {
+          if (objUrl) link.href = objUrl;
+        })
+        .catch(() => {});
+    }
     return link;
   }
 
@@ -151,7 +158,7 @@
   }
 
   function renderFeaturedVideo(items, deps, { autoplay = false } = {}) {
-    const { el, buildMediaSrc } = deps;
+    const { el, buildMediaSrc, bindMediaSource, resolveMediaObjectUrl } = deps;
     const section = document.getElementById("latest-video-section");
     const modePill = document.getElementById("latest-video-mode-pill");
     const specsPill = document.getElementById("latest-video-specs-pill");
@@ -210,7 +217,7 @@
       resetBtn.addEventListener("click", resetFeaturedToLatest);
       actionNodes.push(resetBtn);
     }
-    actionNodes.push(createOpenLink(el, mediaSrc));
+    actionNodes.push(createOpenLink(el, mediaSrc, activeJob.outputMediaUrl, resolveMediaObjectUrl));
     if (fullPath || displayPath) {
       actionNodes.push(createCopyButton(el, fullPath || displayPath, "Copy Path"));
     }
@@ -232,9 +239,13 @@
       video.className = "featured-video-player";
       video.controls = true;
       video.preload = "metadata";
-      video.src = mediaSrc;
-      if (autoplay) {
-        video.play().catch(() => {});
+      if (typeof bindMediaSource === "function") {
+        bindMediaSource(video, activeJob.outputMediaUrl, { autoplay });
+      } else {
+        video.src = mediaSrc;
+        if (autoplay) {
+          video.play().catch(() => {});
+        }
       }
       activeVideoEl = video;
       mediaNode = video;
@@ -242,7 +253,11 @@
       const img = document.createElement("img");
       img.id = "latest-video-player";
       img.className = "featured-video-player";
-      img.src = mediaSrc;
+      if (typeof bindMediaSource === "function") {
+        bindMediaSource(img, activeJob.outputMediaUrl);
+      } else {
+        img.src = mediaSrc;
+      }
       img.alt = displayPath || "Latest rendered animation";
       mediaNode = img;
     }
@@ -299,7 +314,7 @@
   }
 
   function buildOutputCell(job, jobIndex, deps, activeJobId) {
-    const { el, buildMediaSrc, openLightbox } = deps;
+    const { el, buildMediaSrc, resolveMediaObjectUrl, openLightbox } = deps;
     const outTd = el("td", "path-cell");
     const fullPath = job.outputPath || "";
     const displayPath = job.outputRelativePath || fullPath;
@@ -330,7 +345,7 @@
           watchBtn.addEventListener("click", () => selectRenderForFeatured(job.id));
           actions.append(watchBtn);
         }
-        actions.append(createOpenLink(el, mediaSrc), createCopyButton(el, fullPath || displayPath));
+        actions.append(createOpenLink(el, mediaSrc, job.outputMediaUrl, resolveMediaObjectUrl), createCopyButton(el, fullPath || displayPath));
         row.append(linkBtn, actions);
       } else {
         const pathSpan = el("span", "output-path-text", displayPath);

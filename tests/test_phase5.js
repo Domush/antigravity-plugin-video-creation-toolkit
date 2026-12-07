@@ -76,16 +76,20 @@ function createMockDoc() {
   return doc;
 }
 
-test("runDoctor & summarizeDoctorReport - probes Audio8_TTS ONNX, PyTorch, serverUrl, and flags", async () => {
+test("runDoctor & summarizeDoctorReport - probes Higgs Audio v3 (audio.cpp), GGUF cache, serverUrl, and flags", async () => {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-p5-doc-"));
   try {
-    const emptyRepo = path.join(tmpRoot, "missing-repo");
+    const emptyBinDir = path.join(tmpRoot, "missing-audiocpp");
     const emptyCache = path.join(tmpRoot, "missing-cache");
     const unprovisioned = await runDoctor({
-      config: { ttsRepoDir: emptyRepo, ttsCacheDir: emptyCache },
+      config: { ttsBinDir: emptyBinDir, ttsCacheDir: emptyCache },
       env: {},
       cwd: tmpRoot,
       pluginRoot: tmpRoot,
+      ttsHardwareDetector: async () => ({
+        platform: process.platform, arch: process.arch, ramBytes: 16 * 1024 ** 3, ramGb: 16,
+        gpuVramBytes: 0, gpuVramGb: 0, gpuNames: [], vulkanAvailable: false, metalAvailable: false, cliDevices: null
+      }),
       probeRunner: async (cmd, args) => {
         if (cmd === "ffmpeg" || cmd === "ffprobe") return { ok: true, command: cmd, output: "7.1" };
         if (cmd === "python" || cmd === "python3") {
@@ -94,8 +98,7 @@ test("runDoctor & summarizeDoctorReport - probes Audio8_TTS ONNX, PyTorch, serve
             ok: true,
             command: cmd,
             stdout: JSON.stringify({
-              faster_whisper: true, whisper: false, librosa: true, yt_dlp: true, cv2: true, PIL: true,
-              onnxruntime: false, soundfile: false, huggingface_hub: false, torch: false, transformers: false
+              faster_whisper: true, whisper: false, librosa: true, yt_dlp: true, cv2: true, PIL: true
             })
           };
         }
@@ -104,32 +107,43 @@ test("runDoctor & summarizeDoctorReport - probes Audio8_TTS ONNX, PyTorch, serve
     });
 
     assert.equal(unprovisioned.runtimes.tts.ready, false);
-    assert.equal(unprovisioned.runtimes.tts.onnxReady, false);
-    assert.equal(unprovisioned.runtimes.tts.torchReady, false);
+    assert.equal(unprovisioned.runtimes.tts.binariesFound, false);
+    assert.equal(unprovisioned.runtimes.tts.modelsFound, false);
     assert.equal(unprovisioned.capabilities.voiceover, false);
-    assert.ok(unprovisioned.recommendations.some((r) => r.includes("Audio8_TTS") && r.includes("vct_voiceover")));
+    assert.ok(unprovisioned.recommendations.some((r) => r.includes("Higgs Audio v3") && r.includes("vct_voiceover")));
     const unprovSummary = summarizeDoctorReport(unprovisioned);
     assert.equal(unprovSummary.flags.tts, false);
-    assert.equal(unprovSummary.flags.audio8, false);
-    assert.ok(unprovSummary.missing.includes("audio8"));
+    assert.equal(unprovSummary.flags.higgs_audio, false);
+    assert.ok(unprovSummary.missing.includes("higgs_audio"));
 
-    // Provision ONNX repo + weights
-    const onnxRepo = path.join(tmpRoot, "Audio8_TTS");
-    const cacheDir = path.join(tmpRoot, "audio8-cache");
-    fs.mkdirSync(path.join(onnxRepo, "onnx_runtime_0_1b_int8"), { recursive: true });
-    fs.mkdirSync(path.join(cacheDir, "0.1b"), { recursive: true });
-    fs.writeFileSync(path.join(cacheDir, "0.1b", "model.onnx"), "weights", "utf8");
+    // Provision audio.cpp v0.9.7 CPU binaries + Higgs Audio v3 q8_0 GGUF
+    const binDir = path.join(tmpRoot, "audio.cpp");
+    const cpuInstallDir = path.join(binDir, "v0.9.7", `${process.platform}-cpu`);
+    const cacheDir = path.join(tmpRoot, "higgs-cache");
+    const serverName = process.platform === "win32" ? "audiocpp_server.exe" : "audiocpp_server";
+    const cliName = process.platform === "win32" ? "audiocpp_cli.exe" : "audiocpp_cli";
+    fs.mkdirSync(cpuInstallDir, { recursive: true });
+    fs.mkdirSync(cacheDir, { recursive: true });
+    fs.writeFileSync(path.join(cpuInstallDir, serverName), "bin", "utf8");
+    fs.writeFileSync(path.join(cpuInstallDir, cliName), "bin", "utf8");
+    fs.writeFileSync(path.join(cacheDir, "higgs-audio-v3-tts-4b-q8_0.gguf"), "gguf-weights", "utf8");
 
-    const assets = probeTtsAssets({ ttsRepoDir: onnxRepo, ttsCacheDir: cacheDir }, {});
-    assert.equal(assets.repoFound, true);
-    assert.equal(assets.onnx01bRepoFound, true);
+    const assets = probeTtsAssets({ ttsBinDir: binDir, ttsCacheDir: cacheDir }, {});
+    assert.equal(assets.binariesFound, true);
+    assert.equal(assets.installedBackend, "cpu");
+    assert.deepEqual(assets.installedBackends, ["cpu"]);
+    assert.deepEqual(assets.installedQuantizations, ["q8_0"]);
     assert.equal(assets.modelsFound, true);
 
-    const onnxReport = await runDoctor({
-      config: { ttsRepoDir: onnxRepo, ttsCacheDir: cacheDir },
+    const ttsReport = await runDoctor({
+      config: { ttsBinDir: binDir, ttsCacheDir: cacheDir },
       env: {},
       cwd: tmpRoot,
       pluginRoot: tmpRoot,
+      ttsHardwareDetector: async () => ({
+        platform: process.platform, arch: process.arch, ramBytes: 16 * 1024 ** 3, ramGb: 16,
+        gpuVramBytes: 0, gpuVramGb: 0, gpuNames: [], vulkanAvailable: false, metalAvailable: false, cliDevices: null
+      }),
       probeRunner: async (cmd, args) => {
         if (cmd === "ffmpeg" || cmd === "ffprobe") return { ok: true, command: cmd, output: "7.1" };
         if (cmd === "python" || cmd === "python3") {
@@ -138,28 +152,29 @@ test("runDoctor & summarizeDoctorReport - probes Audio8_TTS ONNX, PyTorch, serve
             ok: true,
             command: cmd,
             stdout: JSON.stringify({
-              faster_whisper: true, whisper: false, librosa: true, yt_dlp: true, cv2: true, PIL: true,
-              onnxruntime: true, soundfile: true, huggingface_hub: true, torch: false, transformers: false
+              faster_whisper: true, whisper: false, librosa: true, yt_dlp: true, cv2: true, PIL: true
             })
           };
         }
         return { ok: false, command: cmd, error: "not found" };
       }
     });
-    assert.equal(onnxReport.runtimes.tts.onnxReady, true);
-    assert.equal(onnxReport.runtimes.tts.ready, true);
-    assert.equal(onnxReport.capabilities.voiceover, true);
-    const onnxSummary = summarizeDoctorReport(onnxReport);
-    assert.equal(onnxSummary.flags.tts, true);
-    assert.equal(onnxSummary.flags.audio8, true);
-    assert.ok(onnxSummary.available.includes("audio8"));
+    assert.equal(ttsReport.runtimes.tts.binariesFound, true);
+    assert.equal(ttsReport.runtimes.tts.modelsFound, true);
+    assert.equal(ttsReport.runtimes.tts.ready, true);
+    assert.equal(ttsReport.capabilities.voiceover, true);
+    const ttsSummary = summarizeDoctorReport(ttsReport);
+    assert.equal(ttsSummary.flags.tts, true);
+    assert.equal(ttsSummary.flags.higgs_audio, true);
+    assert.ok(ttsSummary.available.includes("higgs_audio"));
 
     // External serverUrl fallback
     const extReport = await runDoctor({
-      config: { ttsRepoDir: emptyRepo, ttsCacheDir: emptyCache, ttsServerUrl: "http://127.0.0.1:8123/" },
+      config: { ttsBinDir: emptyBinDir, ttsCacheDir: emptyCache, ttsServerUrl: "http://127.0.0.1:8123/" },
       env: {},
       cwd: tmpRoot,
       pluginRoot: tmpRoot,
+      ttsHardwareDetector: async () => null,
       probeRunner: async (cmd) => (cmd === "ffmpeg" || cmd === "ffprobe" ? { ok: true, command: cmd, output: "7.1" } : { ok: false, command: cmd, error: "not found" })
     });
     assert.equal(extReport.runtimes.tts.ready, true);
@@ -195,7 +210,12 @@ test("Studio media audio streaming, collectStudioState script/voiceover, and scr
     assert.equal(resolvedWav.isAudio, true);
     assert.equal(resolvedWav.isVideo, false);
 
-    store = new VctStore({ cwd: workspace, dbPath: path.join(tmpRoot, "vct.db") });
+    const env = {
+      VCT_GLOBAL_DB_PATH: path.join(tmpRoot, "global.db"),
+      VCT_CONFIG_PATH: path.join(tmpRoot, "vct.json"),
+      VCT_ACTIVE_WORKSPACE_FILE: path.join(tmpRoot, "active-workspace.json")
+    };
+    store = new VctStore({ cwd: workspace, dbPath: path.join(tmpRoot, "vct.db"), globalDbPath: env.VCT_GLOBAL_DB_PATH, env });
     store.setBrandSystem(workspace, {
       id: "creator",
       name: "Creator",
@@ -208,7 +228,7 @@ test("Studio media audio streaming, collectStudioState script/voiceover, and scr
       pacing: { maxShotSeconds: 6 },
       sfx: { whooshDb: -16 },
       script: { tone: "conversational", style: "storytelling", detailLevel: "balanced", targetWpm: 155, hookStyle: "contrarian-claim", instructions: "Keep it tight", forbiddenPhrases: ["in today's video"] },
-      voiceover: { model: "0.1b", runtime: "onnx", voiceName: "phillip", referenceAudio: "ref.wav", referenceText: "Sample reference", speed: 1.05, targetLufs: -16 }
+      voiceover: { quantization: "q8_0", backend: "vulkan", voiceName: "phillip", referenceAudio: "ref.wav", referenceText: "Sample reference", speed: 1.05, targetLufs: -16 }
     }, { writeFiles: true });
 
     fs.writeFileSync(path.join(vctDir, "script.json"), JSON.stringify({
@@ -227,8 +247,8 @@ test("Studio media audio streaming, collectStudioState script/voiceover, and scr
     fs.writeFileSync(path.join(vctDir, "voiceover", "manifest.json"), JSON.stringify({
       version: 1,
       updatedAt: "2026-12-06T10:01:00.000Z",
-      modelVariant: "0.1b",
-      runtime: "onnx",
+      quantization: "q8_0",
+      backend: "vulkan",
       speed: 1.05,
       sampleRate: 24000,
       totalDurationSec: 5.4,
@@ -243,28 +263,31 @@ test("Studio media audio streaming, collectStudioState script/voiceover, and scr
     const state = await collectStudioState({
       store,
       cwd: workspace,
+      env,
       doctorRunner: async () => ({
         platform: process.platform,
         arch: process.arch,
-        runtimes: { node: { ok: true }, ffmpeg: { ok: true }, ffprobe: { ok: true }, python: { ok: true, modules: {} }, hyperframes: { ok: false }, remotion: { ok: false }, browser: { ok: true }, blender: { ok: false }, tts: { ok: true, output: "Audio8_TTS (ONNX)" } },
+        runtimes: { node: { ok: true }, ffmpeg: { ok: true }, ffprobe: { ok: true }, python: { ok: true, modules: {} }, hyperframes: { ok: false }, remotion: { ok: false }, browser: { ok: true }, blender: { ok: false }, tts: { ok: true, output: "Higgs Audio v3 (audio.cpp, vulkan, q8_0)" } },
         capabilities: { voiceover: true },
         recommendations: []
       })
     });
 
-    assert.ok(state.runtimeHealth.items.find((i) => i.id === "audio8" && i.ok === true));
+    assert.ok(state.runtimeHealth.items.find((i) => i.id === "higgs_audio" && i.ok === true));
     assert.equal(state.brandSystem.brand.script.tone, "conversational");
-    assert.equal(state.brandSystem.brand.voiceover.model, "0.1b");
+    assert.equal(state.brandSystem.brand.voiceover.quantization, "q8_0");
+    assert.equal(state.brandSystem.brand.voiceover.backend, "vulkan");
     assert.equal(state.script.staleCount, 1);
     assert.equal(state.script.targetWpm, 155);
     assert.equal(state.script.beats.length, 2);
-    assert.equal(state.voiceover.modelVariant, "0.1b");
+    assert.equal(state.voiceover.quantization, "q8_0");
+    assert.equal(state.voiceover.backend, "vulkan");
     assert.equal(state.voiceover.cloning.enabled, true);
     assert.equal(state.voiceover.masterAudioUrl, "/api/media?path=voiceover%2Fvoiceover.wav");
     assert.ok(state.voiceover.captionsPreview.includes("Welcome back."));
     assert.equal(state.script.beats[0].audioUrl, "/api/media?path=voiceover%2Fsegments%2Fseg_01.wav");
 
-    server = await startStudioServer({ cwd: workspace, store, port: 0, forceStandalone: true });
+    server = await startStudioServer({ cwd: workspace, store, port: 0, forceStandalone: true, env });
     const wavRes = await fetch(`${server.url}${state.voiceover.masterAudioUrl}`);
     assert.equal(wavRes.status, 200);
     assert.equal(wavRes.headers.get("content-type"), "audio/wav");
@@ -362,11 +385,11 @@ test("Phase 5 skills, rules, README.md, and CHANGELOG.md contracts", () => {
   assert.ok(agents.includes("vct_script") && agents.includes("vct_voiceover"));
 
   const griller = fs.readFileSync(path.join(REPO_ROOT, "skills", "brand-griller", "SKILL.md"), "utf8");
-  assert.ok(griller.includes("targetWpm") && griller.includes("referenceAudio") && griller.includes("0.6b"));
+  assert.ok(griller.includes("targetWpm") && griller.includes("referenceAudio") && griller.includes("quantization") && griller.includes("q8_0") && griller.includes("bf16"));
 
   const readme = fs.readFileSync(path.join(REPO_ROOT, "README.md"), "utf8");
   const changelog = fs.readFileSync(path.join(REPO_ROOT, "CHANGELOG.md"), "utf8");
-  for (const forbidden of ["vct_script", "vct_voiceover", "resolveSafeMediaFile", "collectStudioState", "ttsRepoDir"]) {
+  for (const forbidden of ["vct_script", "vct_voiceover", "resolveSafeMediaFile", "collectStudioState", "ttsBinDir"]) {
     assert.equal(readme.includes(forbidden), false, `README.md must not contain internal symbol ${forbidden}`);
     assert.equal(changelog.includes(forbidden), false, `CHANGELOG.md must not contain internal symbol ${forbidden}`);
   }

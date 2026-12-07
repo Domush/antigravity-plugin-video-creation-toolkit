@@ -2,6 +2,16 @@
 
 All notable changes to `antigravity-plugin-video-creation-toolkit` will be documented in this file.
 
+## [0.2.2] - 2026-12-06
+
+### Changed
+- **Higgs Audio v3 Local Voiceovers (`audio.cpp` `v0.9.7`)**: Powered local neural voiceovers and zero-shot voice cloning with **Higgs Audio v3** via `audio.cpp`, featuring automatic OS and architecture downloads for Windows, Linux, and macOS, Vulkan/Metal GPU acceleration with automatic CPU fallback, and automatic `Q8_0`/`BF16` model quantization selection based on available VRAM or system RAM.
+
+### Fixed
+- **Project-Local `.vct/` Workspace Isolation & Live Studio Sidebar**: Isolated each project's state, logs, job queue, renders, voiceovers, scripts, brand assets, and temporary files inside its own workspace `.vct/` directory so the Studio sidebar automatically tracks the active workspace and updates live with logs, jobs, scripts, brand details, audio, and video previews.
+- **Studio Preview Media Playback & Job History**: Fixed sandboxed Studio audio and video playback, byte-range seeking, image lightbox previews, and job queue/render history updates, and corrected Overview summary displays for brand typography, voiceover configuration, and asset paths.
+- **Zero-Shot Voice Cloning**: Enabled zero-shot voiceover synthesis when a custom reference voice clip and transcript are supplied without requiring a separately registered default voice.
+
 ## [0.2.1] - 2026-12-06
 
 ### Fixed

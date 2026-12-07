@@ -21,11 +21,20 @@ function createPipelineTestEnv(prefix, overrides = {}) {
   fs.writeFileSync(mediaFile, "dummy-video", "utf8");
   fs.writeFileSync(audioFile, "dummy-audio", "utf8");
 
-  const store = new VctStore({ dbPath, cwd: worktree });
+  const globalDbPath = path.join(tmpRoot, "global.db");
+  const env = {
+    VCT_GLOBAL_DB_PATH: globalDbPath,
+    VCT_CONFIG_PATH: path.join(tmpRoot, "vct.json"),
+    VCT_ACTIVE_WORKSPACE_FILE: path.join(tmpRoot, "active-workspace.json"),
+    VCT_AUDIOCPP_DIR: path.join(tmpRoot, "no-audiocpp"),
+    VCT_TTS_CACHE_DIR: path.join(tmpRoot, "no-tts-cache")
+  };
+  const store = new VctStore({ dbPath, globalDbPath, env, cwd: worktree });
   const tools = createTools({
     store,
     getCwd: () => worktree,
     getSessionId: () => "pipeline-test-session",
+    env,
     ...overrides
   });
 
@@ -43,8 +52,9 @@ function createPipelineTestEnv(prefix, overrides = {}) {
   };
 }
 
-test("TOOL_DEFINITIONS exposes all 10 vct_* tools including vct_transcribe and vct_beat_sync", () => {
+test("TOOL_DEFINITIONS exposes all 14 vct_* tools including vct_transcribe, vct_beat_sync, vct_route, vct_render, vct_script, and vct_voiceover", () => {
   const names = TOOL_DEFINITIONS.map((t) => t.name);
+  assert.equal(names.length, 14);
   for (const expected of [
     "vct_doctor",
     "vct_brand",
@@ -55,7 +65,11 @@ test("TOOL_DEFINITIONS exposes all 10 vct_* tools including vct_transcribe and v
     "vct_beat_sync",
     "vct_storyboard",
     "vct_qa",
-    "vct_status"
+    "vct_route",
+    "vct_render",
+    "vct_status",
+    "vct_script",
+    "vct_voiceover"
   ]) {
     assert.ok(names.includes(expected), `Missing tool definition: ${expected}`);
   }

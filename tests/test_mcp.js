@@ -24,11 +24,28 @@ async function waitFor(predicate, timeoutMs = 3000, description = "condition") {
   }
 }
 
-async function withMcpServer(fn, { extraEnv = {} } = {}) {
+async function withMcpServer(fn, { extraEnv = {}, useDbPathOverride = true } = {}) {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "vct-mcp-"));
   const tmpDbPath = path.join(tmpDir, "vct-test.db");
+  const globalDbPath = path.join(tmpDir, "global.db");
+  const configPath = path.join(tmpDir, "vct.json");
+  const activeWorkspaceFile = path.join(tmpDir, "active-workspace.json");
   const serverPath = path.resolve("server.js");
-  const childEnv = { ...process.env, VCT_DB_PATH: tmpDbPath };
+  const isolatedEnv = {
+    VCT_GLOBAL_DB_PATH: globalDbPath,
+    VCT_CONFIG_PATH: configPath,
+    VCT_ACTIVE_WORKSPACE_FILE: activeWorkspaceFile,
+    VCT_AUDIOCPP_DIR: path.join(tmpDir, "no-audiocpp"),
+    VCT_TTS_CACHE_DIR: path.join(tmpDir, "no-tts-cache")
+  };
+  const childEnv = { ...process.env, ...isolatedEnv };
+  if (useDbPathOverride) {
+    childEnv.VCT_DB_PATH = tmpDbPath;
+  } else {
+    delete childEnv.VCT_DB_PATH;
+  }
+  delete childEnv.ANTIGRAVITY_PROJECT_ROOT;
+  delete childEnv.VCT_WORKSPACE_DIR;
   delete childEnv.ANTIGRAVITY_ROOT_CONVERSATION_ID;
   delete childEnv.ANTIGRAVITY_PARENT_CONVERSATION_ID;
   delete childEnv.ANTIGRAVITY_CONVERSATION_ID;
@@ -107,7 +124,7 @@ async function withMcpServer(fn, { extraEnv = {} } = {}) {
   }
 
   try {
-    await fn({ tmpDir, tmpDbPath, send, sendRaw, waitForResponse, stderrChunks });
+    await fn({ tmpDir, tmpDbPath, env: isolatedEnv, send, sendRaw, waitForResponse, stderrChunks });
   } finally {
     rl.close();
     if (child.exitCode === null && child.signalCode === null) {
@@ -251,18 +268,18 @@ test("MCP Server - initialize rootPath: null, valid file:// rootUri, and invalid
 });
 
 test("MCP Server - malformed JSON (-32700), tool failure isError: true, and invalid tools/call params (-32602)", async () => {
-  await withMcpServer(async ({ send, sendRaw, waitForResponse }) => {
+  await withMcpServer(async ({ tmpDir, send, sendRaw, waitForResponse }) => {
+    const ws = path.join(tmpDir, "ws");
+    fs.mkdirSync(ws, { recursive: true });
+    send({ jsonrpc: "2.0", id: 30, method: "initialize", params: { rootPath: ws } });
+    assert.equal((await waitForResponse(30)).result.serverInfo.name, "vct");
+
     sendRaw("{broken json line\n");
     const parseErr = await waitForResponse(null);
     assert.equal(parseErr.error.code, -32700);
     assert.equal(parseErr.error.message, "Parse error");
 
-    send({
-      jsonrpc: "2.0",
-      id: 31,
-      method: "tools/call",
-      params: { name: "vct_probe", arguments: { filePath: "does-not-exist.mp4" } }
-    });
+    send({ jsonrpc: "2.0", id: 31, method: "tools/call", params: { name: "vct_probe", arguments: { filePath: "does-not-exist.mp4" } } });
     const toolFailRes = await waitForResponse(31);
     assert.equal(toolFailRes.result.isError, true);
     assert.ok(toolFailRes.result.content[0].text.includes("Tool error (vct_probe): Media file not found"));
@@ -279,7 +296,7 @@ test("MCP Server - malformed JSON (-32700), tool failure isError: true, and inva
 
 test("MCP Server - setSessionId overrides initial env session IDs across subsequent calls", async () => {
   await withMcpServer(
-    async ({ tmpDir, tmpDbPath, send, waitForResponse }) => {
+    async ({ tmpDir, tmpDbPath, env, send, waitForResponse }) => {
       const ws = path.join(tmpDir, "ws");
       fs.mkdirSync(ws, { recursive: true });
 
@@ -330,7 +347,12 @@ test("MCP Server - setSessionId overrides initial env session IDs across subsequ
       const r3 = await waitForResponse(44);
       assert.equal(r3.result.isError, false);
 
-      const inspectStore = new VctStore({ dbPath: tmpDbPath, cwd: ws });
+      const inspectStore = new VctStore({
+        dbPath: tmpDbPath,
+        globalDbPath: path.join(tmpDir, "global.db"),
+        env,
+        cwd: ws
+      });
       try {
         const jobs = inspectStore.listJobs({ worktree: ws, limit: 10 });
         assert.equal(jobs.length, 3);
@@ -348,7 +370,13 @@ test("MCP Server - setSessionId overrides initial env session IDs across subsequ
 test("startMcpServer - drains in-flight async tools/call on piped stdin EOF before closing store", async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "vct-mcp-drain-"));
   const dbPath = path.join(tmpDir, "vct.db");
-  const store = new VctStore({ dbPath, cwd: tmpDir });
+  const globalDbPath = path.join(tmpDir, "global.db");
+  const env = {
+    VCT_GLOBAL_DB_PATH: globalDbPath,
+    VCT_CONFIG_PATH: path.join(tmpDir, "vct.json"),
+    VCT_ACTIVE_WORKSPACE_FILE: path.join(tmpDir, "active-workspace.json")
+  };
+  const store = new VctStore({ dbPath, globalDbPath, env, cwd: tmpDir });
   const input = new PassThrough();
   const output = new PassThrough();
   const outChunks = [];
@@ -400,7 +428,7 @@ test("startMcpServer - drains in-flight async tools/call on piped stdin EOF befo
     assert.equal(response.id, 99);
     assert.equal(response.result.isError, false);
 
-    const verifyStore = new VctStore({ dbPath, cwd: tmpDir });
+    const verifyStore = new VctStore({ dbPath, globalDbPath, env, cwd: tmpDir });
     try {
       const jobs = verifyStore.listJobs({ worktree: tmpDir });
       assert.equal(jobs.length, 1);
@@ -412,4 +440,55 @@ test("startMcpServer - drains in-flight async tools/call on piped stdin EOF befo
     store.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test("MCP Server - workspaceFolders & rootUri bind and switch project-local stores without VCT_DB_PATH", async () => {
+  await withMcpServer(
+    async ({ tmpDir, send, waitForResponse }) => {
+      const wsA = path.join(tmpDir, "proj-alpha");
+      const wsB = path.join(tmpDir, "proj-beta");
+      fs.mkdirSync(wsA, { recursive: true });
+      fs.mkdirSync(wsB, { recursive: true });
+
+      // Calling a tool while cwd is PLUGIN_ROOT and no workspace is active must fail fast
+      send({ jsonrpc: "2.0", id: 101, method: "tools/call", params: { name: "vct_brand", arguments: { action: "get" } } });
+      const noWsErr = await waitForResponse(101);
+      assert.equal(noWsErr.result.isError, true);
+      assert.ok(noWsErr.result.content[0].text.includes("requires a valid project workspace outside the VCT plugin directory"));
+
+      // Invalid workspaceFolders must fail fast with -32602
+      send({ jsonrpc: "2.0", id: 102, method: "initialize", params: { workspaceFolders: "not-an-array" } });
+      assert.equal((await waitForResponse(102)).error.code, -32602);
+      send({ jsonrpc: "2.0", id: 103, method: "initialize", params: { workspaceFolders: [{}] } });
+      assert.equal((await waitForResponse(103)).error.code, -32602);
+
+      // Bind to wsA via workspaceFolders object URI
+      send({ jsonrpc: "2.0", id: 104, method: "initialize", params: { workspaceFolders: [{ uri: pathToFileURL(wsA).href, name: "Alpha" }] } });
+      assert.equal((await waitForResponse(104)).result.serverInfo.name, "vct");
+
+      send({ jsonrpc: "2.0", id: 105, method: "tools/call", params: { name: "vct_brand", arguments: { action: "init", templateId: "tech-promo" } } });
+      assert.equal((await waitForResponse(105)).result.isError, false);
+      assert.equal(fs.existsSync(path.join(wsA, ".vct", "vct.db")), true);
+
+      send({ jsonrpc: "2.0", id: 106, method: "tools/call", params: { name: "vct_learn", arguments: { action: "add", scope: "global", category: "audio", rule: "Global rule from Alpha." } } });
+      assert.equal((await waitForResponse(106)).result.isError, false);
+
+      // Switch workspace to wsB via rootUri -> binds wsB/.vct/vct.db, isolates brand, shares global rule
+      send({ jsonrpc: "2.0", id: 107, method: "initialize", params: { rootUri: pathToFileURL(wsB).href } });
+      assert.equal((await waitForResponse(107)).result.serverInfo.name, "vct");
+
+      send({ jsonrpc: "2.0", id: 108, method: "tools/call", params: { name: "vct_brand", arguments: { action: "get" } } });
+      const brandB = await waitForResponse(108);
+      assert.equal(brandB.result.isError, false);
+      assert.ok(brandB.result.content[0].text.includes(path.resolve(wsB)));
+      assert.ok(brandB.result.content[0].text.includes("Configured:** No"));
+      assert.equal(fs.existsSync(path.join(wsB, ".vct", "vct.db")), true);
+
+      send({ jsonrpc: "2.0", id: 109, method: "tools/call", params: { name: "vct_learn", arguments: { action: "list" } } });
+      const learnB = await waitForResponse(109);
+      assert.equal(learnB.result.isError, false);
+      assert.ok(learnB.result.content[0].text.includes("Global rule from Alpha."));
+    },
+    { useDbPathOverride: false }
+  );
 });

@@ -83,21 +83,13 @@ function createStudioHarness({ fetchImpl, returnWorkspaceUnsubscribe = false } =
     doc.body.append(node);
     return node;
   };
-  add("span", "studio-version");
-  add("p", "workspace-label");
-  add("span", "engine-badge");
-  add("span", "status-message");
-  add("button", "refresh-btn", "btn btn-secondary");
-  add("button", "doctor-btn", "btn btn-primary");
-  add("button", "toggle-hints-btn", "btn-link");
-  add("div", "runtime-pills");
-  add("span", "health-summary-pill");
-  add("div", "runtime-hints", "hints-drawer hidden");
-  add("span", "brand-status-pill");
-  add("span", "brand-source-label");
-  add("div", "brand-content");
-  add("span", "rules-count-pill");
-  add("div", "learned-rules-list");
+  for (const [tag, id, cls] of [
+    ["span", "studio-version"], ["p", "workspace-label"], ["span", "engine-badge"], ["span", "status-message"],
+    ["button", "refresh-btn", "btn btn-secondary"], ["button", "doctor-btn", "btn btn-primary"],
+    ["button", "toggle-hints-btn", "btn-link"], ["div", "runtime-pills"], ["span", "health-summary-pill"],
+    ["div", "runtime-hints", "hints-drawer hidden"], ["span", "brand-status-pill"], ["span", "brand-source-label"],
+    ["div", "brand-content"], ["span", "rules-count-pill"], ["div", "learned-rules-list"]
+  ]) add(tag, id, cls);
 
   let workspaceListener = null;
   let workspaceRegisterCount = 0;
@@ -417,9 +409,7 @@ test("VctStudioApp - workspace no-op boundaries and destroy/init listener & gene
     await flushAsync();
 
     // No-op workspace inputs while activeWorkspaceUri is null
-    triggerWorkspaceChange([]);
-    triggerWorkspaceChange(null);
-    triggerWorkspaceChange([""]);
+    for (const noop of [[], null, [""], {}, [{}], { uri: "   " }, 42]) triggerWorkspaceChange(noop);
     assert.equal(pendingFetches.length, 0);
 
     // Switch to /ws/beta then repeat same URI -> no-op
@@ -478,6 +468,29 @@ test("VctStudioApp - workspace no-op boundaries and destroy/init listener & gene
 
     toggleHintsBtn.click();
     assert.equal(hintsDrawer.classList.contains("hidden"), true);
+  } finally {
+    sandbox.VctStudioApp.destroy();
+  }
+});
+
+test("VctStudioApp - handleWorkspaceChange accepts object/array payloads", async () => {
+  const { doc, sandbox, pendingFetches, triggerWorkspaceChange } = createStudioHarness();
+  try {
+    pendingFetches.shift().resolve(okJsonResponse({ version: "0.2.0", workspace: { path: "/ws/alpha" } }));
+    await flushAsync();
+    for (const [payload, expectedPath, expectedRegex] of [
+      [{ uri: "/ws/gamma" }, "/ws/gamma", /workspace=%2Fws%2Fgamma/],
+      [[{ fsPath: "/ws/delta" }], "/ws/delta", /workspace=%2Fws%2Fdelta/],
+      [{ path: "/ws/epsilon" }, "/ws/epsilon", /workspace=%2Fws%2Fepsilon/],
+      [{ workspaceRoot: "/ws/zeta" }, "/ws/zeta", /workspace=%2Fws%2Fzeta/]
+    ]) {
+      triggerWorkspaceChange(payload);
+      assert.equal(pendingFetches.length, 1);
+      assert.match(pendingFetches[0].url, expectedRegex);
+      pendingFetches.shift().resolve(okJsonResponse({ version: "0.2.0", workspace: { path: expectedPath } }));
+      await flushAsync();
+      assert.equal(doc.getElementById("workspace-label").textContent, expectedPath);
+    }
   } finally {
     sandbox.VctStudioApp.destroy();
   }

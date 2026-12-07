@@ -23,7 +23,7 @@
     }
   }
 
-  function createOrReuseAudio(src, className, id, existingSrc, existingEl, el) {
+  function createOrReuseAudio(src, className, id, existingSrc, existingEl, el, bindMediaSource, rawMediaUrl) {
     if (existingEl && existingSrc === src) {
       return existingEl;
     }
@@ -32,7 +32,11 @@
     if (id) audio.id = id;
     audio.setAttribute("controls", "");
     audio.setAttribute("preload", "metadata");
-    audio.src = src;
+    if (typeof bindMediaSource === "function" && rawMediaUrl) {
+      bindMediaSource(audio, rawMediaUrl);
+    } else {
+      audio.src = src;
+    }
     return audio;
   }
 
@@ -84,11 +88,11 @@
     }
 
     const voBadges = el("div", "rule-meta");
-    const model = voiceover?.modelVariant || "0.6b";
-    const runtime = voiceover?.runtime || "auto";
+    const quantization = voiceover?.quantization || "auto";
+    const backend = voiceover?.backend || "auto";
     voBadges.append(
-      el("span", "pill pill-accent pill-mono", `Model: ${model}`),
-      el("span", "pill pill-mono", `Runtime: ${runtime}`)
+      el("span", "pill pill-accent pill-mono", `Quant: ${quantization}`),
+      el("span", "pill pill-mono", `Backend: ${backend}`)
     );
     if (voiceover?.speed !== undefined && voiceover?.speed !== null) {
       voBadges.append(el("span", "pill pill-mono", `${voiceover.speed}x`));
@@ -113,7 +117,7 @@
     container.replaceChildren(...nodes);
   }
 
-  function renderMasterVoiceover(container, voiceover, buildMediaSrc, el) {
+  function renderMasterVoiceover(container, voiceover, buildMediaSrc, bindMediaSource, el) {
     const masterSrc = voiceover?.masterAudioUrl ? buildMediaSrc(voiceover.masterAudioUrl) : "";
     const nodes = [];
 
@@ -124,7 +128,9 @@
         "voiceover-master-player",
         activeMasterSrc,
         activeMasterAudio,
-        el
+        el,
+        bindMediaSource,
+        voiceover.masterAudioUrl
       );
       activeMasterSrc = masterSrc;
 
@@ -194,6 +200,7 @@
   function renderScriptAndVoiceover({ brandSystem, script, voiceover } = {}, deps = {}) {
     const el = deps.el || defaultEl;
     const buildMediaSrc = deps.buildMediaSrc || ((u) => u || "");
+    const bindMediaSource = deps.bindMediaSource || null;
 
     const summaryPill = document.getElementById("script-summary-pill");
     const modelPill = document.getElementById("voiceover-model-pill");
@@ -216,9 +223,9 @@
       summaryPill.className = `pill pill-mono ${script?.error ? "pill-err" : "pill-muted"}`;
     }
 
-    const voModel = voiceover?.modelVariant || brandSystem?.brand?.voiceover?.model || "0.6b";
-    const voRuntime = voiceover?.runtime || brandSystem?.brand?.voiceover?.runtime || "auto";
-    modelPill.textContent = `${voModel} · ${voRuntime}`;
+    const voQuant = voiceover?.quantization || brandSystem?.brand?.voiceover?.quantization || "auto";
+    const voBackend = voiceover?.backend || brandSystem?.brand?.voiceover?.backend || "auto";
+    modelPill.textContent = `${voQuant} · ${voBackend}`;
     modelPill.className = voiceover?.exists ? "pill pill-accent pill-mono" : "pill pill-muted pill-mono";
 
     const staleCount = Number(script?.staleCount || 0);
@@ -229,7 +236,7 @@
     }
 
     renderBrandInstructions(instructionsEl, brandSystem?.brand?.script, voiceover, el);
-    renderMasterVoiceover(masterEl, voiceover, buildMediaSrc, el);
+    renderMasterVoiceover(masterEl, voiceover, buildMediaSrc, bindMediaSource, el);
 
     const activeKeys = new Set();
     if (segs.length === 0) {
@@ -284,7 +291,9 @@
           null,
           prev?.src || null,
           prev?.el || null,
-          el
+          el,
+          bindMediaSource,
+          seg.audioUrl
         );
         activeSegmentAudios.set(segKey, { src: segSrc, el: audioEl });
         card.append(audioEl);

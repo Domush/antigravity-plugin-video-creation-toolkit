@@ -7,6 +7,7 @@ Thumbs.db
 *.db-wal
 *.db-shm
 .vct/
+.vct-active-workspace.json
 dist/
 coverage/
 test-results.xml

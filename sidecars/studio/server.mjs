@@ -1,191 +1,19 @@
 import fs from "node:fs";
 import http from "node:http";
-import os from "node:os";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { runDoctor } from "../../lib/doctor.js";
-import { VctStore } from "../../lib/store.js";
-import { MediaSecurityError, collectStudioState, refreshStudioDoctor, resolveSafeMediaFile, streamSafeMediaResponse } from "../../lib/studio-state.js";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const PLUGIN_ROOT = path.resolve(__dirname, "..", "..");
-
-const BASE_SECURITY_HEADERS = Object.freeze({
-  "X-Content-Type-Options": "nosniff",
-  "Referrer-Policy": "no-referrer"
-});
-
-const HTML_SECURITY_HEADERS = Object.freeze({
-  ...BASE_SECURITY_HEADERS,
-  "Content-Security-Policy":
-    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'"
-});
+import { VctGlobalStore, VctStoreRegistry } from "../../lib/store.js";
+import { MediaSecurityError, streamSafeMediaResponse } from "../../lib/studio-state.js";
+import {
+  BASE_SECURITY_HEADERS,
+  createStudioHandlers,
+  loadSidecarSdk,
+  resolveDefaultWorkspace
+} from "./handlers.mjs";
 
 function readStaticAsset(filePath) {
   return fs.readFileSync(filePath);
-}
-
-async function loadSidecarSdk(env = process.env) {
-  const candidates = [
-    env.ANTIGRAVITY_SIDECAR_SDK_PATH,
-    "sidecar_sdk",
-    path.join(os.homedir(), ".gemini", "config", "node_modules", "sidecar_sdk", "index.mjs")
-  ].filter((c) => typeof c === "string" && c.trim().length > 0);
-
-  for (const candidate of candidates) {
-    try {
-      const target =
-        candidate === "sidecar_sdk"
-          ? candidate
-          : fs.existsSync(candidate)
-            ? pathToFileURL(path.resolve(candidate)).href
-            : null;
-      if (!target) continue;
-      const sdk = await import(target);
-      if (sdk?.SidecarApp && sdk?.Response) {
-        return { SidecarApp: sdk.SidecarApp, ResponseClass: sdk.Response };
-      }
-    } catch {
-      // Try next sidecar_sdk candidate or fall back to standalone HTTP server
-    }
-  }
-  return { SidecarApp: null, ResponseClass: null };
-}
-
-function resolveDefaultWorkspace(explicitCwd, store, env = process.env) {
-  if (explicitCwd && typeof explicitCwd === "string" && explicitCwd.trim()) {
-    return path.resolve(explicitCwd.trim());
-  }
-  const envRoot = env.VCT_WORKSPACE_DIR || env.ANTIGRAVITY_PROJECT_ROOT;
-  if (envRoot && envRoot.trim() && fs.existsSync(envRoot.trim())) {
-    return path.resolve(envRoot.trim());
-  }
-  const procCwd = path.resolve(process.cwd());
-  if (procCwd.toLowerCase() !== __dirname.toLowerCase() && procCwd.toLowerCase() !== PLUGIN_ROOT.toLowerCase()) {
-    return procCwd;
-  }
-  try {
-    const latest = store.db.prepare("SELECT worktree FROM projects ORDER BY updated_at DESC LIMIT 1").get();
-    if (latest?.worktree && fs.existsSync(latest.worktree)) {
-      return path.resolve(latest.worktree);
-    }
-  } catch {
-    // Fall back to process.cwd() if projects table query fails
-  }
-  return procCwd;
-}
-
-function parseWorkspaceParam(rawWorkspace, defaultWorkspace, lockWorkspace) {
-  if (lockWorkspace || typeof rawWorkspace !== "string" || !rawWorkspace.trim()) {
-    return defaultWorkspace;
-  }
-  const trimmed = rawWorkspace.trim();
-  let fsPath = trimmed;
-  if (/^file:\/\//i.test(trimmed)) {
-    try {
-      fsPath = fileURLToPath(trimmed);
-    } catch {
-      throw new MediaSecurityError("Invalid workspace file URI", 400);
-    }
-  }
-  const resolved = path.resolve(fsPath);
-  if (!fs.existsSync(resolved) || !fs.statSync(resolved).isDirectory()) {
-    throw new MediaSecurityError("Requested workspace directory does not exist", 400);
-  }
-  return resolved;
-}
-
-function createStudioHandlers({ store, defaultWorkspace, lockWorkspace, doctorRunner, env = process.env }) {
-  const fullReportCache = new Map();
-  const inFlightDoctor = new Map();
-
-  const runDoctorOnce = async (workspaceRoot) => {
-    const key = workspaceRoot.toLowerCase();
-    if (inFlightDoctor.has(key)) {
-      return inFlightDoctor.get(key);
-    }
-    const task = refreshStudioDoctor({
-      store,
-      cwd: workspaceRoot,
-      doctorRunner,
-      env
-    }).finally(() => {
-      inFlightDoctor.delete(key);
-    });
-    inFlightDoctor.set(key, task);
-    const result = await task;
-    fullReportCache.set(key, result.fullReport);
-    return result;
-  };
-
-  const getPublicState = async (params = {}) => {
-    const workspaceRoot = parseWorkspaceParam(params.workspace, defaultWorkspace, lockWorkspace);
-    const refresh = params.refresh === true || params.refresh === "1" || params.refresh === "true";
-    const key = workspaceRoot.toLowerCase();
-
-    if (refresh) {
-      await runDoctorOnce(workspaceRoot);
-    }
-
-    const state = await collectStudioState({
-      store,
-      cwd: workspaceRoot,
-      doctorRunner: async (opts) => {
-        const result = await runDoctorOnce(opts.cwd || workspaceRoot);
-        return result.fullReport;
-      },
-      refresh: false,
-      probeIfMissing: true,
-      cachedFullReport: fullReportCache.get(key) || null,
-      env
-    });
-
-    const { _fullDoctorReport, ...publicState } = state;
-    if (_fullDoctorReport) {
-      fullReportCache.set(key, _fullDoctorReport);
-    }
-    return publicState;
-  };
-
-  const postDoctorRefresh = async (params = {}) => {
-    const workspaceRoot = parseWorkspaceParam(params.workspace, defaultWorkspace, lockWorkspace);
-    const probed = await runDoctorOnce(workspaceRoot);
-    return {
-      ok: true,
-      refreshed: true,
-      workspace: workspaceRoot,
-      runtimeHealth: probed.runtimeHealth
-    };
-  };
-
-  const resolveMediaAsset = (params = {}) => {
-    const workspaceRoot = parseWorkspaceParam(params.workspace, defaultWorkspace, lockWorkspace);
-    return resolveSafeMediaFile(workspaceRoot, params.path);
-  };
-
-  const getMediaAsset = (params = {}) => {
-    const resolved = resolveMediaAsset(params);
-    return {
-      status: 200,
-      contentType: resolved.contentType,
-      body: fs.readFileSync(resolved.filePath),
-      headers: { ...BASE_SECURITY_HEADERS, "Accept-Ranges": "none", "Cache-Control": "no-store" }
-    };
-  };
-
-  const staticPages = {
-    "/": { file: path.join(__dirname, "index.html"), contentType: "text/html; charset=utf-8", headers: HTML_SECURITY_HEADERS },
-    "/index.html": { file: path.join(__dirname, "index.html"), contentType: "text/html; charset=utf-8", headers: HTML_SECURITY_HEADERS },
-    "/styles.css": { file: path.join(__dirname, "styles.css"), contentType: "text/css; charset=utf-8", headers: BASE_SECURITY_HEADERS },
-    "/lightbox.js": { file: path.join(__dirname, "lightbox.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
-    "/overview-view.js": { file: path.join(__dirname, "overview-view.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
-    "/jobs-view.js": { file: path.join(__dirname, "jobs-view.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
-    "/script-view.js": { file: path.join(__dirname, "script-view.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
-    "/app.js": { file: path.join(__dirname, "app.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
-    "/icon.svg": { file: path.join(PLUGIN_ROOT, "assets", "icon.svg"), contentType: "image/svg+xml; charset=utf-8", headers: BASE_SECURITY_HEADERS }
-  };
-
-  return { staticPages, getPublicState, postDoctorRefresh, getMediaAsset, resolveMediaAsset };
 }
 
 function sendJson(res, status, payload) {
@@ -234,14 +62,29 @@ export async function startStudioServer({
   cwd = null, store = null, doctorRunner = runDoctor, port = null, host = "127.0.0.1",
   lockWorkspace = Boolean(cwd), forceStandalone = false, env = process.env
 } = {}) {
-  const ownsStore = !store;
-  const activeStore = store || new VctStore({ cwd: cwd || process.cwd() });
+  const storeRegistry = new VctStoreRegistry(store || null, { env });
+  let globalStore = null;
+  const getGlobalStore = () => {
+    if (store) return store;
+    if (!globalStore || globalStore._closed) {
+      globalStore = new VctGlobalStore({ env });
+    }
+    return globalStore;
+  };
+
+  const closeOwnedStores = () => {
+    storeRegistry.closeAll();
+    if (globalStore) {
+      globalStore.close();
+      globalStore = null;
+    }
+  };
 
   try {
-    const defaultWorkspace = resolveDefaultWorkspace(cwd, activeStore, env);
     const handlers = createStudioHandlers({
-      store: activeStore,
-      defaultWorkspace,
+      getStoreForWorkspace: (ws) => storeRegistry.getStore(ws),
+      getGlobalStore,
+      resolveFallbackWorkspace: () => resolveDefaultWorkspace(cwd, store, env),
       lockWorkspace,
       doctorRunner,
       env
@@ -313,10 +156,10 @@ export async function startStudioServer({
         url: `http://127.0.0.1:${addr?.port ?? env.ANTIGRAVITY_SIDECAR_WEB_PORT}`,
         app,
         server,
-        store: activeStore,
+        store: store || null,
         async close() {
           await app.close();
-          if (ownsStore) activeStore.close();
+          closeOwnedStores();
         }
       };
     }
@@ -398,16 +241,14 @@ export async function startStudioServer({
       url: `http://${host}:${boundPort}`,
       app: null,
       server,
-      store: activeStore,
+      store: store || null,
       async close() {
         await new Promise((resolve) => server.close(() => resolve()));
-        if (ownsStore) activeStore.close();
+        closeOwnedStores();
       }
     };
   } catch (err) {
-    if (ownsStore) {
-      activeStore.close();
-    }
+    closeOwnedStores();
     throw err;
   }
 }

@@ -10,7 +10,7 @@ When `video-creation-toolkit` is active, agents MUST enforce these production ga
 2. **Script & Voiceover Gate:**
    - Author structured spoken segments via `vct_script(action: "save" | "patch_segment")` before synthesizing narration, respecting `brand.script` (`targetWpm`, `forbiddenPhrases`, `instructions`) and learned script rules.
    - For zero-shot voice cloning in `vct_brand` or `vct_voiceover`, always pair `referenceAudio` (`.wav`) with its verbatim `referenceText` transcript.
-   - Synthesize narration via `vct_voiceover` (`0.6b` default or `0.1b` fast) so Whisper caption alignment and storyboard `durationSec` sync complete before rendering.
+   - Synthesize narration via `vct_voiceover` (Higgs Audio v3 via `audio.cpp`, `quantization: "auto" | "q8_0" | "bf16"`) so Whisper caption alignment and storyboard `durationSec` sync complete before rendering.
 
 3. **Storyboard-Before-Render Gate:**
    - Always author and save a structured shot plan (`vct_storyboard(action: "save_shots")` or `vct_script(action: "to_storyboard")`), generate per-shot stills or a labeled contact sheet (`vct_storyboard(action: "contact_sheet")`), and visually inspect the generated PNG(s) with `read_file` before rendering full-length MP4s.

@@ -7,7 +7,13 @@ import { VctStore } from "../lib/store.js";
 import { createTools } from "../lib/tools.js";
 import { TOOL_DEFINITIONS } from "../lib/tool-schemas.js";
 import { formatToolResultMarkdown } from "../lib/format.js";
-import { buildVoiceoverConcatFilter, concatenateVoiceoverSegments, readWavInfo } from "../lib/media-audio.js";
+import {
+  applyAudioSpeed,
+  buildAtempoFilterChain,
+  buildVoiceoverConcatFilter,
+  concatenateVoiceoverSegments,
+  readWavInfo
+} from "../lib/media-audio.js";
 import { buildPostRenderMuxArgs, resolveProjectVoiceover } from "../lib/render-voiceover.js";
 import { handlePreToolUse } from "../hooks/pre-tool-use.js";
 
@@ -36,8 +42,16 @@ function createVoiceoverEnv(prefix, { whisperBehavior = "ok", binaryRunner = nul
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   const worktree = path.join(tmpRoot, "project");
   const dbPath = path.join(tmpRoot, "vct.db");
+  const globalDbPath = path.join(tmpRoot, "global.db");
+  const env = {
+    VCT_GLOBAL_DB_PATH: globalDbPath,
+    VCT_CONFIG_PATH: path.join(tmpRoot, "vct.json"),
+    VCT_ACTIVE_WORKSPACE_FILE: path.join(tmpRoot, "active-workspace.json"),
+    VCT_AUDIOCPP_DIR: path.join(tmpRoot, "no-audiocpp"),
+    VCT_TTS_CACHE_DIR: path.join(tmpRoot, "no-tts-cache")
+  };
   fs.mkdirSync(worktree, { recursive: true });
-  const store = new VctStore({ dbPath, cwd: worktree });
+  const store = new VctStore({ dbPath, globalDbPath, env, cwd: worktree });
 
   const synthCalls = [];
   const binaryCalls = [];
@@ -48,14 +62,24 @@ function createVoiceoverEnv(prefix, { whisperBehavior = "ok", binaryRunner = nul
     async setupModels(opts) {
       return {
         ok: true,
-        modelVariant: opts.modelVariant,
-        runtime: opts.runtime,
-        repoDir: opts.repoDir || "/mock/repo",
-        modelDir: opts.cacheDir || "/mock/models"
+        engine: "higgs_audio_v3",
+        quantization: opts.quantization,
+        backend: opts.backend,
+        binDir: opts.binDir || "/mock/audiocpp",
+        cacheDir: opts.cacheDir || "/mock/models",
+        ggufPath: `/mock/models/higgs-audio-v3-tts-4b-${opts.quantization === "bf16" ? "bf16" : "q8_0"}.gguf`
       };
     },
     getStatus() {
-      return { mode: "managed_http", running, pid: running ? 4321 : null, port: running ? 50123 : null, modelVariant: "0.6b", runtime: "onnx" };
+      return {
+        mode: "managed_http",
+        engine: "higgs_audio_v3",
+        running,
+        pid: running ? 4321 : null,
+        port: running ? 50123 : null,
+        quantization: "q8_0",
+        backend: "vulkan"
+      };
     },
     async stopServer() {
       stopCalls += 1;
@@ -67,7 +91,15 @@ function createVoiceoverEnv(prefix, { whisperBehavior = "ok", binaryRunner = nul
       synthCalls.push(opts);
       running = true;
       writePcmWav(opts.outputPath, 1.2, 24000);
-      return { ok: true, outputPath: opts.outputPath, durationSec: 1.2, sampleRate: 24000, modelVariant: opts.modelVariant, runtime: opts.runtime };
+      return {
+        ok: true,
+        engine: "higgs_audio_v3",
+        outputPath: opts.outputPath,
+        durationSec: 1.2,
+        sampleRate: 24000,
+        quantization: opts.quantization,
+        backend: opts.backend
+      };
     }
   };
 
@@ -75,6 +107,7 @@ function createVoiceoverEnv(prefix, { whisperBehavior = "ok", binaryRunner = nul
     store,
     getCwd: () => worktree,
     getSessionId: () => "vo-test-session",
+    env,
     ttsDaemon,
     doctorRunner: async () => ({
       runtimes: { node: { ok: true }, ffmpeg: { ok: true }, ffprobe: { ok: true }, python: { ok: true }, hyperframes: { ok: true } }
@@ -112,6 +145,7 @@ function createVoiceoverEnv(prefix, { whisperBehavior = "ok", binaryRunner = nul
   return {
     tmpRoot,
     worktree,
+    env,
     store,
     tools,
     ttsDaemon,
@@ -125,7 +159,21 @@ function createVoiceoverEnv(prefix, { whisperBehavior = "ok", binaryRunner = nul
   };
 }
 
-test("lib/media-audio.js - filter graph, real FFmpeg concat/LUFS normalization, and negative paths", async () => {
+test("lib/media-audio.js - filter graph, buildAtempoFilterChain boundaries, applyAudioSpeed, and FFmpeg concat", async () => {
+  assert.equal(buildAtempoFilterChain(1.0), null);
+  assert.equal(buildAtempoFilterChain(0.5), "atempo=0.5");
+  assert.equal(buildAtempoFilterChain(0.3), "atempo=0.5,atempo=0.6");
+  assert.equal(buildAtempoFilterChain(1.5), "atempo=1.5");
+  assert.equal(buildAtempoFilterChain(2.5), "atempo=2.0,atempo=1.25");
+  assert.equal(buildAtempoFilterChain(4.0), "atempo=2.0,atempo=2");
+
+  for (const badSpeed of [0.25, 0.2, 0, -1, 4.01, Number.NaN, Number.POSITIVE_INFINITY, "fast"]) {
+    assert.throws(
+      () => buildAtempoFilterChain(badSpeed),
+      (err) => err instanceof TypeError && err.message.includes("Invalid audio speed")
+    );
+  }
+
   const singleFilter = buildVoiceoverConcatFilter({
     segments: [{ audioPath: "a.wav", pauseAfterMs: 300 }],
     targetLufs: -16,
@@ -151,16 +199,62 @@ test("lib/media-audio.js - filter graph, real FFmpeg concat/LUFS normalization, 
     writePcmWav(seg2, 0.2, 24000);
     fs.writeFileSync(emptyWav, Buffer.alloc(0));
 
+    // applyAudioSpeed: speed 1.0 copies without invoking ffmpeg; speed 2.5 chains atempo
+    const skippedOut = path.join(tmpRoot, "out", "copy.wav");
+    const skippedRes = await applyAudioSpeed({
+      inputPath: seg1,
+      outputPath: skippedOut,
+      speed: 1.0,
+      binaryRunner: async () => { throw new Error("should not spawn ffmpeg at 1.0x"); },
+      cwd: tmpRoot
+    });
+    assert.equal(skippedRes.skipped, true);
+    assert.equal(fs.existsSync(skippedOut), true);
+
+    const speedArgsSeen = [];
+    const spedOut = path.join(tmpRoot, "out", "fast.wav");
+    const spedRes = await applyAudioSpeed({
+      inputPath: seg1,
+      outputPath: spedOut,
+      speed: 2.5,
+      cwd: tmpRoot,
+      binaryRunner: async (_bin, args) => {
+        speedArgsSeen.push(args);
+        const tmpFile = args[args.length - 1];
+        writePcmWav(tmpFile, 0.1, 24000);
+        return { stdout: "", stderr: "" };
+      }
+    });
+    assert.equal(spedRes.filter, "atempo=2.0,atempo=1.25");
+    assert.equal(speedArgsSeen[0].includes("atempo=2.0,atempo=1.25"), true);
+    assert.equal(fs.existsSync(spedOut), true);
+
+    await assert.rejects(() => applyAudioSpeed({ inputPath: "missing.wav", outputPath: spedOut, speed: 1.5, cwd: tmpRoot }), /not found/);
     await assert.rejects(() => concatenateVoiceoverSegments({ segments: [], outputPath: master }), TypeError);
     await assert.rejects(() => concatenateVoiceoverSegments({ segments: [{ audioPath: "missing.wav" }], outputPath: master, cwd: tmpRoot }), /not found/);
     await assert.rejects(() => concatenateVoiceoverSegments({ segments: [{ audioPath: emptyWav }], outputPath: master, cwd: tmpRoot }), /non-empty/);
 
+    const concatCalls = [];
     const realOut = await concatenateVoiceoverSegments({
       segments: [{ audioPath: seg1, pauseAfterMs: 150 }, { audioPath: seg2 }],
       outputPath: master,
       targetLufs: -16,
-      cwd: tmpRoot
+      cwd: tmpRoot,
+      binaryRunner: async (bin, args) => {
+        concatCalls.push({ bin, args });
+        const outTarget = args[args.length - 1];
+        writePcmWav(outTarget, 0.55, 24000);
+        return { stdout: "", stderr: "" };
+      }
     });
+    assert.equal(concatCalls.length, 1);
+    assert.equal(concatCalls[0].bin, "ffmpeg");
+    assert.equal(concatCalls[0].args.includes("-filter_complex"), true);
+    assert.equal(concatCalls[0].args.includes("[aout]"), true);
+    assert.equal(concatCalls[0].args.includes("-ar"), true);
+    assert.equal(concatCalls[0].args.includes("24000"), true);
+    assert.equal(concatCalls[0].args[concatCalls[0].args.length - 1], master);
+    assert.equal(realOut.segmentCount, 2);
     assert.equal(fs.existsSync(realOut.outputPath), true);
     const info = readWavInfo(realOut.outputPath);
     assert.ok(info && info.durationSec >= 0.45);
@@ -169,21 +263,22 @@ test("lib/media-audio.js - filter graph, real FFmpeg concat/LUFS normalization, 
   }
 });
 
-test("vct_voiceover - setup/status/stop, script cache invalidation, synthesize_segment, Whisper degrade, and storyboard sync", async () => {
+test("vct_voiceover - setup/status/stop, segment-0 voice-ref chaining, cache invalidation, Whisper degrade, and storyboard sync", async () => {
   const ctx = createVoiceoverEnv("vct-vo-tool-");
   try {
     assert.ok(TOOL_DEFINITIONS.some((t) => t.name === "vct_voiceover"));
     const storyboardSchema = TOOL_DEFINITIONS.find((t) => t.name === "vct_storyboard");
     assert.equal(storyboardSchema?.inputSchema?.properties?.shots?.items?.properties?.segmentId?.type, "string");
 
-    await assert.rejects(() => ctx.tools.vct_voiceover({ action: "setup", modelVariant: 123 }), TypeError);
-    await assert.rejects(() => ctx.tools.vct_voiceover({ action: "setup", runtime: "invalid-backend" }), TypeError);
+    await assert.rejects(() => ctx.tools.vct_voiceover({ action: "setup", quantization: 123 }), TypeError);
+    await assert.rejects(() => ctx.tools.vct_voiceover({ action: "setup", backend: "invalid-backend" }), TypeError);
 
-    const setupRes = await ctx.tools.vct_voiceover({ action: "setup", modelVariant: "0.1b", runtime: "onnx" });
-    assert.equal(setupRes.modelVariant, "0.1b");
+    const setupRes = await ctx.tools.vct_voiceover({ action: "setup", quantization: "q8_0", backend: "vulkan" });
+    assert.equal(setupRes.quantization, "q8_0");
+    assert.equal(setupRes.backend, "vulkan");
     assert.ok(formatToolResultMarkdown("vct_voiceover", setupRes).includes("vct_voiceover (Setup)"));
 
-    await ctx.tools.vct_brand({ action: "init", templateId: "creator", config: { voiceover: { model: "0.6b", speed: 1.1 } } });
+    await ctx.tools.vct_brand({ action: "init", templateId: "creator", config: { voiceover: { quantization: "bf16", backend: "vulkan", speed: 1.1 } } });
     await ctx.tools.vct_script({
       action: "save",
       title: "Demo Script",
@@ -201,12 +296,20 @@ test("vct_voiceover - setup/status/stop, script cache invalidation, synthesize_s
     sbBefore.shots[0].sourcePath = "clips/hook.mp4";
     fs.writeFileSync(sbPath, JSON.stringify(sbBefore, null, 2), "utf8");
 
+    // Without explicit referenceAudio, segment 0 uses null ref and segment 1 chains segment 0 WAV + ttsText
     const firstSynth = await ctx.tools.vct_voiceover({ action: "synthesize" });
+    assert.equal(firstSynth.engine, "higgs_audio_v3");
+    assert.equal(firstSynth.quantization, "bf16");
+    assert.equal(firstSynth.backend, "vulkan");
     assert.equal(firstSynth.synthesizedCount, 2);
     assert.equal(firstSynth.cachedCount, 0);
     assert.equal(ctx.synthCalls.length, 2);
     assert.equal(ctx.synthCalls[0].text, "First line using vee see tee tools.");
+    assert.equal(ctx.synthCalls[0].referenceAudio, null);
+    assert.equal(ctx.synthCalls[0].referenceText, null);
     assert.equal(ctx.synthCalls[0].speed, 1.1);
+    assert.equal(ctx.synthCalls[1].referenceAudio, path.join(ctx.worktree, ".vct", "voiceover", "segments", "seg_hook.wav"));
+    assert.equal(ctx.synthCalls[1].referenceText, "First line using vee see tee tools.");
     assert.equal(fs.existsSync(firstSynth.captionsPath), true);
     assert.equal(firstSynth.storyboardSynced, true);
     assert.equal(firstSynth.updatedShotCount, 2);
@@ -220,18 +323,19 @@ test("vct_voiceover - setup/status/stop, script cache invalidation, synthesize_s
     const scriptAfter = await ctx.tools.vct_script({ action: "get" });
     assert.equal(scriptAfter.script.segments.every((s) => s.stale === false), true);
 
-    // Second synthesize hits cache for both segments
+    // Second synthesize hits cache for both segments (including chained seg0 ref hash)
     const secondSynth = await ctx.tools.vct_voiceover({ action: "synthesize" });
     assert.equal(secondSynth.synthesizedCount, 0);
     assert.equal(secondSynth.cachedCount, 2);
     assert.equal(ctx.synthCalls.length, 2);
 
-    // Patching one segment invalidates only that segment
+    // Patching segment 1 invalidates only segment 1
     await ctx.tools.vct_script({ action: "patch_segment", segmentId: "body", patch: { text: "Updated second line." } });
     const thirdSynth = await ctx.tools.vct_voiceover({ action: "synthesize" });
     assert.equal(thirdSynth.synthesizedCount, 1);
     assert.equal(thirdSynth.cachedCount, 1);
     assert.equal(ctx.synthCalls.length, 3);
+    assert.equal(ctx.synthCalls[2].referenceAudio, path.join(ctx.worktree, ".vct", "voiceover", "segments", "seg_hook.wav"));
 
     // synthesize_segment updates only targeted segment and reuses sibling WAV
     const segOnly = await ctx.tools.vct_voiceover({ action: "synthesize_segment", segmentId: "hook" });
@@ -251,22 +355,24 @@ test("vct_voiceover - setup/status/stop, script cache invalidation, synthesize_s
     });
     // synthesize_segment before synthesizing the new sibling segment fails fast
     await assert.rejects(() => ctx.tools.vct_voiceover({ action: "synthesize_segment", segmentId: "hook" }), /Sibling segment WAV missing/);
-    // Full synthesize synthesizes only the new teaser segment and hits cache for shifted body + hook
+    // New segment 0 ("teaser") changes chained ref for "body" and "hook", so all 3 synthesize cleanly with teaser as ref
     const reorderedSynth = await ctx.tools.vct_voiceover({ action: "synthesize" });
-    assert.equal(reorderedSynth.synthesizedCount, 1);
-    assert.equal(reorderedSynth.cachedCount, 2);
+    assert.equal(reorderedSynth.synthesizedCount, 3);
     assert.equal(path.basename(reorderedSynth.segments[0].audioPath), "seg_teaser.wav");
     assert.equal(path.basename(reorderedSynth.segments[1].audioPath), "seg_body.wav");
     assert.equal(path.basename(reorderedSynth.segments[2].audioPath), "seg_hook.wav");
+    assert.equal(ctx.synthCalls[5].referenceAudio, path.join(ctx.worktree, ".vct", "voiceover", "segments", "seg_teaser.wav"));
 
     // Unpaired referenceAudio / referenceText fails fast
     const refWav = path.join(ctx.worktree, "ref.wav");
     writePcmWav(refWav, 0.5, 24000);
     await assert.rejects(() => ctx.tools.vct_voiceover({ action: "synthesize", referenceAudio: "ref.wav" }), /both referenceAudio and referenceText/);
 
-    // Valid voice cloning pair works and invalidates cache via referenceAudioHash
+    // Explicit voice cloning pair applies to all segments (disabling segment-0 chaining) and invalidates cache
     const cloned = await ctx.tools.vct_voiceover({ action: "synthesize", referenceAudio: "ref.wav", referenceText: "Clone sample." });
     assert.equal(cloned.synthesizedCount, 3);
+    assert.equal(ctx.synthCalls[ctx.synthCalls.length - 1].referenceAudio, refWav);
+    assert.equal(ctx.synthCalls[ctx.synthCalls.length - 1].referenceText, "Clone sample.");
 
     // Status & Stop
     const statusRes = await ctx.tools.vct_voiceover({ action: "status" });
@@ -331,8 +437,14 @@ test("lib/render-voiceover.js & vct_render - auto-attach, non-FFmpeg post-mux, T
     assert.ok(silentArgs.includes("-shortest"));
 
     // Hook allows vct_script and vct_voiceover
-    assert.deepEqual(await handlePreToolUse({ cwd: ctx.worktree, toolCall: { name: "vct_script", args: { action: "get" } } }), { decision: "allow" });
-    assert.deepEqual(await handlePreToolUse({ cwd: ctx.worktree, toolCall: { name: "vct_voiceover", args: { action: "status" } } }), { decision: "allow" });
+    assert.deepEqual(
+      await handlePreToolUse({ cwd: ctx.worktree, toolCall: { name: "vct_script", args: { action: "get" } } }, { env: ctx.env }),
+      { decision: "allow" }
+    );
+    assert.deepEqual(
+      await handlePreToolUse({ cwd: ctx.worktree, toolCall: { name: "vct_voiceover", args: { action: "status" } } }, { env: ctx.env }),
+      { decision: "allow" }
+    );
   } finally {
     ctx.cleanup();
   }

@@ -5,7 +5,7 @@ description: Master 6-stage video creation orchestrator and engine router for Go
 
 # Video Creation Toolkit — 6-Stage Production Pipeline
 
-Coordinate every video project through one deterministic, local-first pipeline backed by workspace state in `.vct/` and the `vct_*` MCP tools.
+Coordinate every video project through one deterministic, local-first pipeline backed by project-local state in `<workspace>/.vct/` and the `vct_*` MCP tools (each tool accepts an optional `projectDir` to target a specific workspace directory).
 
 ## Stage Map & Sub-Skills
 
@@ -14,7 +14,7 @@ Coordinate every video project through one deterministic, local-first pipeline b
 | **0. Preflight** | Verify local binaries, Python packages, browsers, and workspace state | — | `vct_doctor`, `vct_status` |
 | **1. Research & Script** | Scan channel outliers, inspect reference contact sheets, author & lint brand-aware scripts | `yt-research` | `vct_research`, `vct_script` |
 | **2. Brand & Style Lock** | Build `.vct/brand-design-system.json` & `BRAND.md` (including `script` & `voiceover` tokens) | `brand-griller` | `vct_brand`, `ask_question` |
-| **3. Voiceover & Rough Cut** | Synthesize local `Audio8_TTS` narration (`0.6b`/`0.1b` + cloning) or cut talking-head dialogue & captions | `talking-head-cut` | `vct_voiceover`, `vct_transcribe`, `vct_probe` |
+| **3. Voiceover & Rough Cut** | Synthesize local Higgs Audio v3 (`audio.cpp`) narration (`auto`/`q8_0`/`bf16` + cloning) or cut talking-head dialogue & captions | `talking-head-cut` | `vct_voiceover`, `vct_transcribe`, `vct_probe` |
 | **4. Motion & Beat Sync** | Route to optimal engine/presets, extract BPM/onsets, smoke-test & auto-attach voiceover/captions | `motion-director` | `vct_route`, `vct_beat_sync`, `vct_render` |
 | **5. Storyboard, QA & Learn** | Inspect pre-render stills, audit rendered frames/loudness, persist rules | `visual-qa-learner` | `vct_storyboard`, `vct_qa`, `vct_learn` |
 
@@ -30,7 +30,7 @@ Coordinate every video project through one deterministic, local-first pipeline b
 3. **Lock Brand Design System (Mandatory):**
    - Call `vct_brand(action: "get")`. If `configured: false`, invoke `brand-griller` before choosing any palette, font, caption style, or audio target.
 4. **Author Script, Voiceover & Beat Grid (`Script -> Voiceover -> Storyboard -> Smoke Test -> Render`):**
-   - For scripted narration, author structured segments via `vct_script(action: "save", segments)` guided by `brand.script` and `vct_learn`, then synthesize local `Audio8_TTS` narration (`0.6b` default or `0.1b` fast, optional paired `referenceAudio` + `referenceText` voice cloning) via `vct_voiceover(action: "synthesize")`.
+   - For scripted narration, author structured segments via `vct_script(action: "save", segments)` guided by `brand.script` and `vct_learn`, then synthesize local Higgs Audio v3 (`audio.cpp`) narration (`quantization: "auto" | "q8_0" | "bf16"`, optional paired `referenceAudio` + `referenceText` voice cloning) via `vct_voiceover(action: "synthesize")`.
    - `vct_voiceover` automatically normalizes loudness, generates Whisper `.srt` captions, and syncs `.vct/storyboard.json` durations (`syncStoryboard: true`). Convert scripts directly to shot plans anytime via `vct_script(action: "to_storyboard")`.
    - For talking-head footage, run `talking-head-cut` (`vct_probe` -> `vct_transcribe`).
    - For music-driven edits or rhythmic cuts, run `vct_beat_sync(audioPath)` to get BPM and frame-aligned beat timestamps.
@@ -54,4 +54,5 @@ Coordinate every video project through one deterministic, local-first pipeline b
 - `.vct/transcripts/<slug>/` — Word-timed JSON, `cuts.json`, `transcript.srt`, and FFmpeg `filter_complex.txt`.
 - `.vct/beat_sync/` — Beat grid, downbeats, and onset timestamps aligned to project FPS.
 - `.vct/renders/` — Rendered MP4 previews, final exports, and optional JianYing/CapCut drafts.
+- `.vct/vct.db` — Project-local SQLite workspace database and pipeline job history.
 - `.vct/qa_frames/` & `.vct/LEARNED_RULES.md` — QA audit stills and dated project editing rules.

@@ -183,9 +183,14 @@ test("static & HTTP route contracts - lightbox.js and index.html match studio in
   let server = null;
   try {
     fs.mkdirSync(path.join(workspace, ".vct"), { recursive: true });
-    store = new VctStore({ cwd: workspace, dbPath: path.join(tmpRoot, "vct.db") });
+    const env = {
+      VCT_GLOBAL_DB_PATH: path.join(tmpRoot, "global.db"),
+      VCT_CONFIG_PATH: path.join(tmpRoot, "vct.json"),
+      VCT_ACTIVE_WORKSPACE_FILE: path.join(tmpRoot, "active-workspace.json")
+    };
+    store = new VctStore({ cwd: workspace, dbPath: path.join(tmpRoot, "vct.db"), globalDbPath: env.VCT_GLOBAL_DB_PATH, env });
     server = await startStudioServer({
-      cwd: workspace, store, port: 0, forceStandalone: true,
+      cwd: workspace, store, port: 0, forceStandalone: true, env,
       doctorRunner: async () => ({ platform: process.platform, arch: process.arch, runtimes: {}, capabilities: {}, recommendations: [] })
     });
 

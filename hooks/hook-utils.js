@@ -1,12 +1,67 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { loadConfig, readJsonObjectStrict } from "../lib/config.js";
 import { DOCTOR_CACHE_KEY, DOCTOR_CACHE_TTL_MS, summarizeDoctorReport } from "../lib/doctor.js";
-import { VctStore } from "../lib/store.js";
+import { VctGlobalStore, VctStore } from "../lib/store.js";
+import { isPluginRootPath, resolveWorkspaceDbPath } from "../lib/store-schema.js";
 
 export { DOCTOR_CACHE_KEY, DOCTOR_CACHE_TTL_MS, summarizeDoctorReport };
 export const SNAPSHOT_META_PREFIX = "vct_session_snapshot:";
+const PLUGIN_ROOT = path.resolve(import.meta.dirname, "..");
+export const ACTIVE_WORKSPACE_FILE = path.join(PLUGIN_ROOT, ".vct-active-workspace.json");
+
+/**
+ * Resolve active workspace pointer file path (respects VCT_ACTIVE_WORKSPACE_FILE for test isolation).
+ */
+export function resolveActiveWorkspaceFile(env = process.env) {
+  if (env && typeof env.VCT_ACTIVE_WORKSPACE_FILE === "string" && env.VCT_ACTIVE_WORKSPACE_FILE.trim()) {
+    return path.resolve(env.VCT_ACTIVE_WORKSPACE_FILE.trim());
+  }
+  return ACTIVE_WORKSPACE_FILE;
+}
+
+function extractWorkspaceEntryPath(entry) {
+  let raw = null;
+  if (typeof entry === "string") {
+    raw = entry.trim();
+  } else if (entry && typeof entry === "object") {
+    const candidate = entry.uri ?? entry.fsPath ?? entry.path ?? entry.rootPath;
+    if (typeof candidate === "string") {
+      raw = candidate.trim();
+    }
+  }
+  if (!raw) return null;
+  if (/^file:\/\//i.test(raw)) {
+    try {
+      return path.resolve(fileURLToPath(raw));
+    } catch {
+      return null;
+    }
+  }
+  return path.resolve(raw);
+}
+
+/**
+ * Extract the active workspace path from hook payload or environment variables.
+ */
+export function extractHookCwd(payload = {}, env = process.env) {
+  const folderFirst = Array.isArray(payload?.workspaceFolders) ? payload.workspaceFolders[0] : null;
+  const candidates = [
+    payload?.cwd,
+    payload?.workspaceRoot,
+    folderFirst,
+    env?.ANTIGRAVITY_PROJECT_ROOT,
+    env?.VCT_WORKSPACE_DIR,
+    process.cwd()
+  ];
+  for (const candidate of candidates) {
+    const resolved = extractWorkspaceEntryPath(candidate);
+    if (resolved) return resolved;
+  }
+  return path.resolve(process.cwd());
+}
 
 /**
  * Read stdin UTF-8 safely with a timeout guard so hooks never hang.
@@ -79,17 +134,70 @@ export function resolveSharedSessionId(payload = {}, env = process.env) {
     return String(explicit).trim();
   }
 
-  const wt = path.resolve(payload.cwd || process.cwd());
+  const wt = extractHookCwd(payload, env);
   const hash = crypto.createHash("sha1").update(wt).digest("hex").slice(0, 12);
   return `unscoped:${hash}`;
 }
 
 /**
- * Open VctStore safely for hook contexts without crashing on unexpected environment issues.
+ * Persist the active user workspace root so the MCP server and Studio resolve project-local .vct/ storage.
  */
-export function openHookStore(cwd) {
+export function recordActiveWorkspace(cwd, sessionId = null, env = process.env) {
+  if (typeof cwd !== "string" || !cwd.trim()) return;
+  const resolved = path.resolve(cwd.trim());
+  if (isPluginRootPath(resolved) || !fs.existsSync(resolved)) return;
   try {
-    return new VctStore({ cwd });
+    const stat = fs.statSync(resolved);
+    if (!stat.isDirectory()) return;
+    const pointerFile = resolveActiveWorkspaceFile(env);
+    fs.mkdirSync(path.dirname(pointerFile), { recursive: true });
+    fs.writeFileSync(
+      pointerFile,
+      JSON.stringify({ workspaceRoot: resolved, sessionId, updatedAt: new Date().toISOString() }, null, 2) + "\n",
+      "utf8"
+    );
+  } catch {
+    // Non-fatal if pointer directory is read-only
+  }
+}
+
+/**
+ * Read the last recorded active non-plugin workspace directory, or null if absent/invalid.
+ */
+export function readActiveWorkspace(env = process.env) {
+  const pointerFile = resolveActiveWorkspaceFile(env);
+  try {
+    if (!fs.existsSync(pointerFile)) return null;
+    const parsed = JSON.parse(fs.readFileSync(pointerFile, "utf8"));
+    const ws = parsed?.workspaceRoot;
+    if (typeof ws !== "string" || !ws.trim()) return null;
+    const resolved = path.resolve(ws.trim());
+    if (isPluginRootPath(resolved) || !fs.existsSync(resolved)) return null;
+    return fs.statSync(resolved).isDirectory() ? resolved : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Open VctStore safely for hook contexts; returns null when cwd is inside PLUGIN_ROOT without VCT_DB_PATH.
+ */
+export function openHookStore(cwd, env = process.env) {
+  try {
+    const dbPath = resolveWorkspaceDbPath(cwd, env);
+    if (!dbPath) return null;
+    return new VctStore({ cwd, dbPath, env });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Open VctGlobalStore safely for hook contexts when no project workspace is active yet.
+ */
+export function openGlobalHookStore(env = process.env) {
+  try {
+    return new VctGlobalStore({ env });
   } catch {
     return null;
   }
@@ -151,24 +259,40 @@ function readBrandFallbackFromDisk(cwd) {
 /**
  * Collect fast, spawn-free workspace state across config, brand, storyboard, learned rules, and cached runtimes.
  */
-export function collectWorkspaceSnapshot({ cwd = process.cwd(), store = null, env = process.env } = {}) {
+export function collectWorkspaceSnapshot({
+  cwd = process.cwd(),
+  store = null,
+  globalStore = null,
+  env = process.env
+} = {}) {
   const resolvedCwd = path.resolve(cwd);
+  const inPluginRoot = isPluginRootPath(resolvedCwd);
   const config = loadConfig({
-    cwd: resolvedCwd,
+    cwd: inPluginRoot ? null : resolvedCwd,
     env,
-    dbPath: store?.dbPath || null,
     createGlobalIfMissing: false
   });
 
-  const brandEntry = store ? store.getBrandSystem(resolvedCwd) : readBrandFallbackFromDisk(resolvedCwd);
-  const project = store ? store.getProject(resolvedCwd) : null;
-  const storyboard = readWorkspaceStoryboard(resolvedCwd);
-  const rulesCount = store ? store.getStats(resolvedCwd).totalRules : 0;
+  const brandEntry = inPluginRoot
+    ? null
+    : store
+      ? store.getBrandSystem(resolvedCwd)
+      : readBrandFallbackFromDisk(resolvedCwd);
+  const project = !inPluginRoot && store ? store.getProject(resolvedCwd) : null;
+  const storyboard = inPluginRoot
+    ? { exists: false, shotCount: 0, updatedAt: null, path: null }
+    : readWorkspaceStoryboard(resolvedCwd);
+  const rulesCount = store
+    ? store.getStats(resolvedCwd).totalRules
+    : globalStore
+      ? globalStore.countGlobalRules()
+      : 0;
 
   let runtimeSummary = null;
-  if (store) {
+  const cacheSource = store || globalStore;
+  if (cacheSource) {
     try {
-      runtimeSummary = store.getRuntimeCache(DOCTOR_CACHE_KEY);
+      runtimeSummary = cacheSource.getRuntimeCache(DOCTOR_CACHE_KEY);
     } catch {
       runtimeSummary = null;
     }

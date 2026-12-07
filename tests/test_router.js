@@ -22,7 +22,13 @@ function createRouterTestEnv(prefix, { doctorReport } = {}) {
   const dbPath = path.join(tmpRoot, "vct.db");
   const worktree = path.join(tmpRoot, "project");
   fs.mkdirSync(worktree, { recursive: true });
-  const store = new VctStore({ dbPath, cwd: worktree });
+  const globalDbPath = path.join(tmpRoot, "global.db");
+  const env = {
+    VCT_GLOBAL_DB_PATH: globalDbPath,
+    VCT_CONFIG_PATH: path.join(tmpRoot, "vct.json"),
+    VCT_ACTIVE_WORKSPACE_FILE: path.join(tmpRoot, "active-workspace.json")
+  };
+  const store = new VctStore({ dbPath, globalDbPath, env, cwd: worktree });
 
   const defaultReport = doctorReport || {
     runtimes: {
@@ -41,6 +47,7 @@ function createRouterTestEnv(prefix, { doctorReport } = {}) {
     store,
     getCwd: () => worktree,
     getSessionId: () => "router-test-session",
+    env,
     doctorRunner: async () => defaultReport,
     binaryRunner: async () => ({ stdout: "", stderr: "" })
   });

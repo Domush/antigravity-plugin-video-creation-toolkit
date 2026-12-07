@@ -5,6 +5,7 @@
   let initialized = false;
   let keyListenerAttached = false;
   let lastFocusedEl = null;
+  let bindMediaSourceFn = null;
 
   function getEls() {
     return {
@@ -46,7 +47,11 @@
 
     const label = item.label || "Preview";
     titleEl.textContent = total > 1 ? `${normalizedIdx + 1} / ${total} — ${label}` : `1 / 1 — ${label}`;
-    imgEl.src = item.src;
+    if (typeof bindMediaSourceFn === "function" && (item.mediaUrl || item.src)) {
+      bindMediaSourceFn(imgEl, item.mediaUrl || item.src);
+    } else {
+      imgEl.src = item.src;
+    }
     imgEl.alt = label;
 
     if (captionEl) {
@@ -161,7 +166,10 @@
     if (e.target === e.currentTarget) close();
   }
 
-  function init() {
+  function init(deps = {}) {
+    if (deps && typeof deps.bindMediaSource === "function") {
+      bindMediaSourceFn = deps.bindMediaSource;
+    }
     if (initialized) return;
     const { modal, prevBtn, nextBtn, closeBtn } = getEls();
     if (!modal) return;

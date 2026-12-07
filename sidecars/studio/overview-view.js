@@ -97,9 +97,9 @@
         ["Frame Rate", `${brand.fps || "--"} fps`],
         ["Heading Font", brand.fonts?.heading || "--"],
         ["Body Font", brand.fonts?.body || "--"],
-        ["Captions", `${brand.captions?.style || "--"} (${brand.captions?.placement || "bottom"})`],
-        ["Pacing", `max ${brand.pacing?.maxShotSeconds ?? "--"}s · ${brand.pacing?.cutsPerMinute ?? "--"} cpm`],
-        ["Dialogue dB", brand.sfx?.targetDialogueDb !== undefined ? `${brand.sfx.targetDialogueDb} dB` : "--"]
+        ["Captions", brand.captions?.enabled ? `${brand.captions?.position || "bottom-center"}` : "SRT sidecar"],
+        ["Pacing", `max ${brand.pacing?.maxShotSeconds ?? "--"}s${brand.pacing?.cutsPerMinute ? ` · ${brand.pacing.cutsPerMinute} cpm` : ""}`],
+        ["Audio Target", brand.voiceover?.targetLufs !== undefined ? `${brand.voiceover.targetLufs} LUFS` : brand.sfx?.targetDialogueDb !== undefined ? `${brand.sfx.targetDialogueDb} dB` : "--"]
       ];
       const specsGrid = el("div", "specs-grid");
       for (const [label, value] of specs) {
@@ -135,6 +135,7 @@
   function renderStoryboardAndQa(storyboard, beatSync, qa, deps = {}) {
     const el = deps.el || defaultEl;
     const buildMediaSrc = deps.buildMediaSrc || ((u) => u || "");
+    const bindMediaSource = deps.bindMediaSource || null;
     const openCarouselEntry = deps.openCarouselEntry || (() => {});
 
     const countPill = document.getElementById("storyboard-count-pill");
@@ -163,24 +164,24 @@
     const srcToIndex = new Map();
     const addCarouselItem = (label, mediaUrl, caption = "") => {
       const src = buildMediaSrc(mediaUrl);
-      if (!src) return { src: "", index: -1 };
+      if (!src) return { src: "", mediaUrl: "", index: -1 };
       if (srcToIndex.has(src)) {
         const existingIdx = srcToIndex.get(src);
         if (caption && !carouselItems[existingIdx].caption) carouselItems[existingIdx].caption = caption;
-        return { src, index: existingIdx };
+        return { src, mediaUrl, index: existingIdx };
       }
       const index = carouselItems.length;
-      carouselItems.push({ label, src, caption });
+      carouselItems.push({ label, src, mediaUrl, caption });
       srcToIndex.set(src, index);
-      return { src, index };
+      return { src, mediaUrl, index };
     };
 
     const galleryThumbs = [];
     for (const [prefix, list] of [["Sheet", storyboard?.contactSheets], ["QA", qa?.images], ["Still", storyboard?.stills]]) {
       for (const entry of list || []) {
         const label = `${prefix}: ${entry.name}`;
-        const { src, index } = addCarouselItem(label, entry.mediaUrl);
-        galleryThumbs.push({ label, src, index });
+        const { src, mediaUrl, index } = addCarouselItem(label, entry.mediaUrl);
+        galleryThumbs.push({ label, src, mediaUrl, index });
       }
     }
 
@@ -191,7 +192,11 @@
         const btn = el("button", "thumb-card");
         btn.type = "button";
         const img = el("img", "thumb-img");
-        img.src = item.src;
+        if (typeof bindMediaSource === "function" && item.mediaUrl) {
+          bindMediaSource(img, item.mediaUrl);
+        } else {
+          img.src = item.src;
+        }
         img.alt = item.label;
         img.loading = "lazy";
         btn.append(img, el("span", "thumb-caption", item.label));
@@ -217,7 +222,11 @@
           const shotCaption = s.notes ? `${shotLabel} — ${s.notes}` : shotLabel;
           const { src, index } = addCarouselItem(shotLabel, s.mediaUrl, shotCaption);
           const img = el("img", "thumb-img");
-          img.src = src;
+          if (typeof bindMediaSource === "function") {
+            bindMediaSource(img, s.mediaUrl);
+          } else {
+            img.src = src;
+          }
           img.alt = s.title;
           img.addEventListener("click", () => openCarouselEntry(index, shotLabel, src));
           card.append(img);

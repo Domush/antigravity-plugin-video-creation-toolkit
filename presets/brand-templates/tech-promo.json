@@ -43,8 +43,8 @@
     "forbiddenPhrases": []
   },
   "voiceover": {
-    "model": "0.6b",
-    "runtime": "auto",
+    "quantization": "auto",
+    "backend": "auto",
     "voiceName": "promo-crisp",
     "referenceAudio": null,
     "referenceText": null,

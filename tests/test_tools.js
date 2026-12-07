@@ -3,18 +3,26 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { VctStore } from "../lib/store.js";
+import { VctStore, VctStoreRegistry } from "../lib/store.js";
+import { PLUGIN_ROOT } from "../lib/store-schema.js";
+import { readActiveWorkspace } from "../hooks/hook-utils.js";
 import { createTools } from "../lib/tools.js";
 import { analyzeScript, extractYouTubeVideoId, parseCaptionXml } from "../lib/research.js";
 
 function createTestToolsEnv(prefix, { binaryRunner, youtubeFetcher } = {}) {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   const dbPath = path.join(tmpRoot, "vct.db");
+  const globalDbPath = path.join(tmpRoot, "global.db");
+  const env = {
+    VCT_GLOBAL_DB_PATH: globalDbPath,
+    VCT_CONFIG_PATH: path.join(tmpRoot, "vct.json"),
+    VCT_ACTIVE_WORKSPACE_FILE: path.join(tmpRoot, "active-workspace.json")
+  };
   const worktree = path.join(tmpRoot, "project");
   fs.mkdirSync(worktree, { recursive: true });
   const mediaFile = path.join(worktree, "sample.mp4");
   fs.writeFileSync(mediaFile, "dummy-media-bytes", "utf8");
-  const store = new VctStore({ dbPath, cwd: worktree });
+  const store = new VctStore({ dbPath, globalDbPath, env, cwd: worktree });
 
   const defaultBinaryRunner = async (bin, args) => {
     if (bin.includes("ffprobe")) {
@@ -59,6 +67,7 @@ function createTestToolsEnv(prefix, { binaryRunner, youtubeFetcher } = {}) {
     store,
     getCwd: () => worktree,
     getSessionId: () => "test-session",
+    env,
     binaryRunner: binaryRunner || defaultBinaryRunner,
     youtubeFetcher:
       youtubeFetcher ||
@@ -316,5 +325,106 @@ test("vct_brand & vct_storyboard - input validation and strict durationSec contr
     assert.equal(Object.hasOwn(saved.storyboard.shots[0], "duration"), false);
   } finally {
     ctx.cleanup();
+  }
+});
+
+test("createTools multiWorkspace - relative projectDir, PLUGIN_ROOT rejection, active pointer update, and global rules sharing", async () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-tools-multiws-"));
+  const activeWorkspaceFile = path.join(tmpRoot, "active-workspace.json");
+  const env = {
+    VCT_GLOBAL_DB_PATH: path.join(tmpRoot, "global.db"),
+    VCT_CONFIG_PATH: path.join(tmpRoot, "vct.json"),
+    VCT_ACTIVE_WORKSPACE_FILE: activeWorkspaceFile
+  };
+  const projA = path.join(tmpRoot, "proj-a");
+  const nestedSub = path.join(projA, "nested-sub");
+  const projB = path.join(tmpRoot, "proj-b");
+  const regularFile = path.join(tmpRoot, "not-a-dir.txt");
+  fs.mkdirSync(nestedSub, { recursive: true });
+  fs.mkdirSync(projB, { recursive: true });
+  fs.writeFileSync(regularFile, "file", "utf8");
+
+  let activeCwd = projA;
+  const registry = new VctStoreRegistry(null, { env });
+  const tools = createTools({
+    storeRegistry: registry,
+    multiWorkspace: true,
+    getCwd: () => activeCwd,
+    getSessionId: () => "multi-sess",
+    env
+  });
+
+  try {
+    // Relative projectDir resolves against getCwd() (projA), NOT process.cwd() (PLUGIN_ROOT)
+    const nestedBrand = await tools.vct_brand({
+      action: "init",
+      templateId: "creator",
+      projectDir: "nested-sub"
+    });
+    assert.equal(nestedBrand.brandPath, path.join(nestedSub, ".vct", "brand-design-system.json"));
+    assert.equal(readActiveWorkspace(env), path.resolve(nestedSub));
+
+    // Explicit projectDir updates active workspace pointer and isolates project vs global learned rules
+    await tools.vct_learn({
+      action: "add",
+      scope: "global",
+      category: "audio",
+      rule: "Keep voiceover at -16 LUFS.",
+      projectDir: projA
+    });
+    assert.equal(readActiveWorkspace(env), path.resolve(projA));
+
+    await tools.vct_learn({
+      action: "add",
+      scope: "project",
+      category: "layout",
+      rule: "ProjA-only framing rule.",
+      projectDir: projA
+    });
+
+    const listB = await tools.vct_learn({ action: "list", projectDir: projB });
+    assert.equal(readActiveWorkspace(env), path.resolve(projB));
+    assert.equal(listB.rules.length, 1);
+    assert.equal(listB.rules[0].scope, "global");
+    assert.equal(listB.rules[0].rule_text, "Keep voiceover at -16 LUFS.");
+
+    const listA = await tools.vct_learn({ action: "list", projectDir: projA });
+    assert.equal(listA.rules.length, 2);
+
+    // Negative paths: PLUGIN_ROOT, nested PLUGIN_ROOT subpath, missing/file/empty projectDir, null activeCwd
+    await assert.rejects(
+      () => tools.vct_brand({ action: "get", projectDir: PLUGIN_ROOT }),
+      /requires a valid project workspace outside the VCT plugin directory/
+    );
+    await assert.rejects(
+      () => tools.vct_brand({ action: "get", projectDir: path.join(PLUGIN_ROOT, "sidecars", "studio") }),
+      /requires a valid project workspace outside the VCT plugin directory/
+    );
+    await assert.rejects(
+      () => tools.vct_brand({ action: "get", projectDir: "   " }),
+      (err) => err instanceof TypeError && err.message.includes("projectDir must be a non-empty string")
+    );
+    await assert.rejects(
+      () => tools.vct_brand({ action: "get", projectDir: path.join(tmpRoot, "does-not-exist") }),
+      /projectDir does not exist or is not a directory/
+    );
+    await assert.rejects(
+      () => tools.vct_brand({ action: "get", projectDir: regularFile }),
+      /projectDir does not exist or is not a directory/
+    );
+
+    activeCwd = null;
+    await assert.rejects(
+      () => tools.vct_brand({ action: "get" }),
+      /requires a valid project workspace outside the VCT plugin directory/
+    );
+    activeCwd = PLUGIN_ROOT;
+    await assert.rejects(
+      () => tools.vct_status(),
+      /requires a valid project workspace outside the VCT plugin directory/
+    );
+  } finally {
+    registry.closeAll();
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
 });

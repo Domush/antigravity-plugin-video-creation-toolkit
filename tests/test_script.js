@@ -19,9 +19,15 @@ function createScriptEnv(prefix = "vct-script-") {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   const worktree = path.join(tmpRoot, "project");
   const dbPath = path.join(tmpRoot, "vct.db");
+  const globalDbPath = path.join(tmpRoot, "global.db");
+  const env = {
+    VCT_GLOBAL_DB_PATH: globalDbPath,
+    VCT_CONFIG_PATH: path.join(tmpRoot, "vct.json"),
+    VCT_ACTIVE_WORKSPACE_FILE: path.join(tmpRoot, "active-workspace.json")
+  };
   fs.mkdirSync(worktree, { recursive: true });
-  const store = new VctStore({ dbPath, cwd: worktree });
-  const tools = createTools({ store, getCwd: () => worktree, getSessionId: () => "script-test-session" });
+  const store = new VctStore({ dbPath, globalDbPath, env, cwd: worktree });
+  const tools = createTools({ store, getCwd: () => worktree, getSessionId: () => "script-test-session", env });
   return {
     tmpRoot,
     worktree,
@@ -43,8 +49,8 @@ test("vct_brand - sets script and voiceover sections, persists BRAND.md, and rej
       config: {
         script: { targetWpm: 165, detailLevel: "deep-dive", forbiddenPhrases: ["synergy", "magic bullet"] },
         voiceover: {
-          model: "0.6b",
-          runtime: "onnx",
+          quantization: "bf16",
+          backend: "vulkan",
           speed: 1.15,
           pauseBetweenSegmentsMs: 350,
           targetLufs: -14,
@@ -59,6 +65,8 @@ test("vct_brand - sets script and voiceover sections, persists BRAND.md, and rej
     assert.equal(initRes.brand.script.targetWpm, 165);
     assert.equal(initRes.brand.script.detailLevel, "deep-dive");
     assert.deepEqual(initRes.brand.script.forbiddenPhrases, ["synergy", "magic bullet"]);
+    assert.equal(initRes.brand.voiceover.quantization, "bf16");
+    assert.equal(initRes.brand.voiceover.backend, "vulkan");
     assert.equal(initRes.brand.voiceover.speed, 1.15);
     assert.equal(initRes.brand.voiceover.pauseBetweenSegmentsMs, 350);
     assert.equal(initRes.brand.voiceover.targetLufs, -14);
@@ -92,7 +100,9 @@ test("vct_brand - sets script and voiceover sections, persists BRAND.md, and rej
       [{ voiceover: { targetLufs: -60.1 } }, /targetLufs must be a finite number between -60 and 0/],
       [{ voiceover: { targetLufs: 0.1 } }, /targetLufs must be a finite number between -60 and 0/],
       [{ script: { detailLevel: "ultra" } }, /detailLevel must be one of/],
-      [{ voiceover: { pauseBetweenSegmentsMs: -1 } }, /pauseBetweenSegmentsMs must be an integer between 0 and 10000/]
+      [{ voiceover: { pauseBetweenSegmentsMs: -1 } }, /pauseBetweenSegmentsMs must be an integer between 0 and 10000/],
+      [{ voiceover: { quantization: "fp32" } }, /quantization must be one of: auto, q8_0, bf16/],
+      [{ voiceover: { backend: "cuda" } }, /backend must be one of: auto, vulkan, cpu, metal/]
     ];
     for (const [config, pattern] of invalidCases) {
       await assert.rejects(() => ctx.tools.vct_brand({ action: "set", config }), { name: "TypeError", message: pattern });
@@ -110,7 +120,7 @@ test("vct_script get - returns null script with brand instructions and filtered 
       templateId: "creator",
       config: {
         script: { targetWpm: 145, detailLevel: "concise", forbiddenPhrases: ["buzzword"] },
-        voiceover: { model: "0.1b", runtime: "onnx", speed: 1.05 }
+        voiceover: { quantization: "q8_0", backend: "cpu", speed: 1.05 }
       }
     });
     await ctx.tools.vct_learn({ action: "add", scope: "project", category: "script", rule: "Open directly with a concrete metric." });
@@ -124,7 +134,8 @@ test("vct_script get - returns null script with brand instructions and filtered 
     assert.equal(res.updatedAt, null);
     assert.equal(res.brandScript.targetWpm, 145);
     assert.deepEqual(res.brandScript.forbiddenPhrases, ["buzzword"]);
-    assert.equal(res.brandVoiceover.model, "0.1b");
+    assert.equal(res.brandVoiceover.quantization, "q8_0");
+    assert.equal(res.brandVoiceover.backend, "cpu");
     assert.equal(res.learnedRules.length, 2);
     assert.equal(res.scriptRules.length, 1);
     assert.equal(res.scriptRules[0].category, "script");
@@ -348,11 +359,13 @@ test("lib/script.js and lib/research.js - hashing, stale retention, and forbidde
     computeSegmentTextHash(seg)
   );
 
-  const c1 = computeSegmentHash(seg, { model: "0.6b", speed: 1.0 });
-  const c2 = computeSegmentHash(seg, { model: "0.1b", speed: 1.0 });
-  const c3 = computeSegmentHash(seg, { model: "0.6b", speed: 1.25 });
+  const c1 = computeSegmentHash(seg, { quantization: "bf16", backend: "vulkan", speed: 1.0 });
+  const c2 = computeSegmentHash(seg, { quantization: "q8_0", backend: "vulkan", speed: 1.0 });
+  const c3 = computeSegmentHash(seg, { quantization: "bf16", backend: "cpu", speed: 1.0 });
+  const c4 = computeSegmentHash(seg, { quantization: "bf16", backend: "vulkan", speed: 1.25 });
   assert.notEqual(c1, c2);
   assert.notEqual(c1, c3);
+  assert.notEqual(c1, c4);
 
   const initialDoc = buildScriptDocument({ segments: [{ id: "s1", title: "One", text: "Start fresh." }] });
   const freshExisting = { ...initialDoc, segments: initialDoc.segments.map((s) => markSegmentStale(s, { stale: false })) };

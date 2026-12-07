@@ -19,12 +19,7 @@ function createStubDoctorReport({ ffmpegOk = true, blenderOk = false } = {}) {
       node: { ok: true, version: process.version },
       ffmpeg: ffmpegOk ? { ok: true, output: "ffmpeg version 7.0" } : { ok: false, error: "not found in PATH" },
       ffprobe: ffmpegOk ? { ok: true, output: "ffprobe version 7.0" } : { ok: false, error: "not found in PATH" },
-      python: {
-        ok: true,
-        command: "python",
-        output: "Python 3.12.1",
-        modules: { faster_whisper: true, whisper: false, librosa: true, yt_dlp: true, cv2: true, PIL: true }
-      },
+      python: { ok: true, command: "python", output: "Python 3.12.1", modules: { faster_whisper: true, whisper: false, librosa: true, yt_dlp: true, cv2: true, PIL: true } },
       hyperframes: { ok: true, output: "0.9.0" },
       remotion: { ok: false, error: "not found" },
       browser: { ok: true, path: "/usr/bin/chromium" },
@@ -48,17 +43,12 @@ test("sidecar manifest, static UI assets, line limits, and zero-innerHTML checks
   assert.equal(manifest.ui_config?.views?.[0]?.path, "/");
 
   const filesToCheck = [
-    path.join(REPO_ROOT, "lib", "studio-media.js"),
-    path.join(REPO_ROOT, "lib", "studio-script.js"),
-    path.join(REPO_ROOT, "lib", "studio-state.js"),
-    path.join(REPO_ROOT, "sidecars", "studio", "server.mjs"),
-    path.join(REPO_ROOT, "sidecars", "studio", "index.html"),
-    path.join(REPO_ROOT, "sidecars", "studio", "styles.css"),
-    path.join(REPO_ROOT, "sidecars", "studio", "overview-view.js"),
-    path.join(REPO_ROOT, "sidecars", "studio", "jobs-view.js"),
-    path.join(REPO_ROOT, "sidecars", "studio", "script-view.js"),
-    path.join(REPO_ROOT, "sidecars", "studio", "app.js")
-  ];
+    ["lib", "studio-media.js"], ["lib", "studio-script.js"], ["lib", "studio-state.js"],
+    ["sidecars", "studio", "server.mjs"], ["sidecars", "studio", "handlers.mjs"],
+    ["sidecars", "studio", "index.html"], ["sidecars", "studio", "styles.css"],
+    ["sidecars", "studio", "overview-view.js"], ["sidecars", "studio", "jobs-view.js"],
+    ["sidecars", "studio", "script-view.js"], ["sidecars", "studio", "app.js"]
+  ].map((parts) => path.join(REPO_ROOT, ...parts));
   for (const filePath of filesToCheck) {
     const content = fs.readFileSync(filePath, "utf8");
     const lineCount = content.split(/\r?\n/).length;
@@ -85,7 +75,8 @@ test("collectStudioState - aggregates workspace state and escapes regex metachar
     }
     fs.mkdirSync(path.join(workspace, "renders"), { recursive: true });
 
-    store = new VctStore({ cwd: workspace, dbPath });
+    const env = { VCT_GLOBAL_DB_PATH: path.join(tmpRoot, "global.db"), VCT_CONFIG_PATH: path.join(tmpRoot, "vct.json"), VCT_ACTIVE_WORKSPACE_FILE: path.join(tmpRoot, "active-workspace.json") };
+    store = new VctStore({ cwd: workspace, dbPath, globalDbPath: env.VCT_GLOBAL_DB_PATH, env });
     const report = createStubDoctorReport({ ffmpegOk: true, blenderOk: false });
     store.setRuntimeCache(DOCTOR_CACHE_KEY, summarizeDoctorReport(report), { ttlMs: DOCTOR_CACHE_TTL_MS });
 
@@ -131,6 +122,7 @@ test("collectStudioState - aggregates workspace state and escapes regex metachar
     const state = await collectStudioState({
       store,
       cwd: workspace,
+      env,
       doctorRunner: async () => {
         doctorCalls += 1;
         return report;
@@ -159,7 +151,7 @@ test("collectStudioState - aggregates workspace state and escapes regex metachar
     for (const [key, relPath, mediaUrl, isVideo, errMsg] of [
       [".vct/renders/main_smoke.mp4", ".vct/renders/main_smoke.mp4", "/api/media?path=renders%2Fmain_smoke.mp4", true, null],
       [".vct/renders/missing_smoke.mp4", ".vct/renders/missing_smoke.mp4", null, false, "ffmpeg exited with code 1"],
-      ["renders/outside_vct.mp4", "renders/outside_vct.mp4", null, false, null],
+      ["renders/outside_vct.mp4", "renders/outside_vct.mp4", "/api/media?path=renders%2Foutside_vct.mp4", true, null],
       [externalRenderPath, externalRenderPath.replace(/\\/g, "/"), null, false, null]
     ]) {
       const job = byOut.get(key);
@@ -197,24 +189,31 @@ test("resolveSafeMediaFile - enforces .vct containment, extension allowlist, and
     const outsideMp4 = path.join(outsideDir, "secret.mp4");
     const siblingPng = path.join(siblingVct, "sneaky.png");
     const siblingMp4 = path.join(siblingVct, "sneaky.mp4");
+    const rootRenderDir = path.join(workspace, "renders");
+    fs.mkdirSync(rootRenderDir, { recursive: true });
+    const rootRenderMp4 = path.join(rootRenderDir, "final_out.mp4");
     for (const imgPath of [validPng, validWebp, validGif, outsidePng, siblingPng]) fs.writeFileSync(imgPath, makeMinimalPngBuffer());
-    for (const vidPath of [validMp4, validWebm, validMov, outsideMp4, siblingMp4]) fs.writeFileSync(vidPath, "video-bytes", "utf8");
+    for (const vidPath of [validMp4, validWebm, validMov, rootRenderMp4, outsideMp4, siblingMp4]) fs.writeFileSync(vidPath, "video-bytes", "utf8");
     fs.writeFileSync(path.join(vctDir, "xss.svg"), "<svg></svg>", "utf8");
 
-    for (const [reqPath, expectedType, expectedVideo, expectedRel] of [
-      ["storyboard_stills/shot_1.png", "image/png", false, "storyboard_stills/shot_1.png"],
-      [".vct/qa_strip.webp", "image/webp", false, "qa_strip.webp"],
-      ["renders/clip.mp4", "video/mp4", true, "renders/clip.mp4"],
-      [".vct/renders/clip.webm", "video/webm", true, "renders/clip.webm"],
-      ["renders/clip.mov", "video/quicktime", true, "renders/clip.mov"],
-      ["renders/anim.gif", "image/gif", false, "renders/anim.gif"],
-      [validPng, "image/png", false, "storyboard_stills/shot_1.png"],
-      [validMp4, "video/mp4", true, "renders/clip.mp4"]
+    for (const [reqPath, expectedType, expectedVideo, expectedRel, expectedInVct] of [
+      ["storyboard_stills/shot_1.png", "image/png", false, "storyboard_stills/shot_1.png", true],
+      [".vct/qa_strip.webp", "image/webp", false, "qa_strip.webp", true],
+      ["renders/clip.mp4", "video/mp4", true, "renders/clip.mp4", true],
+      [".vct/renders/clip.webm", "video/webm", true, "renders/clip.webm", true],
+      ["renders/clip.mov", "video/quicktime", true, "renders/clip.mov", true],
+      ["renders/anim.gif", "image/gif", false, "renders/anim.gif", true],
+      ["renders/final_out.mp4", "video/mp4", true, "renders/final_out.mp4", false],
+      ["./renders/final_out.mp4", "video/mp4", true, "renders/final_out.mp4", false],
+      [rootRenderMp4, "video/mp4", true, "renders/final_out.mp4", false],
+      [validPng, "image/png", false, "storyboard_stills/shot_1.png", true],
+      [validMp4, "video/mp4", true, "renders/clip.mp4", true]
     ]) {
       const resolved = resolveSafeMediaFile(workspace, reqPath);
       assert.equal(resolved.contentType, expectedType);
       assert.equal(resolved.isVideo, expectedVideo);
       assert.equal(resolved.relativePath, expectedRel);
+      assert.equal(resolved.inVctDir, expectedInVct);
     }
 
     for (const badPath of [
@@ -235,15 +234,17 @@ test("resolveSafeMediaFile - enforces .vct containment, extension allowlist, and
     }
 
     const escapeLink = path.join(vctDir, "escape_dir");
+    const rootEscapeLink = path.join(workspace, "root_escape");
     let linkCreated = false;
     try {
       fs.symlinkSync(outsideDir, escapeLink, process.platform === "win32" ? "junction" : "dir");
+      fs.symlinkSync(outsideDir, rootEscapeLink, process.platform === "win32" ? "junction" : "dir");
       linkCreated = true;
     } catch {
       // OS policy prevents symlink/junction creation
     }
     if (linkCreated) {
-      for (const linkEscape of ["escape_dir/secret.png", "escape_dir/secret.mp4"]) {
+      for (const linkEscape of ["escape_dir/secret.png", "escape_dir/secret.mp4", "root_escape/secret.mp4"]) {
         assert.throws(() => resolveSafeMediaFile(workspace, linkEscape), (err) => err instanceof MediaSecurityError && err.statusCode === 403);
       }
     }
@@ -292,7 +293,8 @@ test("startStudioServer - standalone routes, error paths, and store cleanup on l
     fs.writeFileSync(path.join(vctDir, "renders", "clip.mp4"), mp4Bytes);
     fs.writeFileSync(path.join(workspace, "outside.png"), pngBytes);
 
-    store = new VctStore({ cwd: workspace, dbPath });
+    const env = { VCT_GLOBAL_DB_PATH: path.join(tmpRoot, "global.db"), VCT_CONFIG_PATH: path.join(tmpRoot, "vct.json"), VCT_ACTIVE_WORKSPACE_FILE: path.join(tmpRoot, "active-workspace.json") };
+    store = new VctStore({ cwd: workspace, dbPath, globalDbPath: env.VCT_GLOBAL_DB_PATH, env });
     let probeCalls = 0;
     let shouldFailDoctor = false;
     serverHandle = await startStudioServer({
@@ -301,6 +303,7 @@ test("startStudioServer - standalone routes, error paths, and store cleanup on l
       port: 0,
       lockWorkspace: false,
       forceStandalone: true,
+      env,
       doctorRunner: async () => {
         probeCalls += 1;
         if (shouldFailDoctor) throw new Error("Simulated doctor failure");
@@ -409,7 +412,7 @@ test("startStudioServer - standalone routes, error paths, and store cleanup on l
     const occupiedPort = blocker.address().port;
     process.env.VCT_DB_PATH = path.join(tmpRoot, "owned-fail.db");
     await assert.rejects(
-      () => startStudioServer({ cwd: workspace, port: occupiedPort, forceStandalone: true }),
+      () => startStudioServer({ cwd: workspace, port: occupiedPort, forceStandalone: true, env }),
       /EADDRINUSE/
     );
   } finally {
@@ -444,11 +447,13 @@ test("startStudioServer - sidecar_sdk mode serves pages, token-protected POST, a
     process.env.ANTIGRAVITY_SIDECAR_WEB_PORT = "0";
     process.env.ANTIGRAVITY_SIDECAR_UI_TOKEN = "ui-secret";
 
-    store = new VctStore({ cwd: workspace, dbPath });
+    const isoEnv = { ...process.env, VCT_GLOBAL_DB_PATH: path.join(tmpRoot, "global.db"), VCT_CONFIG_PATH: path.join(tmpRoot, "vct.json"), VCT_ACTIVE_WORKSPACE_FILE: path.join(tmpRoot, "active-workspace.json") };
+    store = new VctStore({ cwd: workspace, dbPath, globalDbPath: isoEnv.VCT_GLOBAL_DB_PATH, env: isoEnv });
     serverHandle = await startStudioServer({
       cwd: workspace,
       store,
       lockWorkspace: false,
+      env: isoEnv,
       doctorRunner: async () => createStubDoctorReport({ ffmpegOk: true, blenderOk: true })
     });
 

@@ -31,9 +31,29 @@
     return `${(n / 1000).toFixed(1)}s`;
   }
 
+  const mediaBlobCache = new Map();
+  const mediaBlobUrls = new Map();
+
+  function getSidecarToken() {
+    const injected =
+      typeof window.__ANTIGRAVITY_SIDECAR_CONFIG__ === "object" &&
+      window.__ANTIGRAVITY_SIDECAR_CONFIG__ !== null
+        ? window.__ANTIGRAVITY_SIDECAR_CONFIG__
+        : null;
+    if (injected && typeof injected.token === "string" && injected.token) {
+      return injected.token;
+    }
+    const rawSearch =
+      typeof window.__ANTIGRAVITY_SIDECAR_SEARCH__ === "string" && window.__ANTIGRAVITY_SIDECAR_SEARCH__
+        ? window.__ANTIGRAVITY_SIDECAR_SEARCH__
+        : window.location.search || "";
+    const search = rawSearch && !rawSearch.startsWith("?") ? `?${rawSearch}` : rawSearch;
+    return new URLSearchParams(search).get("token");
+  }
+
   function buildUrl(basePath, extraParams = {}) {
     const baseOrigin =
-      window.location.origin && window.location.origin !== "null"
+      window.location.origin && window.location.origin !== "null" && window.location.protocol !== "blob:"
         ? window.location.origin
         : "http://127.0.0.1";
     const url = new URL(basePath, baseOrigin);
@@ -45,8 +65,7 @@
         url.searchParams.set(k, String(v));
       }
     }
-    const pageParams = new URLSearchParams(window.location.search);
-    const token = pageParams.get("token");
+    const token = getSidecarToken();
     if (token && !url.searchParams.has("token")) {
       url.searchParams.set("token", token);
     }
@@ -55,14 +74,105 @@
 
   function buildMediaSrc(mediaUrl) {
     if (!mediaUrl || typeof mediaUrl !== "string") return "";
-    if (!activeWorkspaceUri) return mediaUrl;
-    const sep = mediaUrl.includes("?") ? "&" : "?";
-    return `${mediaUrl}${sep}workspace=${encodeURIComponent(activeWorkspaceUri)}`;
+    const baseOrigin =
+      window.location.origin && window.location.origin !== "null" && window.location.protocol !== "blob:"
+        ? window.location.origin
+        : "http://127.0.0.1";
+    const url = new URL(mediaUrl, baseOrigin);
+    if (activeWorkspaceUri && !url.searchParams.has("workspace")) {
+      url.searchParams.set("workspace", activeWorkspaceUri);
+    }
+    const token = getSidecarToken();
+    if (token && !url.searchParams.has("token")) {
+      url.searchParams.set("token", token);
+    }
+    return url.pathname + url.search;
+  }
+
+  function shouldUseAuthenticatedBlobMedia() {
+    return window.location.protocol === "blob:" || Boolean(window.sidecar && typeof window.sidecar.fetch === "function");
+  }
+
+  async function resolveMediaObjectUrl(mediaSrc) {
+    if (!mediaSrc) return "";
+    if (!shouldUseAuthenticatedBlobMedia()) return mediaSrc;
+    if (mediaBlobUrls.has(mediaSrc)) return mediaBlobUrls.get(mediaSrc);
+    if (mediaBlobCache.has(mediaSrc)) return mediaBlobCache.get(mediaSrc);
+
+    const promise = (async () => {
+      const res = await apiFetch(mediaSrc, { method: "GET" });
+      if (!res.ok) {
+        throw new Error(`Media HTTP ${res.status}`);
+      }
+      const blob = await res.blob();
+      const objUrl = URL.createObjectURL(blob);
+      mediaBlobUrls.set(mediaSrc, objUrl);
+      return objUrl;
+    })().catch((err) => {
+      mediaBlobCache.delete(mediaSrc);
+      throw err;
+    });
+
+    mediaBlobCache.set(mediaSrc, promise);
+    return promise;
+  }
+
+  function bindMediaSource(mediaEl, mediaUrl, { autoplay = false } = {}) {
+    if (!mediaEl) return;
+    if (!mediaUrl || typeof mediaUrl !== "string") {
+      delete mediaEl.dataset.vctMediaSrc;
+      mediaEl.removeAttribute("src");
+      if (typeof mediaEl.load === "function") mediaEl.load();
+      return;
+    }
+
+    const fullSrc = buildMediaSrc(mediaUrl);
+    if (mediaEl.dataset.vctMediaSrc === fullSrc && mediaEl.getAttribute("src")) {
+      if (autoplay && typeof mediaEl.play === "function") {
+        mediaEl.play().catch(() => {});
+      }
+      return;
+    }
+
+    mediaEl.dataset.vctMediaSrc = fullSrc;
+    if (!shouldUseAuthenticatedBlobMedia()) {
+      mediaEl.src = fullSrc;
+      if (autoplay && typeof mediaEl.play === "function") {
+        mediaEl.play().catch(() => {});
+      }
+      return;
+    }
+
+    resolveMediaObjectUrl(fullSrc)
+      .then((objUrl) => {
+        if (mediaEl.dataset.vctMediaSrc !== fullSrc) return;
+        mediaEl.src = objUrl;
+        if (autoplay && typeof mediaEl.play === "function") {
+          mediaEl.play().catch(() => {});
+        }
+      })
+      .catch(() => {
+        // Fallback to direct tokenized src if blob fetch fails
+        if (mediaEl.dataset.vctMediaSrc === fullSrc) {
+          mediaEl.src = fullSrc;
+        }
+      });
+  }
+
+  function revokeCachedMediaBlobs() {
+    for (const objUrl of mediaBlobUrls.values()) {
+      try {
+        URL.revokeObjectURL(objUrl);
+      } catch {
+        // Ignore revoke errors
+      }
+    }
+    mediaBlobUrls.clear();
+    mediaBlobCache.clear();
   }
 
   async function apiFetch(path, options = {}) {
-    const pageParams = new URLSearchParams(window.location.search);
-    const token = pageParams.get("token");
+    const token = getSidecarToken();
     const headers = new Headers(options.headers || {});
     if (token && !headers.has("X-Sidecar-Token")) {
       headers.set("X-Sidecar-Token", token);
@@ -101,15 +211,24 @@
 
     if (verEl) verEl.textContent = `v${state.version || "--"}`;
     if (wsEl) {
-      wsEl.textContent = state.workspace?.path || "--";
-      wsEl.title = state.workspace?.path || "";
+      if (state.workspaceMissing) {
+        wsEl.textContent = "Waiting for a project workspace...";
+        wsEl.title = "Open a project workspace or run a vct_* tool to activate Studio.";
+      } else {
+        wsEl.textContent = state.workspace?.path || "--";
+        wsEl.title = state.workspace?.path || "";
+      }
     }
     if (engEl) {
-      engEl.textContent = `Engine: ${state.workspace?.activeEngine || "--"}`;
+      engEl.textContent = state.workspaceMissing ? "Engine: --" : `Engine: ${state.workspace?.activeEngine || "--"}`;
     }
     if (updateStatus) {
-      const ts = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-      setStatusText(`Updated ${ts}`);
+      if (state.workspaceMissing) {
+        setStatusText("Waiting for workspace");
+      } else {
+        const ts = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        setStatusText(`Updated ${ts}`);
+      }
     }
   }
 
@@ -125,6 +244,7 @@
     window.VctStudioOverview?.renderStoryboardAndQa?.(storyboard, beatSync, qa, {
       el,
       buildMediaSrc,
+      bindMediaSource,
       openCarouselEntry
     });
   }
@@ -132,7 +252,7 @@
   function renderScriptAndVoiceover(brandSystem, script, voiceover) {
     window.VctStudioScript?.renderScriptAndVoiceover?.(
       { brandSystem, script, voiceover },
-      { el, buildMediaSrc }
+      { el, buildMediaSrc, bindMediaSource }
     );
   }
 
@@ -141,6 +261,8 @@
       el,
       formatDuration,
       buildMediaSrc,
+      bindMediaSource,
+      resolveMediaObjectUrl,
       openLightbox
     });
   }
@@ -253,11 +375,28 @@
     }
   }
 
+  function extractWorkspaceUri(payload) {
+    const candidate = Array.isArray(payload) ? payload[0] : payload;
+    if (typeof candidate === "string") {
+      const trimmed = candidate.trim();
+      return trimmed.length > 0 ? trimmed : null;
+    }
+    if (candidate && typeof candidate === "object") {
+      const raw = candidate.uri ?? candidate.path ?? candidate.fsPath ?? candidate.workspaceRoot;
+      if (typeof raw === "string") {
+        const trimmed = raw.trim();
+        return trimmed.length > 0 ? trimmed : null;
+      }
+    }
+    return null;
+  }
+
   function handleWorkspaceChange(uris) {
     if (!initialized) return;
-    const nextUri = Array.isArray(uris) && uris.length > 0 && typeof uris[0] === "string" && uris[0].length > 0
-      ? uris[0]
-      : null;
+    const nextUri = extractWorkspaceUri(uris);
+    if (!nextUri) {
+      return;
+    }
     if (nextUri !== activeWorkspaceUri) {
       activeWorkspaceUri = nextUri;
       stateGeneration += 1;
@@ -266,6 +405,7 @@
       window.VctStudioJobs?.closeVideoPreview?.();
       window.VctStudioScript?.resetAudioState?.();
       window.VctStudioLightbox?.close?.();
+      revokeCachedMediaBlobs();
       refreshState(false, { queueIfBusy: true });
     }
   }
@@ -319,7 +459,7 @@
     document.getElementById("refresh-btn")?.addEventListener("click", onRefreshClick);
     document.getElementById("doctor-btn")?.addEventListener("click", runDoctorRefresh);
     document.getElementById("toggle-hints-btn")?.addEventListener("click", onToggleHintsClick);
-    window.VctStudioLightbox?.init?.();
+    window.VctStudioLightbox?.init?.({ bindMediaSource });
 
     if (!workspaceListenerBound && window.sidecar && typeof window.sidecar.onWorkspaceChange === "function") {
       const maybeUnsub = window.sidecar.onWorkspaceChange(handleWorkspaceChange);

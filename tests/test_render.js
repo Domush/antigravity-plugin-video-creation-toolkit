@@ -49,7 +49,8 @@ function createRenderTestEnv(prefix, { doctorReport, binaryRunner, nodeRunner, b
     }
   }
 
-  const store = new VctStore({ dbPath, cwd: worktree });
+  const env = { VCT_GLOBAL_DB_PATH: path.join(tmpRoot, "global.db"), VCT_CONFIG_PATH: path.join(tmpRoot, "vct.json"), VCT_ACTIVE_WORKSPACE_FILE: path.join(tmpRoot, "active-workspace.json") };
+  const store = new VctStore({ dbPath, globalDbPath: env.VCT_GLOBAL_DB_PATH, env, cwd: worktree });
   const defaultReport = doctorReport || {
     runtimes: {
       node: { ok: true },
@@ -69,6 +70,7 @@ function createRenderTestEnv(prefix, { doctorReport, binaryRunner, nodeRunner, b
     store,
     getCwd: () => worktree,
     getSessionId: () => "render-test-session",
+    env,
     doctorRunner: async () => defaultReport,
     browserFinder: browserFinder || (() => "/mock/chrome"),
     binaryRunner:

@@ -8,14 +8,45 @@ import {
   loadConfig,
   readJsonObjectStrict,
   resolveGlobalConfigPath,
-  resolveProjectConfigPath
+  resolveProjectConfigPath,
+  resolveTtsBinDir,
+  resolveTtsCacheDir
 } from "../lib/config.js";
+
+test("resolveGlobalConfigPath - uses VCT_CONFIG_PATH or ~/.vct/vct.json and stays decoupled from project dbPath", () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-cfg-global-"));
+  try {
+    const customCfg = path.join(tmpRoot, "custom", "vct.json");
+    assert.equal(resolveGlobalConfigPath({ VCT_CONFIG_PATH: customCfg }), path.resolve(customCfg));
+    assert.equal(resolveGlobalConfigPath({ VCT_CONFIG_PATH: `  ${customCfg}  ` }), path.resolve(customCfg));
+
+    const defaultPath = resolveGlobalConfigPath({});
+    assert.equal(defaultPath, path.join(os.homedir(), ".vct", "vct.json"));
+
+    // Passing a project directory with .vct/vct.db must never hijack global config path
+    const projectDir = path.join(tmpRoot, "project-with-db");
+    const projectVctDir = path.join(projectDir, ".vct");
+    fs.mkdirSync(projectVctDir, { recursive: true });
+    fs.writeFileSync(path.join(projectVctDir, "vct.db"), "sqlite-placeholder", "utf8");
+
+    const isolatedGlobal = path.join(tmpRoot, "user-global", "vct.json");
+    const cfg = loadConfig({
+      cwd: projectDir,
+      createGlobalIfMissing: true,
+      env: { VCT_CONFIG_PATH: isolatedGlobal }
+    });
+    assert.equal(cfg._sources.globalPath, isolatedGlobal);
+    assert.equal(fs.existsSync(isolatedGlobal), true);
+    assert.equal(fs.existsSync(path.join(projectVctDir, "vct.json")), false);
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
 
 test("loadConfig - applies layered precedence defaults < global < project < env", () => {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-cfg-"));
   try {
-    const dbPath = path.join(tmpRoot, "global", "vct.db");
-    const globalCfgPath = resolveGlobalConfigPath({}, dbPath);
+    const globalCfgPath = path.join(tmpRoot, "global", "vct.json");
     const projectDir = path.join(tmpRoot, "project");
     const projectCfgPath = resolveProjectConfigPath(projectDir);
 
@@ -26,7 +57,9 @@ test("loadConfig - applies layered precedence defaults < global < project < env"
         defaultFps: 60,
         defaultEngine: "remotion",
         whisperModel: "small",
-        requireStoryboardGate: false
+        requireStoryboardGate: false,
+        ttsBackend: "vulkan",
+        ttsQuantization: "bf16"
       }),
       "utf8"
     );
@@ -36,15 +69,16 @@ test("loadConfig - applies layered precedence defaults < global < project < env"
       projectCfgPath,
       JSON.stringify({
         defaultFps: 24,
-        defaultResolution: "3840x2160"
+        defaultResolution: "3840x2160",
+        ttsQuantization: "q8_0"
       }),
       "utf8"
     );
 
     const cfg = loadConfig({
       cwd: projectDir,
-      dbPath,
       env: {
+        VCT_CONFIG_PATH: globalCfgPath,
         VCT_DEFAULT_FPS: "30",
         VCT_SMOKE_TEST_SECONDS: "12"
       }
@@ -56,6 +90,10 @@ test("loadConfig - applies layered precedence defaults < global < project < env"
     assert.equal(cfg.whisperModel, "small");
     assert.equal(cfg.requireStoryboardGate, false);
     assert.equal(cfg.smokeTestSeconds, 12);
+    assert.equal(cfg.ttsBackend, "vulkan");
+    assert.equal(cfg.ttsQuantization, "q8_0");
+    assert.equal(cfg._sources.globalPath, globalCfgPath);
+    assert.equal(cfg._sources.projectPath, projectCfgPath);
     assert.equal(cfg._sources.globalLoaded, true);
     assert.equal(cfg._sources.projectLoaded, true);
   } finally {
@@ -66,51 +104,87 @@ test("loadConfig - applies layered precedence defaults < global < project < env"
 test("loadConfig - creates global vct.json when requested and ignores invalid overrides", () => {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-cfg-init-"));
   try {
-    const dbPath = path.join(tmpRoot, "state", "vct.db");
+    const globalCfgPath = path.join(tmpRoot, "state", "vct.json");
     const cfg = loadConfig({
       cwd: tmpRoot,
-      dbPath,
       createGlobalIfMissing: true,
       env: {
+        VCT_CONFIG_PATH: globalCfgPath,
         VCT_DEFAULT_RESOLUTION: "invalid",
         VCT_DEFAULT_ENGINE: "unknown-engine",
-        VCT_DEFAULT_FPS: "-5"
+        VCT_DEFAULT_FPS: "-5",
+        VCT_TTS_BACKEND: "cuda",
+        VCT_TTS_QUANTIZATION: "fp16",
+        VCT_TTS_MODE: "grpc"
       }
     });
 
-    const expectedGlobal = path.join(tmpRoot, "state", "vct.json");
-    assert.equal(fs.existsSync(expectedGlobal), true);
+    assert.equal(fs.existsSync(globalCfgPath), true);
     assert.equal(cfg.defaultResolution, DEFAULT_CONFIG.defaultResolution);
     assert.equal(cfg.defaultEngine, DEFAULT_CONFIG.defaultEngine);
     assert.equal(cfg.defaultFps, DEFAULT_CONFIG.defaultFps);
     assert.equal(cfg.verticalAspect, "1080x1920");
     assert.equal(cfg.smokeTestSeconds, 10);
+    assert.equal(cfg.ttsBackend, "auto");
+    assert.equal(cfg.ttsQuantization, "auto");
+    assert.equal(cfg.ttsMode, "managed_http");
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
 });
 
-test("loadConfig - exposes verticalAspect and smokeTestSeconds defaults and env overrides", () => {
+test("loadConfig - exposes Higgs Audio v3 & media defaults, env overrides, and TTS dir resolvers", () => {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-cfg-defaults-"));
   try {
-    const dbPath = path.join(tmpRoot, "vct.db");
+    const globalCfgPath = path.join(tmpRoot, "global-vct.json");
     assert.equal(DEFAULT_CONFIG.verticalAspect, "1080x1920");
     assert.equal(DEFAULT_CONFIG.smokeTestSeconds, 10);
+    assert.equal(DEFAULT_CONFIG.ttsQuantization, "auto");
+    assert.equal(DEFAULT_CONFIG.ttsBackend, "auto");
+    assert.equal(DEFAULT_CONFIG.ttsMode, "managed_http");
+    assert.equal(DEFAULT_CONFIG.ttsIdleTimeoutMs, 300000);
+    assert.equal(DEFAULT_CONFIG.ttsAutoStopAfterRender, true);
 
-    const cfgDefault = loadConfig({ cwd: tmpRoot, dbPath, env: {} });
+    const cfgDefault = loadConfig({ cwd: tmpRoot, env: { VCT_CONFIG_PATH: globalCfgPath } });
     assert.equal(cfgDefault.verticalAspect, "1080x1920");
     assert.equal(cfgDefault.smokeTestSeconds, 10);
+    assert.equal(cfgDefault.ttsQuantization, "auto");
+    assert.equal(cfgDefault.ttsBackend, "auto");
 
+    const customBin = path.join(tmpRoot, "audiocpp");
+    const customCache = path.join(tmpRoot, "higgs-gguf");
     const cfgOverride = loadConfig({
       cwd: tmpRoot,
-      dbPath,
-      env: { VCT_VERTICAL_ASPECT: "720x1280", VCT_SMOKE_TEST_SECONDS: "0", VCT_TTS_IDLE_TIMEOUT_MS: "0" }
+      env: {
+        VCT_CONFIG_PATH: globalCfgPath,
+        VCT_VERTICAL_ASPECT: "720x1280",
+        VCT_SMOKE_TEST_SECONDS: "0",
+        VCT_TTS_IDLE_TIMEOUT_MS: "0",
+        VCT_TTS_BACKEND: "metal",
+        VCT_TTS_QUANTIZATION: "bf16",
+        VCT_TTS_MODE: "oneshot",
+        VCT_AUDIOCPP_DIR: customBin,
+        VCT_TTS_CACHE_DIR: customCache
+      }
     });
     assert.equal(cfgOverride.verticalAspect, "720x1280");
     // smokeTestSeconds requires a positive integer (> 0), so "0" is ignored and default 10 remains
     assert.equal(cfgOverride.smokeTestSeconds, 10);
     // ttsIdleTimeoutMs allows 0 to disable idle auto-shutdown
     assert.equal(cfgOverride.ttsIdleTimeoutMs, 0);
+    assert.equal(cfgOverride.ttsBackend, "metal");
+    assert.equal(cfgOverride.ttsQuantization, "bf16");
+    assert.equal(cfgOverride.ttsMode, "oneshot");
+    assert.equal(cfgOverride.ttsBinDir, customBin);
+    assert.equal(cfgOverride.ttsCacheDir, customCache);
+
+    assert.equal(resolveTtsBinDir({ ttsBinDir: customBin }, {}), path.resolve(customBin));
+    assert.equal(resolveTtsBinDir({}, { VCT_AUDIOCPP_DIR: customBin }), path.resolve(customBin));
+    assert.equal(resolveTtsBinDir({}, {}), path.join(os.homedir(), ".vct", "engines", "audio.cpp"));
+
+    assert.equal(resolveTtsCacheDir({ ttsCacheDir: customCache }, {}), path.resolve(customCache));
+    assert.equal(resolveTtsCacheDir({}, { VCT_TTS_CACHE_DIR: customCache }), path.resolve(customCache));
+    assert.equal(resolveTtsCacheDir({}, {}), path.join(os.homedir(), ".vct", "models", "higgs-audio-v3"));
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
@@ -119,8 +193,7 @@ test("loadConfig - exposes verticalAspect and smokeTestSeconds defaults and env 
 test("loadConfig - emits warnings in _sources.warnings for malformed or non-object config files", () => {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-cfg-warn-"));
   try {
-    const dbPath = path.join(tmpRoot, "state", "vct.db");
-    const globalCfgPath = resolveGlobalConfigPath({}, dbPath);
+    const globalCfgPath = path.join(tmpRoot, "state", "vct.json");
     const projectDir = path.join(tmpRoot, "project");
     const projectCfgPath = resolveProjectConfigPath(projectDir);
 
@@ -129,7 +202,7 @@ test("loadConfig - emits warnings in _sources.warnings for malformed or non-obje
     fs.mkdirSync(path.dirname(projectCfgPath), { recursive: true });
     fs.writeFileSync(projectCfgPath, JSON.stringify(["array-not-object"]), "utf8");
 
-    const cfg = loadConfig({ cwd: projectDir, dbPath, env: {} });
+    const cfg = loadConfig({ cwd: projectDir, env: { VCT_CONFIG_PATH: globalCfgPath } });
     assert.equal(cfg._sources.globalLoaded, false);
     assert.equal(cfg._sources.projectLoaded, false);
     assert.equal(cfg._sources.warnings.length, 2);

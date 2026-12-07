@@ -4,10 +4,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadConfig } from "../lib/config.js";
 import {
+  extractHookCwd,
   openHookStore,
   parseHookPayload,
   readStdin,
-  readWorkspaceStoryboard
+  readWorkspaceStoryboard,
+  recordActiveWorkspace
 } from "./hook-utils.js";
 
 const BINARY_MEDIA_EXTENSIONS = new Set([
@@ -351,12 +353,11 @@ function inspectVctRenderCall(args, cwd, env) {
     }
   }
 
-  const store = openHookStore(projectDir);
+  const store = openHookStore(projectDir, env);
   try {
     const config = loadConfig({
       cwd: projectDir,
       env,
-      dbPath: store?.dbPath || null,
       createGlobalIfMissing: false
     });
 
@@ -410,7 +411,8 @@ export async function handlePreToolUse(payload = {}, { env = process.env } = {})
   const toolCall = payload.toolCall || {};
   const toolName = String(toolCall.name || "");
   const args = toolCall.args && typeof toolCall.args === "object" ? toolCall.args : {};
-  const cwd = payload.cwd || process.cwd();
+  const cwd = extractHookCwd(payload, env);
+  recordActiveWorkspace(cwd, null, env);
 
   if (toolName === "run_command") {
     const commandLine = String(args.CommandLine || args.commandLine || args.command || "");

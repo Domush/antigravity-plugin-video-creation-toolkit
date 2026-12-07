@@ -5,10 +5,12 @@ import {
   SNAPSHOT_META_PREFIX,
   buildSessionDeltaState,
   collectWorkspaceSnapshot,
+  extractHookCwd,
   formatSystemMessageResponse,
   openHookStore,
   parseHookPayload,
   readStdin,
+  recordActiveWorkspace,
   resolveSharedSessionId
 } from "./hook-utils.js";
 
@@ -35,9 +37,10 @@ export function buildDeltaLines(prev, curr) {
  * Returns {} when unchanged; emits injectSteps delta notice only on mid-session changes.
  */
 export async function handlePreInvocation(payload = {}, { env = process.env } = {}) {
-  const cwd = payload.cwd || process.cwd();
+  const cwd = extractHookCwd(payload, env);
   const sessionId = resolveSharedSessionId(payload, env);
-  const store = openHookStore(cwd);
+  recordActiveWorkspace(cwd, sessionId, env);
+  const store = openHookStore(cwd, env);
   if (!store) {
     return {};
   }

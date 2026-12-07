@@ -18,11 +18,18 @@ function createEdgeEnv(prefix, overrides = {}) {
   fs.writeFileSync(mediaFile, "dummy-video", "utf8");
   fs.writeFileSync(audioFile, "dummy-audio", "utf8");
 
-  const store = new VctStore({ dbPath, cwd: worktree });
+  const globalDbPath = path.join(tmpRoot, "global.db");
+  const env = {
+    VCT_GLOBAL_DB_PATH: globalDbPath,
+    VCT_CONFIG_PATH: path.join(tmpRoot, "vct.json"),
+    VCT_ACTIVE_WORKSPACE_FILE: path.join(tmpRoot, "active-workspace.json")
+  };
+  const store = new VctStore({ dbPath, globalDbPath, env, cwd: worktree });
   const tools = createTools({
     store,
     getCwd: () => worktree,
     getSessionId: () => "edge-test-session",
+    env,
     ...overrides
   });
 
