@@ -148,7 +148,7 @@ test("collectStudioState - aggregates workspace state and escapes regex metachar
     assert.equal(state.jobs.rendersCount, 4);
     assert.equal(state.jobs.smokeCount, 2);
     const byOut = new Map(state.jobs.items.map((j) => [j.outputPath, j]));
-    for (const [key, relPath, mediaUrl, isVideo, errMsg] of [
+    for (const [key, relPath, mediaPrefix, isVideo, errMsg] of [
       [".vct/renders/main_smoke.mp4", ".vct/renders/main_smoke.mp4", "/api/media?path=renders%2Fmain_smoke.mp4", true, null],
       [".vct/renders/missing_smoke.mp4", ".vct/renders/missing_smoke.mp4", null, false, "ffmpeg exited with code 1"],
       ["renders/outside_vct.mp4", "renders/outside_vct.mp4", "/api/media?path=renders%2Foutside_vct.mp4", true, null],
@@ -156,7 +156,8 @@ test("collectStudioState - aggregates workspace state and escapes regex metachar
     ]) {
       const job = byOut.get(key);
       assert.equal(job.outputRelativePath, relPath);
-      assert.equal(job.outputMediaUrl, mediaUrl);
+      if (mediaPrefix) assert.match(job.outputMediaUrl, /&v=\d+-\d+$/);
+      assert.equal(job.outputMediaUrl, mediaPrefix ? `${mediaPrefix}&v=${Math.trunc(job.mtimeMs)}-${Math.trunc(job.sizeBytes)}` : null);
       assert.equal(job.outputIsVideo, isVideo);
       assert.equal(job.errorMessage, errMsg);
     }

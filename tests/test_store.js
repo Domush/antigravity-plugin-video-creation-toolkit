@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { DatabaseSync } from "../lib/sqlite-runtime.js";
 import { DOCTOR_CACHE_KEY } from "../lib/doctor.js";
 import { BRAND_TEMPLATES, VctGlobalStore, VctStore, VctStoreRegistry } from "../lib/store.js";
 import {
@@ -360,6 +361,110 @@ test("VctStore - validates inputs, reports corrupt workspace brand file path, an
     assert.equal(store._closed, true);
     assert.doesNotThrow(() => store.close());
     assert.equal(store._closed, true);
+  } finally {
+    store.close();
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test("VctStore - async jobs lifecycle, PID reconciliation, legacy DB migration, disk freshness, and storyboard invalidation", () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-store-async-"));
+  const env = makeIsolatedEnv(tmpRoot);
+  const worktree = path.join(tmpRoot, "workspace");
+  const dbPath = path.join(worktree, ".vct", "vct.db");
+  fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+
+  // Seed legacy vct.db without new async job columns
+  const legacyDb = new DatabaseSync(dbPath);
+  legacyDb.exec(`
+    CREATE TABLE jobs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      session_id TEXT NOT NULL,
+      worktree TEXT NOT NULL,
+      tool TEXT NOT NULL,
+      engine TEXT,
+      status TEXT NOT NULL,
+      input_path TEXT,
+      output_path TEXT,
+      duration_ms INTEGER NOT NULL DEFAULT 0,
+      metadata_json TEXT,
+      created_at TEXT NOT NULL
+    );
+  `);
+  legacyDb.close();
+
+  const store = new VctStore({ dbPath, globalDbPath: env.VCT_GLOBAL_DB_PATH, env, cwd: worktree });
+  try {
+    const jobCols = store.db.prepare("PRAGMA table_info(jobs)").all().map((c) => c.name);
+    for (const col of ["updated_at", "pid", "stage", "progress_pct", "log_path", "heartbeat_at"]) {
+      assert.equal(jobCols.includes(col), true, `Expected migrated column ${col}`);
+    }
+
+    const aliveJobId = store.createJob({
+      sessionId: "s-live",
+      worktree,
+      tool: "vct_render",
+      engine: "hyperframes",
+      pid: process.pid,
+      stage: "queued",
+      progressPct: 0,
+      logPath: path.join(worktree, ".vct", "logs", "live.log")
+    });
+    const updated = store.updateJob(aliveJobId, { stage: "encoding", progressPct: 55 });
+    assert.equal(updated.status, "running");
+    assert.equal(updated.stage, "encoding");
+    assert.equal(updated.progress_pct, 55);
+
+    // Dead PID transitions running -> error automatically on getJob & listJobs
+    const deadJobId = store.createJob({
+      sessionId: "s-dead",
+      worktree,
+      tool: "vct_voiceover",
+      pid: 9999999,
+      stage: "synthesizing",
+      progressPct: 30
+    });
+    const reconciled = store.getJob(deadJobId);
+    assert.equal(reconciled.status, "error");
+    assert.equal(reconciled.stage, "crashed");
+    assert.match(JSON.parse(reconciled.metadata_json).error, /9999999/);
+
+    assert.equal(store.listJobs({ worktree, tool: "vct_render", status: "running" }).length, 1);
+    assert.equal(store.listJobs({ worktree, status: "error" }).length, 1);
+
+    // Disk-vs-SQLite freshness for brand and script
+    store.setBrandSystem(worktree, BRAND_TEMPLATES.creator, { writeFiles: true });
+    const brandPath = path.join(worktree, ".vct", "brand-design-system.json");
+    const editedBrand = { ...BRAND_TEMPLATES.creator, name: "Disk Edited Brand", updatedAt: new Date(Date.now() + 5000).toISOString() };
+    fs.writeFileSync(brandPath, JSON.stringify(editedBrand, null, 2), "utf8");
+    const freshBrand = store.getBrandSystem(worktree);
+    assert.equal(freshBrand.source, "workspace-file");
+    assert.equal(freshBrand.brand.name, "Disk Edited Brand");
+
+    store.setProjectScript(worktree, {
+      version: 1,
+      title: "Initial",
+      targetWpm: 150,
+      segments: [{ id: "s1", title: "Hook", text: "Hello world." }],
+      updatedAt: new Date().toISOString()
+    });
+    const scriptPath = path.join(worktree, ".vct", "script.json");
+    const editedScript = {
+      version: 1,
+      title: "Disk Edited Script",
+      targetWpm: 150,
+      segments: [{ id: "s1", title: "Hook", text: "Edited on disk." }],
+      updatedAt: new Date(Date.now() + 5000).toISOString()
+    };
+    fs.writeFileSync(scriptPath, JSON.stringify(editedScript, null, 2), "utf8");
+    const freshScript = store.getProjectScript(worktree);
+    assert.equal(freshScript.source, "workspace-file");
+    assert.equal(freshScript.script.title, "Disk Edited Script");
+
+    // Invalidate last_storyboard_at when .vct/storyboard.json is absent from disk
+    store.upsertProject({ worktree, lastStoryboardAt: new Date().toISOString() });
+    const proj = store.getProject(worktree);
+    assert.equal(proj.last_storyboard_at, null);
   } finally {
     store.close();
     fs.rmSync(tmpRoot, { recursive: true, force: true });

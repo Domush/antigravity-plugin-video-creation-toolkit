@@ -56,4 +56,6 @@ Select the optimal local rendering engine and curated style/shot recipe—never 
      }
      ```
    - When `.vct/voiceover/voiceover.wav` and `captions.srt` exist, `vct_render` automatically muxes voiceover audio and captions across engines unless explicitly overridden or disabled.
+   - **Media & Asset Consent + Visual/Audio Previews:** Never silently pick workspace B-roll, screenshots, logos, or music tracks; stage candidate options in `.vct/media-review.json` / `.vct/previews/*.html` (for Studio `Media & Asset Approval`) or visual contact sheets and confirm with `ask_question` before rendering.
+   - For long `vct_render`, `vct_voiceover`, `vct_beat_sync`, or `vct_storyboard` tasks, pass `async: true` and poll with `schedule` sleep/wake + `vct_status({ action: "get", jobId })`.
    - After smoke-test approval, run the full `vct_render` (with `exportJianying: true` if an editable timeline draft is requested).

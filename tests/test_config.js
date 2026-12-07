@@ -190,7 +190,7 @@ test("loadConfig - exposes Higgs Audio v3 & media defaults, env overrides, and T
   }
 });
 
-test("loadConfig - emits warnings in _sources.warnings for malformed or non-object config files", () => {
+test("loadConfig - fails fast on malformed/non-object config by default and emits warnings only with allowMalformedConfig", () => {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-cfg-warn-"));
   try {
     const globalCfgPath = path.join(tmpRoot, "state", "vct.json");
@@ -202,7 +202,16 @@ test("loadConfig - emits warnings in _sources.warnings for malformed or non-obje
     fs.mkdirSync(path.dirname(projectCfgPath), { recursive: true });
     fs.writeFileSync(projectCfgPath, JSON.stringify(["array-not-object"]), "utf8");
 
-    const cfg = loadConfig({ cwd: projectDir, env: { VCT_CONFIG_PATH: globalCfgPath } });
+    assert.throws(
+      () => loadConfig({ cwd: projectDir, env: { VCT_CONFIG_PATH: globalCfgPath } }),
+      (err) => err instanceof Error && err.message.includes("Malformed JSON in config file") && err.message.includes(globalCfgPath)
+    );
+
+    const cfg = loadConfig({
+      cwd: projectDir,
+      env: { VCT_CONFIG_PATH: globalCfgPath },
+      allowMalformedConfig: true
+    });
     assert.equal(cfg._sources.globalLoaded, false);
     assert.equal(cfg._sources.projectLoaded, false);
     assert.equal(cfg._sources.warnings.length, 2);
@@ -211,6 +220,13 @@ test("loadConfig - emits warnings in _sources.warnings for malformed or non-obje
     assert.ok(cfg._sources.warnings[1].includes("expected a JSON object"));
     assert.ok(cfg._sources.warnings[1].includes(projectCfgPath));
     assert.equal(cfg.defaultFps, DEFAULT_CONFIG.defaultFps);
+
+    // Malformed project config alone also fails fast by default
+    fs.writeFileSync(globalCfgPath, JSON.stringify({ defaultFps: 60 }), "utf8");
+    assert.throws(
+      () => loadConfig({ cwd: projectDir, env: { VCT_CONFIG_PATH: globalCfgPath } }),
+      (err) => err instanceof Error && err.message.includes("expected a JSON object") && err.message.includes(projectCfgPath)
+    );
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }

@@ -1,7 +1,7 @@
 {
   "name": "antigravity-plugin-video-creation-toolkit",
   "displayName": "Video Creation Toolkit: A plugin for Google Antigravity App",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Unified AI video creation toolkit for Google Antigravity App: YouTube research, interactive brand design systems, brand-aware script authoring, local neural voiceovers, Whisper rough cuts, HyperFrames, Remotion ShotCraft, Lemo Opuscar film styles, p5/Three.js/Blender motion graphics, and librosa beat sync.",
   "type": "module",
   "license": "MIT",
@@ -36,7 +36,7 @@
   },
   "scripts": {
     "start": "node server.js",
-    "test": "node --test tests/test_cli.js tests/test_cli_edge.js tests/test_config.js tests/test_store.js tests/test_doctor.js tests/test_tools.js tests/test_pipelines.js tests/test_pipelines_edge.js tests/test_pipelines_node_cli.js tests/test_pipelines_python.js tests/test_mcp.js tests/test_research_format.js tests/test_router.js tests/test_render.js tests/test_hooks.js tests/test_sidecar.js tests/test_sidecar_ui.js tests/test_sidecar_app.js tests/test_sidecar_dynamic.js tests/test_phase5.js tests/test_script.js tests/test_tts_daemon.js tests/test_tts_hardware.js tests/test_voiceover.js"
+    "test": "node --test tests/test_cli.js tests/test_cli_edge.js tests/test_config.js tests/test_store.js tests/test_doctor.js tests/test_tools.js tests/test_pipelines.js tests/test_pipelines_edge.js tests/test_pipelines_node_cli.js tests/test_pipelines_python.js tests/test_mcp.js tests/test_research_format.js tests/test_router.js tests/test_render.js tests/test_hooks.js tests/test_sidecar.js tests/test_sidecar_ui.js tests/test_sidecar_app.js tests/test_sidecar_dynamic.js tests/test_phase5.js tests/test_script.js tests/test_tts_daemon.js tests/test_tts_hardware.js tests/test_voiceover.js tests/test_ffmpeg_and_capture.js tests/test_job_worker.js tests/test_studio_extensions.js tests/test_tts_resilience.js"
   },
   "bin": {
     "antigravity-plugin-video-creation-toolkit": "server.js"

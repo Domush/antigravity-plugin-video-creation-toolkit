@@ -317,7 +317,9 @@ test("vct_voiceover - setup/status/stop, segment-0 voice-ref chaining, cache inv
     const sbAfter = JSON.parse(fs.readFileSync(sbPath, "utf8"));
     assert.equal(sbAfter.shots[0].title, "Custom Edited Hook Title");
     assert.equal(sbAfter.shots[0].sourcePath, "clips/hook.mp4");
-    assert.equal(sbAfter.shots[0].durationSec, 1.2);
+    assert.equal(sbAfter.shots[0].durationSec, 1.45);
+    assert.equal(sbAfter.shots[1].durationSec, 1.2);
+    assert.equal(sbAfter.totalDurationSec, firstSynth.totalDurationSec);
 
     // Script stale flags cleared
     const scriptAfter = await ctx.tools.vct_script({ action: "get" });
@@ -379,6 +381,20 @@ test("vct_voiceover - setup/status/stop, segment-0 voice-ref chaining, cache inv
     assert.equal(statusRes.manifestExists, true);
     const stopRes = await ctx.tools.vct_voiceover({ action: "stop" });
     assert.equal(stopRes.stopped, true);
+
+    // Async enqueue for setup and synthesize
+    const asyncSetup = await ctx.tools.vct_voiceover({ action: "setup", async: true });
+    assert.equal(asyncSetup.async, true);
+    assert.equal(asyncSetup.status, "running");
+    assert.equal(asyncSetup.pollTool, "vct_status");
+    assert.ok(asyncSetup.jobId > 0);
+    await ctx.tools.vct_status({ action: "cancel", jobId: asyncSetup.jobId });
+
+    const asyncSynth = await ctx.tools.vct_voiceover({ action: "synthesize", async: true });
+    assert.equal(asyncSynth.async, true);
+    assert.equal(asyncSynth.status, "running");
+    assert.ok(asyncSynth.jobId > 0);
+    await ctx.tools.vct_status({ action: "cancel", jobId: asyncSynth.jobId });
   } finally {
     ctx.cleanup();
   }

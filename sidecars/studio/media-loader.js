@@ -1,0 +1,381 @@
+(function () {
+  const CHUNK_SIZE_BYTES = 512 * 1024;
+  const MAX_IMAGE_CACHE_ENTRIES = 48;
+
+  function defaultIsBlobMode() {
+    return typeof window !== "undefined" && window.location?.protocol === "blob:";
+  }
+
+  function parseContentRangeHeader(headerValue) {
+    if (typeof headerValue !== "string") return null;
+    const match = /^bytes\s+(\d+)-(\d+)\/(\d+)$/i.exec(headerValue.trim());
+    if (!match) return null;
+    const start = Number(match[1]);
+    const end = Number(match[2]);
+    const total = Number(match[3]);
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || !Number.isSafeInteger(total)) {
+      return null;
+    }
+    if (start < 0 || end < start || total <= 0 || end >= total) {
+      return null;
+    }
+    return { start, end, total };
+  }
+
+  function withRangeQuery(mediaSrc, start, end) {
+    const baseOrigin =
+      typeof window !== "undefined" &&
+      window.location?.origin &&
+      window.location.origin !== "null" &&
+      window.location.protocol !== "blob:"
+        ? window.location.origin
+        : "http://127.0.0.1";
+    const url = new URL(mediaSrc, baseOrigin);
+    url.searchParams.set("range", `bytes=${start}-${end}`);
+    return url.pathname + url.search;
+  }
+
+  function revokeUrlSafe(objUrl) {
+    if (!objUrl || typeof URL === "undefined" || typeof URL.revokeObjectURL !== "function") return;
+    try {
+      URL.revokeObjectURL(objUrl);
+    } catch {
+      // Ignore already-revoked object URLs
+    }
+  }
+
+  function getErrorHost(mediaEl) {
+    let host = mediaEl?.parentNode || null;
+    while (host && String(host.tagName || "").toUpperCase() === "BUTTON" && host.parentNode) {
+      host = host.parentNode;
+    }
+    return host;
+  }
+
+  function clearMediaError(mediaEl) {
+    const host = getErrorHost(mediaEl);
+    if (!host) return;
+    const children = Array.from(host.children || []);
+    for (const child of children) {
+      if (child.classList?.contains("media-error-badge") && child._vctForMediaEl === mediaEl) {
+        host.removeChild(child);
+      }
+    }
+  }
+
+  function showMediaError(mediaEl, message, onRetry) {
+    const host = getErrorHost(mediaEl);
+    if (!host || typeof document === "undefined") return;
+    clearMediaError(mediaEl);
+    const badge = document.createElement("div");
+    badge.className = "media-error-badge";
+    badge.setAttribute("role", "alert");
+    badge._vctForMediaEl = mediaEl;
+
+    const text = document.createElement("span");
+    text.className = "media-error-text";
+    text.textContent = message || "Media load failed";
+    badge.append(text);
+
+    if (typeof onRetry === "function") {
+      const retryBtn = document.createElement("button");
+      retryBtn.type = "button";
+      retryBtn.className = "btn btn-xs btn-retry";
+      retryBtn.textContent = "Retry";
+      retryBtn.addEventListener("click", (e) => {
+        e?.preventDefault?.();
+        e?.stopPropagation?.();
+        clearMediaError(mediaEl);
+        onRetry();
+      });
+      badge.append(retryBtn);
+    }
+
+    host.append(badge);
+  }
+
+  function createMediaLoader({
+    apiFetch,
+    buildMediaSrc,
+    isBlobMode = defaultIsBlobMode
+  } = {}) {
+    if (typeof apiFetch !== "function") {
+      throw new TypeError("createMediaLoader requires an apiFetch function");
+    }
+    if (typeof buildMediaSrc !== "function") {
+      throw new TypeError("createMediaLoader requires a buildMediaSrc function");
+    }
+
+    let cacheEpoch = 0;
+    let destroyed = false;
+    const imageBlobCache = new Map();
+    const activeElementUrls = new Map();
+    const activeControllers = new Set();
+
+    function releaseElementUrl(mediaEl) {
+      const existing = activeElementUrls.get(mediaEl);
+      if (existing) {
+        revokeUrlSafe(existing);
+        activeElementUrls.delete(mediaEl);
+      }
+    }
+
+    function evictImageCacheIfNeeded() {
+      while (imageBlobCache.size > MAX_IMAGE_CACHE_ENTRIES) {
+        const oldestKey = imageBlobCache.keys().next().value;
+        const entry = imageBlobCache.get(oldestKey);
+        imageBlobCache.delete(oldestKey);
+        if (entry?.objUrl) {
+          revokeUrlSafe(entry.objUrl);
+        }
+      }
+    }
+
+    async function fetchChunkedBlobUrl(mediaSrc, epoch) {
+      const controller = typeof AbortController === "function" ? new AbortController() : null;
+      if (controller) activeControllers.add(controller);
+
+      try {
+        const signal = controller ? controller.signal : undefined;
+        const firstRes = await apiFetch(withRangeQuery(mediaSrc, 0, CHUNK_SIZE_BYTES - 1), {
+          method: "GET",
+          signal
+        });
+        if (!firstRes.ok) {
+          throw new Error(`Media HTTP ${firstRes.status}`);
+        }
+        if (destroyed || epoch !== cacheEpoch) {
+          throw new Error("Media load cancelled");
+        }
+
+        const contentType = firstRes.headers?.get?.("content-type") || "application/octet-stream";
+        const firstBytes = new Uint8Array(await firstRes.arrayBuffer());
+
+        if (firstRes.status !== 206) {
+          const rawLen = firstRes.headers?.get?.("content-length");
+          const expectedLen = rawLen !== null && rawLen !== undefined ? Number(rawLen) : null;
+          if (Number.isSafeInteger(expectedLen) && firstBytes.byteLength !== expectedLen) {
+            throw new Error(`Incomplete media payload: ${firstBytes.byteLength} != ${expectedLen}`);
+          }
+          return URL.createObjectURL(new Blob([firstBytes], { type: contentType }));
+        }
+
+        const firstRange = parseContentRangeHeader(firstRes.headers?.get?.("content-range"));
+        if (!firstRange || firstRange.start !== 0) {
+          throw new Error("Invalid Content-Range header on initial media slice");
+        }
+        const expectedFirstLen = firstRange.end - firstRange.start + 1;
+        if (firstBytes.byteLength !== expectedFirstLen) {
+          throw new Error(`Truncated initial media slice: ${firstBytes.byteLength} != ${expectedFirstLen}`);
+        }
+
+        const totalSize = firstRange.total;
+        const parts = [firstBytes];
+        let received = firstBytes.byteLength;
+        let offset = firstRange.end + 1;
+
+        while (offset < totalSize) {
+          if (destroyed || epoch !== cacheEpoch) {
+            throw new Error("Media load cancelled");
+          }
+          const nextEnd = Math.min(offset + CHUNK_SIZE_BYTES - 1, totalSize - 1);
+          const partRes = await apiFetch(withRangeQuery(mediaSrc, offset, nextEnd), {
+            method: "GET",
+            signal
+          });
+          if (!partRes.ok || partRes.status !== 206) {
+            throw new Error(`Media chunk HTTP ${partRes.status}`);
+          }
+          const partRange = parseContentRangeHeader(partRes.headers?.get?.("content-range"));
+          if (!partRange || partRange.start !== offset || partRange.total !== totalSize) {
+            throw new Error("Mismatched Content-Range on media slice");
+          }
+          const partBytes = new Uint8Array(await partRes.arrayBuffer());
+          const expectedPartLen = partRange.end - partRange.start + 1;
+          if (partBytes.byteLength !== expectedPartLen) {
+            throw new Error(`Truncated media slice: ${partBytes.byteLength} != ${expectedPartLen}`);
+          }
+          parts.push(partBytes);
+          received += partBytes.byteLength;
+          offset = partRange.end + 1;
+        }
+
+        if (received !== totalSize) {
+          throw new Error(`Incomplete media stream: ${received} != ${totalSize}`);
+        }
+        if (destroyed || epoch !== cacheEpoch) {
+          throw new Error("Media load cancelled");
+        }
+        return URL.createObjectURL(new Blob(parts, { type: contentType }));
+      } finally {
+        if (controller) activeControllers.delete(controller);
+      }
+    }
+
+    async function resolveMediaObjectUrl(mediaSrc, { kind = "image" } = {}) {
+      if (!mediaSrc) return "";
+      if (!isBlobMode()) return mediaSrc;
+      if (destroyed) throw new Error("Media loader destroyed");
+
+      const epoch = cacheEpoch;
+      if (kind !== "image") {
+        return fetchChunkedBlobUrl(mediaSrc, epoch);
+      }
+
+      const existing = imageBlobCache.get(mediaSrc);
+      if (existing) {
+        imageBlobCache.delete(mediaSrc);
+        imageBlobCache.set(mediaSrc, existing);
+        return existing.objUrl || existing.promise;
+      }
+
+      const promise = fetchChunkedBlobUrl(mediaSrc, epoch)
+        .then((objUrl) => {
+          if (destroyed || epoch !== cacheEpoch) {
+            revokeUrlSafe(objUrl);
+            imageBlobCache.delete(mediaSrc);
+            throw new Error("Media load cancelled");
+          }
+          imageBlobCache.set(mediaSrc, { objUrl, promise: null });
+          evictImageCacheIfNeeded();
+          return objUrl;
+        })
+        .catch((err) => {
+          imageBlobCache.delete(mediaSrc);
+          throw err;
+        });
+
+      imageBlobCache.set(mediaSrc, { objUrl: null, promise });
+      evictImageCacheIfNeeded();
+      return promise;
+    }
+
+    function playWithErrorSurface(mediaEl, mediaUrl, opts) {
+      if (!opts.autoplay || typeof mediaEl.play !== "function") return;
+      mediaEl.play().catch((err) => {
+        if (err?.name === "NotAllowedError" || err?.name === "AbortError") return;
+        showMediaError(mediaEl, err?.message || "Media playback failed", () => {
+          if (mediaEl.dataset) delete mediaEl.dataset.vctMediaSrc;
+          bindMediaSource(mediaEl, mediaUrl, opts);
+        });
+      });
+    }
+
+    function attachElementErrorListener(mediaEl, fullSrc, mediaUrl, opts) {
+      if (mediaEl._vctErrorHandler && typeof mediaEl.removeEventListener === "function") {
+        mediaEl.removeEventListener("error", mediaEl._vctErrorHandler);
+      }
+      const handler = () => {
+        if (mediaEl.dataset?.vctMediaSrc !== fullSrc) return;
+        showMediaError(mediaEl, "Failed to load media", () => {
+          if (mediaEl.dataset) delete mediaEl.dataset.vctMediaSrc;
+          bindMediaSource(mediaEl, mediaUrl, opts);
+        });
+      };
+      mediaEl._vctErrorHandler = handler;
+      if (typeof mediaEl.addEventListener === "function") {
+        mediaEl.addEventListener("error", handler);
+      }
+    }
+
+    function bindMediaSource(mediaEl, mediaUrl, opts = {}) {
+      if (!mediaEl) return;
+      clearMediaError(mediaEl);
+
+      if (!mediaUrl || typeof mediaUrl !== "string") {
+        releaseElementUrl(mediaEl);
+        if (mediaEl.dataset) delete mediaEl.dataset.vctMediaSrc;
+        mediaEl.removeAttribute("src");
+        if (typeof mediaEl.load === "function") mediaEl.load();
+        return;
+      }
+
+      const fullSrc = buildMediaSrc(mediaUrl);
+      if (mediaEl.dataset?.vctMediaSrc === fullSrc && mediaEl.getAttribute("src")) {
+        playWithErrorSurface(mediaEl, mediaUrl, opts);
+        return;
+      }
+
+      if (mediaEl.dataset) mediaEl.dataset.vctMediaSrc = fullSrc;
+      attachElementErrorListener(mediaEl, fullSrc, mediaUrl, opts);
+
+      const tag = String(mediaEl.tagName || "").toUpperCase();
+      const kind = tag === "VIDEO" ? "video" : tag === "AUDIO" ? "audio" : "image";
+
+      if (!isBlobMode()) {
+        releaseElementUrl(mediaEl);
+        mediaEl.src = fullSrc;
+        playWithErrorSurface(mediaEl, mediaUrl, opts);
+        return;
+      }
+
+      const bindEpoch = cacheEpoch;
+      resolveMediaObjectUrl(fullSrc, { kind })
+        .then((objUrl) => {
+          if (destroyed || bindEpoch !== cacheEpoch || mediaEl.dataset?.vctMediaSrc !== fullSrc) {
+            if (kind !== "image") revokeUrlSafe(objUrl);
+            return;
+          }
+          if (kind !== "image") {
+            releaseElementUrl(mediaEl);
+            activeElementUrls.set(mediaEl, objUrl);
+          }
+          mediaEl.src = objUrl;
+          playWithErrorSurface(mediaEl, mediaUrl, opts);
+        })
+        .catch((err) => {
+          if (destroyed || bindEpoch !== cacheEpoch || mediaEl.dataset?.vctMediaSrc !== fullSrc) {
+            return;
+          }
+          showMediaError(mediaEl, err?.message || "Media fetch failed", () => {
+            if (mediaEl.dataset) delete mediaEl.dataset.vctMediaSrc;
+            bindMediaSource(mediaEl, mediaUrl, opts);
+          });
+          if (typeof opts.onError === "function") {
+            opts.onError(err);
+          }
+        });
+    }
+
+    function invalidateCache() {
+      cacheEpoch += 1;
+      for (const controller of activeControllers) {
+        try {
+          controller.abort();
+        } catch {
+          // Ignore abort errors
+        }
+      }
+      activeControllers.clear();
+
+      for (const entry of imageBlobCache.values()) {
+        if (entry?.objUrl) revokeUrlSafe(entry.objUrl);
+      }
+      imageBlobCache.clear();
+
+      for (const objUrl of activeElementUrls.values()) {
+        revokeUrlSafe(objUrl);
+      }
+      activeElementUrls.clear();
+    }
+
+    function destroy() {
+      destroyed = true;
+      invalidateCache();
+    }
+
+    return {
+      resolveMediaObjectUrl,
+      bindMediaSource,
+      releaseElementUrl,
+      invalidateCache,
+      destroy
+    };
+  }
+
+  window.VctStudioMediaLoader = {
+    createMediaLoader,
+    CHUNK_SIZE_BYTES,
+    MAX_IMAGE_CACHE_ENTRIES
+  };
+})();

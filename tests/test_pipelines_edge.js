@@ -9,42 +9,50 @@ import { createFakeFfmpegShims, MINIMAL_PNG } from "./helpers/fake_ffmpeg.js";
 
 function createEdgeEnv(prefix, overrides = {}) {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-  const dbPath = path.join(tmpRoot, "vct.db");
-  const worktree = path.join(tmpRoot, "project");
-  fs.mkdirSync(worktree, { recursive: true });
+  let store = null;
 
-  const mediaFile = path.join(worktree, "clip.mp4");
-  const audioFile = path.join(worktree, "audio.wav");
-  fs.writeFileSync(mediaFile, "dummy-video", "utf8");
-  fs.writeFileSync(audioFile, "dummy-audio", "utf8");
+  try {
+    const dbPath = path.join(tmpRoot, "vct.db");
+    const worktree = path.join(tmpRoot, "project");
+    fs.mkdirSync(worktree, { recursive: true });
 
-  const globalDbPath = path.join(tmpRoot, "global.db");
-  const env = {
-    VCT_GLOBAL_DB_PATH: globalDbPath,
-    VCT_CONFIG_PATH: path.join(tmpRoot, "vct.json"),
-    VCT_ACTIVE_WORKSPACE_FILE: path.join(tmpRoot, "active-workspace.json")
-  };
-  const store = new VctStore({ dbPath, globalDbPath, env, cwd: worktree });
-  const tools = createTools({
-    store,
-    getCwd: () => worktree,
-    getSessionId: () => "edge-test-session",
-    env,
-    ...overrides
-  });
+    const mediaFile = path.join(worktree, "clip.mp4");
+    const audioFile = path.join(worktree, "audio.wav");
+    fs.writeFileSync(mediaFile, "dummy-video", "utf8");
+    fs.writeFileSync(audioFile, "dummy-audio", "utf8");
 
-  return {
-    tmpRoot,
-    worktree,
-    mediaFile,
-    audioFile,
-    store,
-    tools,
-    cleanup() {
-      store.close();
-      fs.rmSync(tmpRoot, { recursive: true, force: true });
-    }
-  };
+    const globalDbPath = path.join(tmpRoot, "global.db");
+    const env = {
+      VCT_GLOBAL_DB_PATH: globalDbPath,
+      VCT_CONFIG_PATH: path.join(tmpRoot, "vct.json"),
+      VCT_ACTIVE_WORKSPACE_FILE: path.join(tmpRoot, "active-workspace.json")
+    };
+    store = new VctStore({ dbPath, globalDbPath, env, cwd: worktree });
+    const tools = createTools({
+      store,
+      getCwd: () => worktree,
+      getSessionId: () => "edge-test-session",
+      env,
+      ...overrides
+    });
+
+    return {
+      tmpRoot,
+      worktree,
+      mediaFile,
+      audioFile,
+      store,
+      tools,
+      cleanup() {
+        store.close();
+        fs.rmSync(tmpRoot, { recursive: true, force: true });
+      }
+    };
+  } catch (err) {
+    if (store) store.close();
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+    throw err;
+  }
 }
 
 test("lib/tools-pipeline.js - vct_transcribe validates model, booleans, language, minSilenceMs, and forwards flags", async () => {
@@ -423,8 +431,7 @@ test("vct_storyboard resolves relative imagePath and htmlPath under cwd when run
     assert.equal(fs.existsSync(res.sheetPath), true);
     assert.equal(Buffer.compare(fs.readFileSync(res.sheetPath).subarray(0, 8), MINIMAL_PNG.subarray(0, 8)), 0);
     const visited = JSON.parse(fs.readFileSync(visitedLog, "utf8"));
-    assert.ok(visited.url.startsWith("file://"));
-    assert.ok(visited.url.endsWith("/slides/intro.html"));
+    assert.match(visited.url, /^http:\/\/127\.0\.0\.1:\d+\/slides\/intro\.html$/);
     const ffmpegCalls = shims.readInvocations().filter((c) => c.tool === "ffmpeg");
     assert.equal(ffmpegCalls.length, 3);
   } finally {

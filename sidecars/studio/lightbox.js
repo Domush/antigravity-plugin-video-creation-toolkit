@@ -93,6 +93,21 @@
     } else if (e.key === "ArrowRight") {
       e.preventDefault();
       next();
+    } else if (e.key === "Tab") {
+      const { prevBtn, nextBtn, closeBtn } = getEls();
+      const focusables = [prevBtn, nextBtn, closeBtn].filter((btn) => btn && !btn.disabled);
+      if (focusables.length === 0) {
+        e.preventDefault();
+        return;
+      }
+      const activeIdx = focusables.indexOf(document.activeElement);
+      const nextIdx = e.shiftKey
+        ? (activeIdx <= 0 ? focusables.length - 1 : activeIdx - 1)
+        : (activeIdx === -1 || activeIdx >= focusables.length - 1 ? 0 : activeIdx + 1);
+      e.preventDefault();
+      if (typeof focusables[nextIdx].focus === "function") {
+        focusables[nextIdx].focus();
+      }
     }
   }
 
@@ -101,7 +116,11 @@
     const { modal, closeBtn } = getEls();
     if (!modal || !Array.isArray(items) || items.length === 0) return;
 
-    if (!isOpen() && document.activeElement instanceof HTMLElement) {
+    if (
+      !isOpen() &&
+      typeof HTMLElement !== "undefined" &&
+      document.activeElement instanceof HTMLElement
+    ) {
       lastFocusedEl = document.activeElement;
     }
 
@@ -134,7 +153,14 @@
   function close() {
     const { modal, imgEl, captionEl } = getEls();
     if (modal) modal.classList.add("hidden");
-    if (imgEl) imgEl.removeAttribute("src");
+    if (imgEl) {
+      if (typeof bindMediaSourceFn === "function") {
+        bindMediaSourceFn(imgEl, null);
+      } else {
+        if (imgEl.dataset) delete imgEl.dataset.vctMediaSrc;
+        imgEl.removeAttribute("src");
+      }
+    }
     if (captionEl) {
       captionEl.textContent = "";
       captionEl.classList.add("hidden");

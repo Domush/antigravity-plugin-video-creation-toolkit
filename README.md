@@ -8,7 +8,7 @@
 
 **Antigravity Video Creation Toolkit** unifies an end-to-end, local-first AI video production workflow into a single **Google Antigravity App** plugin. Instead of juggling disconnected prompts and brittle manual steps, it combines competitor research, interactive brand design systems, local speech rough-cutting, code-driven motion graphics engines, audio beat synchronization, storyboard-first visual verification, and self-learning editing rules.
 
-> **Status (`v0.2.2`):** Environment diagnostics, workspace-local `.vct/` state and brand management, channel and script research, brand-aware script authoring, local neural voiceover synthesis powered by Higgs Audio v3 (`audio.cpp`) with zero-shot voice cloning, local speech transcription and rough-cut detection, audio beat analysis, curated style and shot presets, smart engine routing, storyboard stills and contact sheets, multi-engine rendering with editor draft export, media inspection, quality checks, learned editing rules, guided production workflows, automatic safety guardrails, and the interactive studio preview pane are active.
+> **Status (`v0.3.0`):** Environment diagnostics, workspace-local `.vct/` state and brand management, channel and script research, brand-aware script authoring, local neural voiceover synthesis powered by Higgs Audio v3 (`audio.cpp`) with zero-shot voice cloning, local speech transcription and rough-cut detection, audio beat analysis, curated style and shot presets, smart engine routing, storyboard stills and contact sheets, multi-engine rendering with editor draft export, detached `async: true` background jobs with `vct_status` log/cancel/PID tracking, media inspection, quality checks, learned editing rules, guided production workflows, consent and preview guardrails, and the collapsible Studio preview pane with `Media & Asset Approval` are active.
 
 <img width="1047" height="973" alt="image_0c487c13d20e2d1f" src="https://github.com/user-attachments/assets/4949bf55-aa0f-4bab-a8d5-265f32c0615a" />
 
@@ -92,10 +92,33 @@ Video Creation Toolkit organizes the workflows, skills, and open-source tools fr
 | **Audio Beat Sync** | Live | Detects song tempo, frame-aligned beat markers, downbeats, and musical onsets for rhythmic editing. |
 | **Storyboard & Shot Stills** | Live | Saves structured shot lists and generates labeled per-shot preview stills or contact sheets before full rendering. |
 | **Quality Assurance** | Live | Checks rendered videos against your brand resolution and frame rate, measures audio loudness, and extracts sample review frames. |
-| **Workspace Status** | Live | Summarizes your active project settings, recent production tasks, and saved editing rules stored inside your workspace's `.vct/` directory. |
-| **Multi-Engine Video Rendering** | Live | Routes projects to the best-fit engine and preset cards, enforces brand and storyboard safety checks, automatically attaches generated voiceovers and captions, renders locally across supported engines, and optionally exports editor project drafts. |
-| **Guided Production Workflows & Guardrails** | Live | Provides step-by-step creative workflows for research, brand interviews, script and voiceover production, talking-head rough cuts, motion directing, and visual QA, backed by automatic session status reporting and overwrite protection. |
-| **Interactive Studio Preview Pane** | Live | Displays a live project-scoped Studio sidebar backed by your workspace's local `.vct/` directory—updating live with logs and jobs, runtime health status and install hints, brand swatches and learned rules, script instructions with inline voiceover audio playback and caption previews, storyboard stills and contact sheets, beat-sync tempo badges, quality check previews, and video render history. |
+| **Workspace Status & Async Jobs** | Live | Summarizes workspace state in `.vct/`, runs 7 long-running operations (rendering, neural voiceover synthesis, storyboarding, transcription, beat sync, research, and brand style cloning) in detached `async: true` background workers, and lets `vct_status` inspect (`get`), list (`list`), tail logs (`logs` with `tailLines`), or cancel (`cancel`) jobs by `jobId` with live PID reconciliation. |
+| **Multi-Engine Video Rendering** | Live | Routes projects to the best-fit engine and preset cards, enforces brand and storyboard safety checks, probes `libx264`/`aac`/`subtitles`-capable FFmpeg binaries (propagating `HYPERFRAMES_FFMPEG_PATH`, `FFMPEG_PATH`, `FFPROBE_PATH`), automatically attaches generated voiceovers and captions (while respecting embedded composition media), renders locally across supported engines, and optionally exports editor project drafts. |
+| **Guided Production Workflows & Guardrails** | Live | Provides step-by-step creative workflows for research, brand interviews, script and voiceover production, talking-head rough cuts, motion directing, and visual QA, backed by automatic session-scoped workspace isolation, strict config validation, overwrite protection, the **Media & Asset Consent Gate**, and the **Visual/Audio-First Selection Gate**. |
+| **Interactive Studio Preview Pane** | Live | Displays a project-scoped Studio sidebar (`sidecars/studio/`) with 11 collapsed-by-default collapsible sections (`Runtime Health`, `Brand Design System`, `Learned Editing Rules`, `Script`, `Voiceover`, `Beat Sync`, `Storyboard`, `QA`, `Media & Asset Approval`, `Latest Rendered Video`, `Pipeline Jobs`), HTTP `206` byte-range media streaming, chunked `blob:` media loading with cache-busters, `.vct/renders/` disk discovery, and interactive `Media & Asset Approval` previews (`.vct/media-review.json`, `.vct/previews/*.html`). |
+
+---
+
+## Async Background Jobs & `vct_status`
+
+Long-running MCP tools accept `async: true` to spawn a detached worker (`lib/job-worker.js`) and return a `jobId` immediately for sleep/wake polling:
+
+- **Async-capable tools (7):** `vct_render`, neural voiceover synthesis, `vct_storyboard`, `vct_transcribe`, `vct_beat_sync`, `vct_research`, and `vct_brand`.
+- **`vct_status` actions & parameters:**
+  - `action: "list"` (default when `jobId` is omitted): lists workspace summary, recent jobs, and learned rules (filterable via `tool`, `status`, `limit`).
+  - `action: "get"` (default when `jobId` is provided): reconciles the worker OS PID, returns job progress/stage/output path, and includes trailing worker log lines (`tailLines`, default `25`).
+  - `action: "logs"`: returns trailing worker log lines from `.vct/logs/` for `jobId` (`tailLines`).
+  - `action: "cancel"`: terminates an active detached worker process for `jobId` and marks the job `cancelled`.
+
+---
+
+## Studio Preview Pane & Media Approval
+
+The **Video Creation Studio** sidecar organizes workspace telemetry into **11 separated, collapsed-by-default sections** with session-persisted expand/collapse state (`sidecars/studio/sections.js`):
+
+- `Runtime Health`, `Brand Design System`, `Learned Editing Rules`, `Script`, `Voiceover`, `Beat Sync`, `Storyboard`, `QA`, `Media & Asset Approval`, `Latest Rendered Video`, and `Pipeline Jobs`.
+- **`Media & Asset Approval`:** Reads candidate review manifests (`.vct/media-review.json`) and temporary HTML comparison sheets (`.vct/previews/*.html`) so you can preview images, audio, video, and HTML candidates before approving workspace assets.
+- **Sandboxed Media Playback:** Streams video and audio with HTTP `Accept-Ranges` / `206 Partial Content` (`lib/studio-http.js`) and chunked `blob:` fetching (`sidecars/studio/media-loader.js`) with `&v=<mtimeMs>-<sizeBytes>` cache-busters (`lib/studio-media.js`), while discovering renders in `.vct/renders/` (`lib/studio-renders.js`).
 
 ---
 

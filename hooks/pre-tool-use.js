@@ -9,7 +9,8 @@ import {
   parseHookPayload,
   readStdin,
   readWorkspaceStoryboard,
-  recordActiveWorkspace
+  recordActiveWorkspace,
+  resolveSharedSessionId
 } from "./hook-utils.js";
 
 const BINARY_MEDIA_EXTENSIONS = new Set([
@@ -377,8 +378,10 @@ function inspectVctRenderCall(args, cwd, env) {
     }
 
     const storyboard = readWorkspaceStoryboard(projectDir);
-    const project = store ? store.getProject(projectDir) : null;
-    const hasStoryboard = Boolean(project?.last_storyboard_at || storyboard.shotCount > 0);
+    if (store) {
+      store.getProject(projectDir);
+    }
+    const hasStoryboard = Boolean(storyboard.exists && storyboard.shotCount > 0);
 
     if (!hasStoryboard) {
       return (
@@ -412,7 +415,8 @@ export async function handlePreToolUse(payload = {}, { env = process.env } = {})
   const toolName = String(toolCall.name || "");
   const args = toolCall.args && typeof toolCall.args === "object" ? toolCall.args : {};
   const cwd = extractHookCwd(payload, env);
-  recordActiveWorkspace(cwd, null, env);
+  const sessionId = resolveSharedSessionId(payload, env);
+  recordActiveWorkspace(cwd, sessionId, env);
 
   if (toolName === "run_command") {
     const commandLine = String(args.CommandLine || args.commandLine || args.command || "");
@@ -462,7 +466,15 @@ const isMain = Boolean(
 );
 
 if (isMain) {
-  main().catch(() => {
-    process.stdout.write(JSON.stringify({ decision: "allow" }) + "\n");
+  main().catch((err) => {
+    const msg = err?.message || String(err);
+    process.stderr.write(`[video-creation-toolkit guard] PreToolUse evaluation error: ${msg}\n`);
+    process.stdout.write(
+      JSON.stringify({
+        decision: "deny",
+        reason: `[video-creation-toolkit guard] PreToolUse guardrail failed closed: ${msg}`
+      }) + "\n"
+    );
+    process.exitCode = 1;
   });
 }

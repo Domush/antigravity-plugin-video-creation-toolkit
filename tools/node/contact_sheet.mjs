@@ -4,7 +4,7 @@ import path from "node:path";
 import { execFile } from "node:child_process";
 import { parseArgs, promisify } from "node:util";
 import { resolveExecInvocation } from "../../lib/doctor.js";
-import { captureHtmlWithBrowser, parseViewport } from "./browser_capture.mjs";
+import { createBrowserCaptureSession, parseViewport } from "./browser_capture.mjs";
 
 const execFileAsync = promisify(execFile);
 
@@ -63,11 +63,35 @@ function buildDrawtextOpt(fontFile) {
   return fontFile ? `fontfile='${escapeFfmpegPath(fontFile)}':` : "";
 }
 
-async function runVideoContactSheet({ videoPath, outPath, stillsDir, mode, interval, cols, rows, tileWidth, ffmpegBin }) {
+function resolveFfprobeBin(ffmpegBin, explicitFfprobe = "") {
+  if (explicitFfprobe && explicitFfprobe.trim()) return explicitFfprobe.trim();
+  if (process.env.FFPROBE_PATH && process.env.FFPROBE_PATH.trim()) return process.env.FFPROBE_PATH.trim();
+  if (typeof ffmpegBin === "string" && /ffmpeg/i.test(path.basename(ffmpegBin))) {
+    const sibling = path.join(path.dirname(ffmpegBin), path.basename(ffmpegBin).replace(/ffmpeg/i, "ffprobe"));
+    if (fs.existsSync(sibling)) return sibling;
+  }
+  return "ffprobe";
+}
+
+async function probeVideoDurationSec(videoPath, ffprobeBin) {
+  try {
+    const { stdout } = await runExec(ffprobeBin, ["-v", "quiet", "-print_format", "json", "-show_format", videoPath], 15000);
+    const dur = Number.parseFloat(JSON.parse(stdout || "{}")?.format?.duration);
+    return Number.isFinite(dur) && dur > 0 ? dur : null;
+  } catch {
+    return null;
+  }
+}
+
+async function runVideoContactSheet({ videoPath, outPath, stillsDir, mode, interval, cols, rows, tileWidth, ffmpegBin, ffprobeBin }) {
   const resolvedVideo = path.resolve(videoPath);
   if (!fs.existsSync(resolvedVideo) || !fs.statSync(resolvedVideo).isFile()) {
     throw new Error(`Video file not found: ${resolvedVideo}`);
   }
+
+  const durationSec = await probeVideoDurationSec(resolvedVideo, resolveFfprobeBin(ffmpegBin, ffprobeBin));
+  const expectedFrames = durationSec ? Math.max(1, Math.ceil(durationSec / interval)) : cols * rows;
+  const actualRows = Math.max(rows, Math.ceil(expectedFrames / cols));
 
   const fontOpt = buildDrawtextOpt(findSystemFontFile());
   const timestampDrawtext = `drawtext=${fontOpt}text='%{pts\\:hms}':fontcolor=white:fontsize=15:box=1:boxcolor=black@0.65:boxborderw=4:x=8:y=8`;
@@ -81,7 +105,7 @@ async function runVideoContactSheet({ videoPath, outPath, stillsDir, mode, inter
       }
     }
 
-    const maxFrames = cols * rows;
+    const maxFrames = cols * actualRows;
     const vf = [`fps=1/${interval}`, `scale=${tileWidth}:-1`, timestampDrawtext].join(",");
     const patternOut = path.join(resolvedStills, "still_%02d.png");
     await runExec(ffmpegBin, ["-y", "-i", resolvedVideo, "-vf", vf, "-frames:v", String(maxFrames), patternOut], 120000);
@@ -100,7 +124,7 @@ async function runVideoContactSheet({ videoPath, outPath, stillsDir, mode, inter
       stillsDir: resolvedStills,
       stillPaths,
       columns: cols,
-      rows,
+      rows: actualRows,
       tileWidth,
       intervalSeconds: interval,
       shotCount: stillPaths.length
@@ -110,7 +134,7 @@ async function runVideoContactSheet({ videoPath, outPath, stillsDir, mode, inter
   const resolvedOut = path.resolve(outPath);
   fs.mkdirSync(path.dirname(resolvedOut), { recursive: true });
 
-  const vf = [`fps=1/${interval}`, `scale=${tileWidth}:-1`, timestampDrawtext, `tile=${cols}x${rows}`].join(",");
+  const vf = [`fps=1/${interval}`, `scale=${tileWidth}:-1`, timestampDrawtext, `tile=${cols}x${actualRows}`].join(",");
 
   await runExec(ffmpegBin, ["-y", "-i", resolvedVideo, "-vf", vf, "-frames:v", "1", resolvedOut], 120000);
   return {
@@ -121,7 +145,7 @@ async function runVideoContactSheet({ videoPath, outPath, stillsDir, mode, inter
     stillsDir: null,
     stillPaths: [],
     columns: cols,
-    rows,
+    rows: actualRows,
     tileWidth,
     intervalSeconds: interval,
     shotCount: 0
@@ -151,11 +175,11 @@ async function renderShotStill({
   tileWidth,
   tileHeight,
   ffmpegBin,
-  browserBin,
-  playwrightModule,
+  browserSession,
   fontOpt,
   viewport = null,
-  defaultTimestampSec = null
+  defaultTimestampSec = null,
+  allowBlank = false
 }) {
   const shotId = String(shot.index ?? idx + 1).padStart(2, "0");
   const rawPath = path.join(stillsDir, `_raw_shot_${shotId}.png`);
@@ -201,14 +225,13 @@ async function renderShotStill({
       if (!fs.existsSync(target) || !fs.statSync(target).isFile()) {
         throw new Error(`Shot #${shotId} htmlPath not found: ${target}`);
       }
-      await captureHtmlWithBrowser({
+      await browserSession.capture({
         target,
         outPng: rawPath,
-        browserBin,
-        playwrightModule,
         width: shotViewport?.width,
         height: shotViewport?.height,
-        timestampSec: htmlTimestampSec
+        timestampSec: htmlTimestampSec,
+        allowBlank
       });
     } else if (shot.url) {
       let parsedUrl;
@@ -222,14 +245,13 @@ async function renderShotStill({
           `Shot #${shotId} url must use http://, https://, or file:// protocol (received "${parsedUrl.protocol}").`
         );
       }
-      await captureHtmlWithBrowser({
+      await browserSession.capture({
         target: parsedUrl.href,
         outPng: rawPath,
-        browserBin,
-        playwrightModule,
         width: shotViewport?.width,
         height: shotViewport?.height,
-        timestampSec: htmlTimestampSec
+        timestampSec: htmlTimestampSec,
+        allowBlank
       });
     } else {
       const titleFile = writeTempText("title", (shot.title || `Shot ${shotId}`).slice(0, 32));
@@ -273,7 +295,8 @@ async function runShotsContactSheet({
   browserBin,
   playwrightModule,
   viewport = null,
-  defaultTimestampSec = null
+  defaultTimestampSec = null,
+  allowBlank = false
 }) {
   const resolvedJson = path.resolve(shotsJsonPath);
   if (!fs.existsSync(resolvedJson) || !fs.statSync(resolvedJson).isFile()) {
@@ -291,30 +314,41 @@ async function runShotsContactSheet({
   );
   fs.mkdirSync(resolvedStills, { recursive: true });
 
-  const tileHeight = Math.round((tileWidth * 9) / 16);
+  const effectiveViewport = viewport || { width: 1920, height: 1080 };
+  const tileHeight = Math.max(2, Math.round((tileWidth * effectiveViewport.height) / effectiveViewport.width) & ~1);
   const fontOpt = buildDrawtextOpt(findSystemFontFile());
   const stillPaths = [];
   let cumSec = 0;
 
-  for (let i = 0; i < shots.length; i += 1) {
-    const shot = shots[i];
-    const still = await renderShotStill({
-      shot,
-      idx: i,
-      cumSec,
-      stillsDir: resolvedStills,
-      shotsBaseDir: path.dirname(resolvedJson),
-      tileWidth,
-      tileHeight,
-      ffmpegBin,
-      browserBin,
-      playwrightModule,
-      fontOpt,
-      viewport,
-      defaultTimestampSec
-    });
-    stillPaths.push(still);
-    cumSec += Number.isFinite(shot.durationSec) && shot.durationSec > 0 ? shot.durationSec : 3;
+  const browserSession = createBrowserCaptureSession({
+    browserBin,
+    playwrightModule,
+    rootDir: path.dirname(resolvedJson)
+  });
+
+  try {
+    for (let i = 0; i < shots.length; i += 1) {
+      const shot = shots[i];
+      const still = await renderShotStill({
+        shot,
+        idx: i,
+        cumSec,
+        stillsDir: resolvedStills,
+        shotsBaseDir: path.dirname(resolvedJson),
+        tileWidth,
+        tileHeight,
+        ffmpegBin,
+        browserSession,
+        fontOpt,
+        viewport,
+        defaultTimestampSec,
+        allowBlank
+      });
+      stillPaths.push(still);
+      cumSec += Number.isFinite(shot.durationSec) && shot.durationSec > 0 ? shot.durationSec : 3;
+    }
+  } finally {
+    await browserSession.close();
   }
 
   const actualRows = Math.max(rows, Math.ceil(stillPaths.length / cols));
@@ -373,9 +407,11 @@ async function main() {
       "tile-width": { type: "string", default: "320" },
       timestamp: { type: "string" },
       viewport: { type: "string" },
-      ffmpeg: { type: "string", default: "ffmpeg" },
+      ffmpeg: { type: "string", default: process.env.FFMPEG_PATH || "ffmpeg" },
+      ffprobe: { type: "string", default: "" },
       browser: { type: "string", default: "" },
-      "playwright-module": { type: "string", default: "" }
+      "playwright-module": { type: "string", default: "" },
+      "allow-blank": { type: "boolean", default: false }
     },
     strict: true
   });
@@ -425,7 +461,8 @@ async function main() {
       browserBin: values.browser,
       playwrightModule: values["playwright-module"],
       viewport,
-      defaultTimestampSec
+      defaultTimestampSec,
+      allowBlank: Boolean(values["allow-blank"])
     });
   } else if (values.video) {
     result = await runVideoContactSheet({
@@ -437,7 +474,8 @@ async function main() {
       cols,
       rows,
       tileWidth,
-      ffmpegBin: values.ffmpeg
+      ffmpegBin: values.ffmpeg,
+      ffprobeBin: values.ffprobe
     });
   } else {
     throw new Error("Either --video or --shots-json must be provided.");

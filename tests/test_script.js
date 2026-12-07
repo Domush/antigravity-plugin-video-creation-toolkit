@@ -271,12 +271,12 @@ test("vct_script patch_segment - targets only selected segment by id/index and m
     assert.equal(patchedBody.visualCue, "Profiler chart");
     assert.equal(patchedBody.wordCount, 5);
     assert.equal(patchedBody.estimatedSpeechSec, 2.5);
-    assert.equal(patchedBody.pauseAfterMs, 1000);
-    assert.equal(patchedBody.estimatedDurationSec, 3.5);
+    assert.equal(patchedBody.pauseAfterMs, 0);
+    assert.equal(patchedBody.estimatedDurationSec, 2.5);
     assert.equal(patchedBody.startSec, 2.5);
-    assert.equal(patchedBody.endSec, 6);
+    assert.equal(patchedBody.endSec, 5);
     assert.equal(byId.script.totalWordCount, 9);
-    assert.equal(byId.script.totalDurationSec, 6);
+    assert.equal(byId.script.totalDurationSec, 5);
 
     const byIndex = await ctx.tools.vct_script({ action: "patch_segment", index: 1, patch: { title: "Revised Hook" } });
     assert.equal(byIndex.patchedSegmentId, "hook");

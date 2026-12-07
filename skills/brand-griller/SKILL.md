@@ -23,11 +23,11 @@ Lock a deterministic visual and audio design system before choosing colors, font
      "activeEngine": "hyperframes"
    }
    ```
-   - `clone_style` probes resolution, FPS, aspect ratio, dominant palette, shot cadence (`cutsPerMinute`, `avgShotSeconds`), and mean dialogue loudness into `.vct/brand-design-system.json` and `.vct/BRAND.md`.
+   - `clone_style` probes resolution, FPS, aspect ratio, dominant palette, shot cadence (`cutsPerMinute`, `avgShotSeconds`), and mean dialogue loudness into `.vct/brand-design-system.json` and `.vct/BRAND.md` (pass `async: true` for remote URLs and poll via `vct_status`).
    - Review the extracted tokens with the user and apply any font/caption overrides via `vct_brand(action: "set", config: { ... })`.
 
-3. **Path B — Interactive 2-Round `ask_question` Brand Interview:**
-   When building a brand from scratch, run **two focused rounds** of `ask_question` (never ask plain-text questionnaires):
+3. **Path B — Interactive 2-Round `ask_question` Brand Interview (Visual/Audio-First):**
+   When building a brand from scratch, pair creative choices with concrete **visual/audio previews** (render temporary swatch/typography/caption comparison cards under `.vct/previews/*.html` or `.vct/media-review.json` in the Studio sidebar alongside `ask_question`—never ask abstract text-only design questions) across **two focused rounds**:
    - **Round 1 — Format, Aesthetic, Script Tone & Engine:**
      - Target aspect ratio & frame rate (`16:9 @ 30fps`, `16:9 @ 60fps`, `9:16 @ 30/60fps`, `1:1` / `4:5`).
      - Base template & tone (`creator`, `tech-promo`, `documentary`, `shorts-vertical`, `neutral`).

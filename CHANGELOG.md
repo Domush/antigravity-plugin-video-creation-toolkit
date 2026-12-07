@@ -2,6 +2,22 @@
 
 All notable changes to `antigravity-plugin-video-creation-toolkit` will be documented in this file.
 
+## [0.3.0] - 2026-12-07
+
+### Added
+- **Detached Async Job Worker & Upgraded `vct_status`**: Added a detached background worker (`lib/job-worker.js`) and `async: true` support across 7 long-running tools (video rendering, neural voiceover synthesis, storyboard generation, speech transcription, beat sync, media research, and brand style cloning) for non-blocking sleep/wake workflows, paired with `vct_status` `get`/`list`/`logs`/`cancel` actions, `tailLines` log tailing, and live PID reconciliation (`lib/store-jobs.js`, `lib/tools-research.js`, `lib/format-status.js`).
+- **Studio `Media & Asset Approval` & Disk Render Discovery**: Added `.vct/renders/` disk discovery and job metadata merging (`lib/studio-renders.js`), `.vct/media-review.json` / `.vct/previews/*.html` candidate review aggregation (`lib/studio-review.js`), and the `Media & Asset Approval` panel (`sidecars/studio/media-review-view.js`).
+- **Ephemeral Browser Capture Server & Aspect-Aware Contact Sheets**: Added an ephemeral `127.0.0.1` static HTTP server with path-traversal containment and fail-fast console, network, and blank-PNG checks (`tools/node/browser_http.mjs`, `tools/node/browser_capture.mjs`, `tools/node/canvas_render.mjs`), plus aspect-aware framing in `tools/node/contact_sheet.mjs`.
+- **Media & Asset Consent and Visual/Audio-First Selection Gates**: Added the **Media & Asset Consent Gate** and **Visual/Audio-First Interactive Selection Gate** to `rules/AGENTS.md` and `skills/*/SKILL.md` so candidate assets and creative selections are previewed and explicitly approved before use.
+
+### Changed
+- **Studio Sidebar Streaming & 11 Collapsible Sections**: Added HTTP `206` byte-range streaming (`lib/studio-http.js`, `sidecars/studio/server.mjs`, `sidecars/studio/handlers.mjs`), chunked `blob:` `sidecars/studio/media-loader.js` with an LRU cache and `&v=<mtimeMs>-<sizeBytes>` cache-busters (`lib/studio-media.js`), and 11 separated collapsed-by-default sections with persisted expand/collapse state (`sidecars/studio/sections.js`, `sidecars/studio/index.html`).
+- **FFmpeg Capability Discovery & Embedded Media Guards**: Added `libx264`/`aac`/`subtitles` capability-probed FFmpeg discovery and `HYPERFRAMES_FFMPEG_PATH` / `FFMPEG_PATH` / `FFPROBE_PATH` child environment propagation (`lib/doctor-ffmpeg.js`, `lib/media.js`, `lib/render-adapters.js`), embedded audio/caption guards (`lib/render-voiceover.js`, `lib/render-resolution.js`), and `pauseAfterMs` storyboard duration parity across scripts, voiceovers, and storyboards.
+- **Strict Config Validation & Session-Scoped Workspace Isolation**: Enforced fail-fast JSON parsing for `vct.json`, `manifest.json`, scripts, storyboards, and brand files (`lib/config.js`, `readJsonObjectStrict`) and session-scoped active workspace isolation (`hooks/hook-utils.js`).
+
+### Fixed
+- **Higgs Audio v3 Download Resume & Vulkan Fallback**: Added HTTP `Range` (`206`) `.part` download resumption and 20s stall detection with retries (`lib/tts-download.js`), plus automatic `vulkan -> cpu` startup fallback (`lib/tts-daemon.js`, `lib/tts-installer.js`).
+
 ## [0.2.2] - 2026-12-06
 
 ### Changed

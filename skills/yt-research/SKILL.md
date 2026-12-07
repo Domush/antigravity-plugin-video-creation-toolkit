@@ -34,6 +34,7 @@ Download a YouTube video, Short, Reel, or TikTok and generate an FFmpeg frame co
 }
 ```
 - Open the returned `contactSheetPath` with `read_file` to visually inspect shot framing, text placement, cut frequency, B-roll density, and color palette.
+- For large channel scans or video+contact-sheet downloads, pass `async: true` and poll via `schedule` sleep/wake + `vct_status({ action: "get", jobId })`.
 - Pass 1–3 downloaded or local reference paths directly into `vct_brand(action: "clone_style", referenceVideos: [...])` when the user wants to replicate a reference look.
 
 ### 3. Transcript Extraction (`mode: "transcript"`)

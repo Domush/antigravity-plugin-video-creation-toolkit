@@ -3,13 +3,12 @@
   let renderedMediaKey = null;
   let activeVideoEl = null;
   let lastItems = [];
+  let lastFeaturedVideo = null;
   let lastDeps = null;
   const expandedErrorJobIds = new Set();
 
   function getJobKey(job, index) {
-    if (job && job.id !== undefined && job.id !== null && job.id !== "") {
-      return `id:${job.id}`;
-    }
+    if (job && job.id !== undefined && job.id !== null && job.id !== "") return `id:${job.id}`;
     return `fallback:${job?.tool ?? ""}:${job?.createdAt ?? ""}:${job?.outputPath ?? ""}:${index}`;
   }
 
@@ -18,9 +17,7 @@
   }
 
   function pruneExpandedErrorJobIds(items) {
-    const activeKeys = new Set(
-      items.map((job, i) => (hasJobError(job) ? getJobKey(job, i) : null)).filter(Boolean)
-    );
+    const activeKeys = new Set(items.map((job, i) => (hasJobError(job) ? getJobKey(job, i) : null)).filter(Boolean));
     for (const key of expandedErrorJobIds) {
       if (!activeKeys.has(key)) expandedErrorJobIds.delete(key);
     }
@@ -48,14 +45,21 @@
     return parts.join(" · ");
   }
 
+  function formatFeaturedDurationLabel(job) {
+    if (!job) return "";
+    const kind = job.isSmokeTest ? "smoke" : "final";
+    const sec = job.isSmokeTest ? Number(job.previewSeconds) : Number(job.durationSec);
+    return Number.isFinite(sec) && sec > 0 ? `${Math.round(sec)}s ${kind}` : kind;
+  }
+
   async function copyTextToClipboard(text) {
     if (!text) return false;
-    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+    if (navigator.clipboard?.writeText) {
       try {
         await navigator.clipboard.writeText(text);
         return true;
       } catch {
-        // Fall back to execCommand copy below
+        // Fall back to execCommand copy
       }
     }
     const ta = document.createElement("textarea");
@@ -85,25 +89,31 @@
       const ok = await copyTextToClipboard(textToCopy);
       btn.textContent = ok ? "Copied" : "Failed";
       if (resetTimer) clearTimeout(resetTimer);
-      resetTimer = setTimeout(() => {
-        btn.textContent = defaultLabel;
-      }, 1500);
+      resetTimer = setTimeout(() => { btn.textContent = defaultLabel; }, 1500);
     });
     return btn;
   }
 
-  function createOpenLink(el, mediaSrc, rawMediaUrl, resolveMediaObjectUrl) {
+  function createOpenLink(el, mediaSrc, rawMediaUrl, resolveMediaObjectUrl, kind = "video") {
     const link = el("a", "btn btn-xs", "Open");
     link.href = mediaSrc;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     link.title = "Open media in new tab";
-    if (typeof resolveMediaObjectUrl === "function" && rawMediaUrl) {
-      resolveMediaObjectUrl(mediaSrc)
-        .then((objUrl) => {
-          if (objUrl) link.href = objUrl;
-        })
-        .catch(() => {});
+    const isBlobPage = typeof window !== "undefined" && window.location?.protocol === "blob:";
+    if (isBlobPage && typeof resolveMediaObjectUrl === "function" && rawMediaUrl) {
+      link.addEventListener("click", async (e) => {
+        e.preventDefault();
+        link.textContent = "Opening...";
+        try {
+          const objUrl = await resolveMediaObjectUrl(mediaSrc, { kind });
+          if (objUrl) window.open(objUrl, "_blank", "noopener,noreferrer");
+          link.textContent = "Open";
+        } catch (err) {
+          link.textContent = "Failed";
+          link.title = err?.message || "Failed to open media";
+        }
+      });
     }
     return link;
   }
@@ -113,12 +123,11 @@
     try {
       activeVideoEl.pause();
     } catch {
-      // Ignore media element pause errors
+      // Ignore media pause errors
     }
+    if (activeVideoEl.dataset) delete activeVideoEl.dataset.vctMediaSrc;
     activeVideoEl.removeAttribute("src");
-    if (typeof activeVideoEl.load === "function") {
-      activeVideoEl.load();
-    }
+    activeVideoEl.load?.();
     activeVideoEl = null;
   }
 
@@ -127,49 +136,45 @@
     renderedMediaKey = null;
     expandedErrorJobIds.clear();
     disposeActiveVideo();
-    const section = document.getElementById("latest-video-section");
-    const modePill = document.getElementById("latest-video-mode-pill");
-    const specsPill = document.getElementById("latest-video-specs-pill");
-    const actionsEl = document.getElementById("latest-video-actions");
-    const bodyEl = document.getElementById("latest-video-body");
-    if (section) section.classList.add("is-empty");
-    if (modePill) modePill.classList.add("hidden");
-    if (specsPill) specsPill.classList.add("hidden");
-    if (actionsEl) actionsEl.replaceChildren();
-    if (bodyEl) bodyEl.replaceChildren();
+    document.getElementById("latest-video-section")?.classList.add("is-empty");
+    document.getElementById("latest-video-duration-pill")?.classList.add("hidden");
+    document.getElementById("latest-video-mode-pill")?.classList.add("hidden");
+    document.getElementById("latest-video-specs-pill")?.classList.add("hidden");
+    document.getElementById("latest-video-actions")?.replaceChildren();
+    document.getElementById("latest-video-body")?.replaceChildren();
   }
 
   function selectRenderForFeatured(jobId) {
     selectedJobId = jobId;
     if (!lastDeps) return;
-    const activeJobId = renderFeaturedVideo(lastItems, lastDeps, { autoplay: true });
+    lastDeps.onSelectVideo?.();
+    const activeJobId = renderFeaturedVideo(lastItems, lastDeps, { autoplay: true, featuredVideo: lastFeaturedVideo });
     renderJobsTable(lastItems, lastDeps, activeJobId);
-    const section = document.getElementById("latest-video-section");
-    if (section && typeof section.scrollIntoView === "function") {
-      section.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    }
+    document.getElementById("latest-video-section")?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
   }
 
   function resetFeaturedToLatest() {
     selectedJobId = null;
     if (!lastDeps) return;
-    const activeJobId = renderFeaturedVideo(lastItems, lastDeps, { autoplay: false });
+    const activeJobId = renderFeaturedVideo(lastItems, lastDeps, { autoplay: false, featuredVideo: lastFeaturedVideo });
     renderJobsTable(lastItems, lastDeps, activeJobId);
   }
 
-  function renderFeaturedVideo(items, deps, { autoplay = false } = {}) {
+  function renderFeaturedVideo(items, deps, { autoplay = false, featuredVideo = null } = {}) {
     const { el, buildMediaSrc, bindMediaSource, resolveMediaObjectUrl } = deps;
     const section = document.getElementById("latest-video-section");
+    const durPill = document.getElementById("latest-video-duration-pill");
     const modePill = document.getElementById("latest-video-mode-pill");
     const specsPill = document.getElementById("latest-video-specs-pill");
     const actionsEl = document.getElementById("latest-video-actions");
     const bodyEl = document.getElementById("latest-video-body");
     if (!section || !modePill || !specsPill || !actionsEl || !bodyEl) return null;
 
-    const latestJob = items.find(isLatestEligibleJob) || null;
+    const latestJob = isLatestEligibleJob(featuredVideo) ? featuredVideo : items.find(isLatestEligibleJob) || null;
     let selectedJob = null;
     if (selectedJobId !== null) {
       selectedJob = items.find((j) => j.id === selectedJobId && isPlayableJob(j)) || null;
+      if (!selectedJob && latestJob?.id === selectedJobId) selectedJob = latestJob;
       if (!selectedJob) selectedJobId = null;
     }
 
@@ -178,12 +183,11 @@
       disposeActiveVideo();
       renderedMediaKey = null;
       section.classList.add("is-empty");
+      durPill?.classList.add("hidden");
       modePill.classList.add("hidden");
       specsPill.classList.add("hidden");
       actionsEl.replaceChildren();
-      bodyEl.replaceChildren(
-        el("div", "empty-note", "No rendered video yet. Run vct_render (smoke or full) to preview output here.")
-      );
+      bodyEl.replaceChildren(el("div", "empty-note", "No rendered video yet. Run vct_render (smoke or full) to preview output here."));
       return null;
     }
 
@@ -193,21 +197,17 @@
     const displayPath = activeJob.outputRelativePath || fullPath;
     const isViewingOlder = Boolean(latestJob && activeJob.id !== latestJob.id);
 
-    const modeText = activeJob.modeBadge || (activeJob.tool === "vct_render" ? (activeJob.isSmokeTest ? "smoke" : "full") : "");
-    if (modeText) {
-      modePill.textContent = modeText;
-      modePill.className = `pill ${activeJob.isSmokeTest ? "pill-warn" : "pill-accent"}`;
-    } else {
-      modePill.className = "pill hidden";
+    if (durPill) {
+      durPill.textContent = formatFeaturedDurationLabel(activeJob);
+      durPill.className = `pill pill-mono ${activeJob.isSmokeTest ? "pill-warn" : "pill-ok"}`;
     }
+    const modeText = activeJob.modeBadge || (activeJob.tool === "vct_render" ? (activeJob.isSmokeTest ? "smoke" : "full") : "");
+    modePill.textContent = modeText;
+    modePill.className = modeText ? `pill ${activeJob.isSmokeTest ? "pill-warn" : "pill-accent"}` : "pill hidden";
 
     const specsText = formatJobSpecs(activeJob);
-    if (specsText) {
-      specsPill.textContent = specsText;
-      specsPill.className = "pill pill-mono";
-    } else {
-      specsPill.className = "pill pill-mono hidden";
-    }
+    specsPill.textContent = specsText;
+    specsPill.className = specsText ? "pill pill-mono" : "pill pill-mono hidden";
 
     const actionNodes = [];
     if (isViewingOlder) {
@@ -217,59 +217,39 @@
       resetBtn.addEventListener("click", resetFeaturedToLatest);
       actionNodes.push(resetBtn);
     }
-    actionNodes.push(createOpenLink(el, mediaSrc, activeJob.outputMediaUrl, resolveMediaObjectUrl));
-    if (fullPath || displayPath) {
-      actionNodes.push(createCopyButton(el, fullPath || displayPath, "Copy Path"));
-    }
+    actionNodes.push(createOpenLink(el, mediaSrc, activeJob.outputMediaUrl, resolveMediaObjectUrl, activeJob.outputIsVideo ? "video" : "image"));
+    if (fullPath || displayPath) actionNodes.push(createCopyButton(el, fullPath || displayPath, "Copy Path"));
     actionsEl.replaceChildren(...actionNodes);
 
     const nextKey = `${activeJob.id ?? ""}::${mediaSrc}`;
-    const existingPlayer = document.getElementById("latest-video-player");
-    if (renderedMediaKey === nextKey && existingPlayer) {
-      return activeJob.id;
-    }
+    if (renderedMediaKey === nextKey && document.getElementById("latest-video-player")) return activeJob.id;
 
     disposeActiveVideo();
     renderedMediaKey = nextKey;
 
-    let mediaNode;
+    const mediaNode = document.createElement(activeJob.outputIsVideo ? "video" : "img");
+    mediaNode.id = "latest-video-player";
+    mediaNode.className = "featured-video-player";
     if (activeJob.outputIsVideo) {
-      const video = document.createElement("video");
-      video.id = "latest-video-player";
-      video.className = "featured-video-player";
-      video.controls = true;
-      video.preload = "metadata";
-      if (typeof bindMediaSource === "function") {
-        bindMediaSource(video, activeJob.outputMediaUrl, { autoplay });
-      } else {
-        video.src = mediaSrc;
-        if (autoplay) {
-          video.play().catch(() => {});
-        }
-      }
-      activeVideoEl = video;
-      mediaNode = video;
+      mediaNode.controls = true;
+      mediaNode.preload = "metadata";
     } else {
-      const img = document.createElement("img");
-      img.id = "latest-video-player";
-      img.className = "featured-video-player";
-      if (typeof bindMediaSource === "function") {
-        bindMediaSource(img, activeJob.outputMediaUrl);
-      } else {
-        img.src = mediaSrc;
-      }
-      img.alt = displayPath || "Latest rendered animation";
-      mediaNode = img;
+      mediaNode.alt = displayPath || "Latest rendered animation";
     }
+    if (typeof bindMediaSource === "function") {
+      bindMediaSource(mediaNode, activeJob.outputMediaUrl, { autoplay });
+    } else {
+      mediaNode.src = mediaSrc;
+      if (autoplay && activeJob.outputIsVideo) mediaNode.play().catch(() => {});
+    }
+    if (activeJob.outputIsVideo) activeVideoEl = mediaNode;
 
     const metaBar = el("div", "featured-video-meta");
     const pathSpan = el("span", "meta-text path-wrap", displayPath);
     pathSpan.id = "latest-video-path";
     pathSpan.title = fullPath || displayPath;
     metaBar.append(pathSpan);
-    if (activeJob.engine) {
-      metaBar.append(el("span", "pill pill-mono", activeJob.engine));
-    }
+    if (activeJob.engine) metaBar.append(el("span", "pill pill-mono", activeJob.engine));
 
     bodyEl.replaceChildren(mediaNode, metaBar);
     return activeJob.id;
@@ -304,13 +284,33 @@
         wrap.append(panelEl);
       } else {
         expandedErrorJobIds.delete(jobKey);
-        if (panelEl && panelEl.parentNode === wrap) wrap.removeChild(panelEl);
+        if (panelEl?.parentNode === wrap) wrap.removeChild(panelEl);
         panelEl = null;
       }
       syncErrorToggleBtn(btn, nextExpanded);
     });
-
     return { btn, panelEl };
+  }
+
+  function buildJobMetaBadges(el, job) {
+    const badges = [];
+    if (job.stage) badges.push(el("span", "pill pill-mono", `stage: ${job.stage}`));
+    if (job.progressPct !== null && job.progressPct !== undefined) badges.push(el("span", "pill pill-accent pill-mono", `${job.progressPct}%`));
+    if (job.pid) badges.push(el("span", "pill pill-mono", `pid ${job.pid}`));
+    if (job.logPath) {
+      const logSpan = el("span", "pill pill-mono", "log");
+      logSpan.title = job.logPath;
+      badges.push(logSpan);
+    }
+    if (job.jianyingDraftDir) {
+      const jySpan = el("span", "pill pill-ok pill-mono", "JianYing draft");
+      jySpan.title = job.jianyingDraftDir;
+      badges.push(jySpan);
+    }
+    if (badges.length === 0) return null;
+    const row = el("div", "job-meta-row");
+    row.append(...badges);
+    return row;
   }
 
   function buildOutputCell(job, jobIndex, deps, activeJobId) {
@@ -336,7 +336,6 @@
         linkBtn.type = "button";
         linkBtn.title = fullPath || displayPath;
         linkBtn.addEventListener("click", () => (playable ? selectRenderForFeatured(job.id) : openLightbox(displayPath, mediaSrc)));
-
         if (playable) {
           const watchBtn = el("button", `btn btn-xs btn-watch${isWatching ? " is-active" : ""}`, isWatching ? "Watching" : "Watch");
           watchBtn.type = "button";
@@ -345,7 +344,7 @@
           watchBtn.addEventListener("click", () => selectRenderForFeatured(job.id));
           actions.append(watchBtn);
         }
-        actions.append(createOpenLink(el, mediaSrc, job.outputMediaUrl, resolveMediaObjectUrl), createCopyButton(el, fullPath || displayPath));
+        actions.append(createOpenLink(el, mediaSrc, job.outputMediaUrl, resolveMediaObjectUrl, job.outputIsVideo ? "video" : "image"), createCopyButton(el, fullPath || displayPath));
         row.append(linkBtn, actions);
       } else {
         const pathSpan = el("span", "output-path-text", displayPath);
@@ -365,6 +364,8 @@
       wrap.append(el("span", "meta-text", "--"));
     }
 
+    const metaRow = buildJobMetaBadges(el, job);
+    if (metaRow) wrap.append(metaRow);
     if (errorToggle?.panelEl) wrap.append(errorToggle.panelEl);
     outTd.append(wrap);
     return outTd;
@@ -374,7 +375,6 @@
     const { el, formatDuration } = deps;
     const container = document.getElementById("jobs-container");
     if (!container) return;
-
     if (items.length === 0) {
       container.replaceChildren(el("div", "empty-note", "No recorded pipeline jobs yet."));
       return;
@@ -383,40 +383,31 @@
     const table = el("table", "jobs-table");
     const thead = el("thead");
     const headRow = el("tr");
-    for (const h of ["Tool", "Engine", "Status", "Mode", "Duration", "Output"]) {
-      headRow.append(el("th", null, h));
-    }
+    for (const h of ["Tool", "Engine", "Status", "Mode", "Duration", "Output"]) headRow.append(el("th", null, h));
     thead.append(headRow);
 
     const tbody = el("tbody");
     items.forEach((job, jobIndex) => {
       const tr = el("tr");
-      if (activeJobId !== null && job.id === activeJobId && isPlayableJob(job)) {
-        tr.classList.add("is-watching");
-      }
-      tr.append(el("td", "pill-mono", job.tool));
-      tr.append(el("td", null, job.engine || "--"));
+      if (activeJobId !== null && job.id === activeJobId && isPlayableJob(job)) tr.classList.add("is-watching");
+      tr.append(el("td", "pill-mono", job.tool), el("td", null, job.engine || "--"));
 
       const statusTd = el("td");
       const statusClass = job.status === "ok" ? "pill-ok" : job.status === "warn" ? "pill-warn" : "pill-err";
       const statusPill = el("span", `pill ${statusClass}`, job.status);
-      if (job.status === "error" && job.errorMessage) {
-        statusPill.title = job.errorMessage;
-      }
+      if (job.status === "error" && job.errorMessage) statusPill.title = job.errorMessage;
       statusTd.append(statusPill);
       tr.append(statusTd);
 
       const modeTd = el("td");
       if (job.modeBadge) {
-        const modeClass = job.isSmokeTest ? "pill-warn" : "pill-accent";
-        modeTd.append(el("span", `pill ${modeClass}`, job.modeBadge));
+        modeTd.append(el("span", `pill ${job.isSmokeTest ? "pill-warn" : "pill-accent"}`, job.modeBadge));
       } else {
         modeTd.textContent = "--";
       }
       tr.append(modeTd);
 
-      tr.append(el("td", "pill-mono", formatDuration(job.durationMs)));
-      tr.append(buildOutputCell(job, jobIndex, deps, activeJobId));
+      tr.append(el("td", "pill-mono", formatDuration(job.durationMs)), buildOutputCell(job, jobIndex, deps, activeJobId));
       tbody.append(tr);
     });
 
@@ -430,20 +421,18 @@
     if (!countPill || !smokePill) return;
 
     const items = Array.isArray(jobs?.items) ? jobs.items : [];
+    const featuredVideo = deps?.featuredVideo ?? jobs?.featuredVideo ?? null;
     pruneExpandedErrorJobIds(items);
     lastItems = items;
+    lastFeaturedVideo = featuredVideo;
     lastDeps = deps;
 
     countPill.textContent = `${jobs?.total ?? items.length} job${items.length === 1 ? "" : "s"}`;
     smokePill.textContent = `Renders: ${jobs?.rendersCount ?? 0} (${jobs?.smokeCount ?? 0} smoke)`;
 
-    const activeJobId = renderFeaturedVideo(items, deps);
+    const activeJobId = renderFeaturedVideo(items, deps, { featuredVideo });
     renderJobsTable(items, deps, activeJobId);
   }
 
-  window.VctStudioJobs = {
-    renderJobs,
-    closeVideoPreview,
-    resetFeaturedToLatest
-  };
+  window.VctStudioJobs = { renderJobs, closeVideoPreview, resetFeaturedToLatest };
 })();

@@ -7,6 +7,14 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs, promisify } from "node:util";
 import { findBrowserBinary, resolveExecInvocation } from "../../lib/doctor.js";
 import {
+  assertNoBrowserErrors,
+  assertNonBlankPng,
+  attachCdpErrorListeners,
+  attachPlaywrightErrorListeners,
+  findCompositionRoot,
+  startLocalStaticServer
+} from "./browser_http.mjs";
+import {
   createCdpClient,
   evaluateChecked,
   launchHeadlessCdpBrowser,
@@ -31,6 +39,7 @@ export function printCanvasRenderHelp(stream = process.stdout) {
       "  --ffmpeg <bin>               FFmpeg binary path (default: ffmpeg)",
       "  --browser <path>             Chrome/Edge/Chromium binary path",
       "  --playwright-module <path>   Optional Playwright module entrypoint",
+      "  --allow-blank                Allow solid single-color blank frames without failing",
       "  --help, -h                   Show this help text"
     ].join("\n") + "\n"
   );
@@ -102,9 +111,10 @@ export function parseCanvasRenderArgs(argv) {
       duration: { type: "string" },
       "preview-seconds": { type: "string" },
       audio: { type: "string", default: "" },
-      ffmpeg: { type: "string", default: "ffmpeg" },
+      ffmpeg: { type: "string", default: process.env.FFMPEG_PATH || "ffmpeg" },
       browser: { type: "string", default: "" },
       "playwright-module": { type: "string", default: "" },
+      "allow-blank": { type: "boolean", default: false },
       help: { type: "boolean", short: "h", default: false }
     },
     strict: true
@@ -164,7 +174,8 @@ export function parseCanvasRenderArgs(argv) {
     audioPath,
     ffmpegBin: values.ffmpeg,
     browserBin: values.browser.trim(),
-    playwrightModule: values["playwright-module"].trim()
+    playwrightModule: values["playwright-module"].trim(),
+    allowBlank: Boolean(values["allow-blank"])
   };
 }
 
@@ -234,7 +245,25 @@ async function runExec(bin, args, timeoutMs = 180000) {
   }
 }
 
-async function renderFramesWithPlaywright({ playwrightModule, targetUrl, width, height, fps, totalFrames, framesDir }) {
+function verifySampledFramesNotBlank(framesDir, totalFrames, allowBlank) {
+  if (allowBlank || totalFrames <= 0) return;
+  const indices = Array.from(new Set([0, Math.floor(totalFrames / 2), totalFrames - 1]));
+  const blankErrors = [];
+  for (const idx of indices) {
+    const framePath = path.join(framesDir, `frame_${String(idx + 1).padStart(6, "0")}.png`);
+    if (!fs.existsSync(framePath)) continue;
+    try {
+      assertNonBlankPng(framePath, { allowBlank: false, label: `Canvas frame #${idx + 1}` });
+    } catch (err) {
+      blankErrors.push(err);
+    }
+  }
+  if (blankErrors.length === indices.length && blankErrors.length > 0) {
+    throw blankErrors[0];
+  }
+}
+
+async function renderFramesWithPlaywright({ playwrightModule, targetUrl, width, height, fps, totalFrames, framesDir, allowBlank = false }) {
   const pw = await import(pathToFileURL(path.resolve(playwrightModule)).href);
   const chromium = pw.chromium || pw.default?.chromium;
   if (!chromium) {
@@ -247,14 +276,12 @@ async function renderFramesWithPlaywright({ playwrightModule, targetUrl, width, 
   });
   try {
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
-    const pageErrors = [];
-    page.on("pageerror", (err) => pageErrors.push(err));
+    const browserErrors = [];
+    attachPlaywrightErrorListeners(page, browserErrors);
     await page.addInitScript(buildVirtualClockInitScript());
     await page.goto(targetUrl, { waitUntil: "networkidle", timeout: 45000 });
     await page.evaluate(() => document.fonts?.ready);
-    if (pageErrors.length > 0) {
-      throw new Error(`Canvas scene JS error: ${pageErrors[0].message}`);
-    }
+    assertNoBrowserErrors(browserErrors, "Canvas scene JS error");
 
     for (let frame = 0; frame < totalFrames; frame += 1) {
       const timeSec = frame / fps;
@@ -262,21 +289,22 @@ async function renderFramesWithPlaywright({ playwrightModule, targetUrl, width, 
         ({ f, t, rate }) => window.__VCT_ADVANCE_FRAME(f, t, rate),
         { f: frame, t: timeSec, rate: fps }
       );
-      if (pageErrors.length > 0) {
-        throw new Error(`Canvas scene JS error: ${pageErrors[0].message}`);
-      }
+      assertNoBrowserErrors(browserErrors, "Canvas scene JS error");
       const framePath = path.join(framesDir, `frame_${String(frame + 1).padStart(6, "0")}.png`);
       await page.screenshot({ path: framePath });
     }
+    assertNoBrowserErrors(browserErrors, "Canvas scene JS error");
+    verifySampledFramesNotBlank(framesDir, totalFrames, allowBlank);
   } finally {
     await browser.close();
   }
 }
 
-async function renderFramesWithCdp({ browserBin, targetUrl, width, height, fps, totalFrames, framesDir }) {
+async function renderFramesWithCdp({ browserBin, targetUrl, width, height, fps, totalFrames, framesDir, allowBlank = false }) {
   const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), "vct-cdp-profile-"));
   let browserProc = null;
   let cdp = null;
+  let detachListeners = null;
   try {
     const launched = await launchHeadlessCdpBrowser(browserBin, profileDir, width, height);
     browserProc = launched.child;
@@ -284,6 +312,10 @@ async function renderFramesWithCdp({ browserBin, targetUrl, width, height, fps, 
 
     await cdp.send("Page.enable");
     await cdp.send("Runtime.enable");
+    await cdp.send("Network.enable");
+    const browserErrors = [];
+    detachListeners = attachCdpErrorListeners(cdp, browserErrors);
+
     await cdp.send("Emulation.setDeviceMetricsOverride", {
       width,
       height,
@@ -295,18 +327,25 @@ async function renderFramesWithCdp({ browserBin, targetUrl, width, height, fps, 
     });
 
     const loaded = cdp.waitForEvent("Page.loadEventFired", 45000);
+    loaded.catch(() => {});
     await cdp.send("Page.navigate", { url: targetUrl });
     await loaded;
+    assertNoBrowserErrors(browserErrors, "Canvas scene error");
     await evaluateChecked(cdp, "document.fonts ? document.fonts.ready : Promise.resolve()");
+    assertNoBrowserErrors(browserErrors, "Canvas scene error");
 
     for (let frame = 0; frame < totalFrames; frame += 1) {
       const timeSec = frame / fps;
       await evaluateChecked(cdp, `window.__VCT_ADVANCE_FRAME(${frame}, ${timeSec}, ${fps})`);
+      assertNoBrowserErrors(browserErrors, "Canvas scene error");
       const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
       const framePath = path.join(framesDir, `frame_${String(frame + 1).padStart(6, "0")}.png`);
       fs.writeFileSync(framePath, Buffer.from(shot.data, "base64"));
     }
+    assertNoBrowserErrors(browserErrors, "Canvas scene error");
+    verifySampledFramesNotBlank(framesDir, totalFrames, allowBlank);
   } finally {
+    if (detachListeners) detachListeners();
     if (cdp) {
       try {
         cdp.close();
@@ -326,11 +365,24 @@ async function renderFramesWithCdp({ browserBin, targetUrl, width, height, fps, 
 export async function runCanvasRender(opts) {
   const framesDir = fs.mkdtempSync(path.join(os.tmpdir(), "vct-canvas-frames-"));
   let renderer = "cdp";
+  let staticServer = null;
   try {
+    let effectiveTargetUrl = opts.targetUrl;
+    if (typeof effectiveTargetUrl === "string" && effectiveTargetUrl.startsWith("file://")) {
+      const localPath = fileURLToPath(new URL(effectiveTargetUrl));
+      const rootDir = findCompositionRoot(localPath);
+      staticServer = await startLocalStaticServer(rootDir);
+      effectiveTargetUrl = staticServer.toHttpUrl(localPath);
+      if (!effectiveTargetUrl) {
+        throw new Error(`Failed to serve local canvas entry "${localPath}" from "${rootDir}"`);
+      }
+    }
+
+    const renderOpts = { ...opts, targetUrl: effectiveTargetUrl, framesDir };
     const hasPw = Boolean(opts.playwrightModule && fs.existsSync(opts.playwrightModule));
     if (hasPw) {
       renderer = "playwright";
-      await renderFramesWithPlaywright({ ...opts, framesDir });
+      await renderFramesWithPlaywright(renderOpts);
     } else {
       const resolvedBrowser = opts.browserBin || findBrowserBinary();
       if (!resolvedBrowser || !fs.existsSync(resolvedBrowser)) {
@@ -338,7 +390,7 @@ export async function runCanvasRender(opts) {
           "No Chrome, Edge, Chromium, or Playwright runtime found for HTML canvas rendering. Run vct_doctor for install instructions."
         );
       }
-      await renderFramesWithCdp({ ...opts, browserBin: resolvedBrowser, framesDir });
+      await renderFramesWithCdp({ ...renderOpts, browserBin: resolvedBrowser });
     }
 
     fs.mkdirSync(path.dirname(opts.outPath), { recursive: true });
@@ -362,6 +414,9 @@ export async function runCanvasRender(opts) {
       renderer
     };
   } finally {
+    if (staticServer) {
+      await staticServer.close();
+    }
     fs.rmSync(framesDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 }

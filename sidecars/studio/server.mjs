@@ -27,18 +27,25 @@ function sendJson(res, status, payload) {
 
 function readJsonBody(req, maxBytes = 1024 * 1024) {
   return new Promise((resolve, reject) => {
-    let raw = "";
+    const chunks = [];
     let size = 0;
+    let settled = false;
     req.on("data", (chunk) => {
-      size += chunk.length;
+      if (settled) return;
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      size += buf.length;
       if (size > maxBytes) {
+        settled = true;
         reject(new MediaSecurityError("Request body too large", 413));
         req.destroy();
         return;
       }
-      raw += chunk;
+      chunks.push(buf);
     });
     req.on("end", () => {
+      if (settled) return;
+      settled = true;
+      const raw = Buffer.concat(chunks).toString("utf8");
       if (!raw.trim()) {
         resolve({});
         return;
@@ -50,8 +57,71 @@ function readJsonBody(req, maxBytes = 1024 * 1024) {
         reject(new MediaSecurityError("Invalid JSON request body", 400));
       }
     });
-    req.on("error", (err) => reject(err));
+    req.on("error", (err) => {
+      if (!settled) {
+        settled = true;
+        reject(err);
+      }
+    });
   });
+}
+
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
+
+function assertLocalStandaloneRequest(req) {
+  const hostHeader = req.headers?.host;
+  if (typeof hostHeader === "string" && hostHeader.trim()) {
+    let parsedHost;
+    try {
+      parsedHost = new URL(`http://${hostHeader.trim()}`);
+    } catch {
+      throw new MediaSecurityError("Invalid Host header", 403);
+    }
+    if (!LOOPBACK_HOSTS.has(parsedHost.hostname.toLowerCase())) {
+      throw new MediaSecurityError("Forbidden Host header", 403);
+    }
+  }
+  const originHeader = req.headers?.origin;
+  if (typeof originHeader === "string" && originHeader.trim()) {
+    let parsedOrigin;
+    try {
+      parsedOrigin = new URL(originHeader.trim());
+    } catch {
+      throw new MediaSecurityError("Forbidden Origin header", 403);
+    }
+    if (
+      (parsedOrigin.protocol !== "http:" && parsedOrigin.protocol !== "https:") ||
+      !LOOPBACK_HOSTS.has(parsedOrigin.hostname.toLowerCase())
+    ) {
+      throw new MediaSecurityError("Forbidden cross-origin request", 403);
+    }
+  }
+}
+
+function handleSidecarMediaRequest(req, res, url, handlers, expectedToken) {
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    sendJson(res, 405, { error: "Method Not Allowed" });
+    return;
+  }
+  if (expectedToken) {
+    const provided = req.headers?.["x-sidecar-token"] || url.searchParams.get("token");
+    if (req.method !== "GET" && provided !== expectedToken) {
+      sendJson(res, 401, { error: "unauthorized" });
+      return;
+    }
+    if (req.method === "GET" && provided && provided !== expectedToken) {
+      sendJson(res, 401, { error: "unauthorized" });
+      return;
+    }
+  }
+  try {
+    const params = Object.fromEntries(url.searchParams.entries());
+    const resolved = handlers.resolveMediaAsset(params);
+    streamSafeMediaResponse(req, res, resolved, BASE_SECURITY_HEADERS, url.searchParams.get("range"));
+  } catch (err) {
+    const status = err instanceof MediaSecurityError ? err.statusCode : 500;
+    sendJson(res, status, { error: err?.message || "Internal Server Error" });
+  }
 }
 
 /**
@@ -84,6 +154,7 @@ export async function startStudioServer({
     const handlers = createStudioHandlers({
       getStoreForWorkspace: (ws) => storeRegistry.getStore(ws),
       getGlobalStore,
+      closeStoresExcept: (ws) => storeRegistry.closeExcept(ws),
       resolveFallbackWorkspace: () => resolveDefaultWorkspace(cwd, store, env),
       lockWorkspace,
       doctorRunner,
@@ -129,6 +200,23 @@ export async function startStudioServer({
 
       app.api("/api/state", wrapSidecarJson((data) => handlers.getPublicState(data)), "GET");
       app.api("/api/doctor/refresh", wrapSidecarJson((data) => handlers.postDoctorRefresh(data)), "POST");
+      app.api("/api/preview", (data) => {
+        try {
+          const preview = handlers.getPreviewHtmlAsset(data);
+          return new ResponseClass(preview.body, {
+            contentType: preview.contentType,
+            status: preview.status,
+            headers: preview.headers
+          });
+        } catch (err) {
+          const status = err instanceof MediaSecurityError ? err.statusCode : 500;
+          return new ResponseClass(JSON.stringify({ error: err?.message || "Internal Server Error" }), {
+            contentType: "application/json; charset=utf-8",
+            status,
+            headers: BASE_SECURITY_HEADERS
+          });
+        }
+      }, "GET");
       app.api("/api/media", (data) => {
         try {
           const media = handlers.getMediaAsset(data);
@@ -148,6 +236,26 @@ export async function startStudioServer({
       }, "GET");
 
       const server = await app.run();
+      if (server && typeof server.listeners === "function") {
+        const sdkListeners = server.listeners("request");
+        server.removeAllListeners("request");
+        server.on("request", (req, res) => {
+          let parsedUrl;
+          try {
+            parsedUrl = new URL(req.url || "/", "http://127.0.0.1");
+          } catch {
+            sendJson(res, 400, { error: "Invalid request URL" });
+            return;
+          }
+          if (parsedUrl.pathname === "/api/media") {
+            handleSidecarMediaRequest(req, res, parsedUrl, handlers, env.ANTIGRAVITY_SIDECAR_UI_TOKEN);
+            return;
+          }
+          for (const listener of sdkListeners) {
+            listener.call(server, req, res);
+          }
+        });
+      }
       const addr = server?.address();
       return {
         mode: "sidecar",
@@ -198,10 +306,23 @@ export async function startStudioServer({
             sendJson(res, 405, { error: "Method Not Allowed" });
             return;
           }
+          assertLocalStandaloneRequest(req);
           const queryParams = Object.fromEntries(url.searchParams.entries());
           const bodyParams = await readJsonBody(req);
           const payload = await handlers.postDoctorRefresh({ ...queryParams, ...bodyParams });
           sendJson(res, 200, payload);
+          return;
+        }
+
+        if (url.pathname === "/api/preview") {
+          if (req.method !== "GET" && req.method !== "HEAD") {
+            sendJson(res, 405, { error: "Method Not Allowed" });
+            return;
+          }
+          const params = Object.fromEntries(url.searchParams.entries());
+          const preview = handlers.getPreviewHtmlAsset(params);
+          res.writeHead(preview.status, { ...preview.headers, "Content-Type": preview.contentType });
+          res.end(req.method === "HEAD" ? undefined : preview.body);
           return;
         }
 
@@ -212,7 +333,7 @@ export async function startStudioServer({
           }
           const params = Object.fromEntries(url.searchParams.entries());
           const resolved = handlers.resolveMediaAsset(params);
-          streamSafeMediaResponse(req, res, resolved, BASE_SECURITY_HEADERS);
+          streamSafeMediaResponse(req, res, resolved, BASE_SECURITY_HEADERS, url.searchParams.get("range"));
           return;
         }
 

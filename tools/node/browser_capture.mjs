@@ -1,7 +1,15 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import {
+  assertNoBrowserErrors,
+  assertNonBlankPng,
+  attachCdpErrorListeners,
+  attachPlaywrightErrorListeners,
+  findCompositionRoot,
+  startLocalStaticServer
+} from "./browser_http.mjs";
 import {
   createCdpClient,
   launchHeadlessCdpBrowser,
@@ -32,24 +40,32 @@ export function parseViewport(raw) {
   return { width, height };
 }
 
-function resolveTargetUrl(target) {
-  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(target)) {
-    const parsed = new URL(target);
+function classifyTarget(target) {
+  if (typeof target !== "string" || !target.trim()) {
+    throw new Error("HTML shot target must be a non-empty file path or URL");
+  }
+  const trimmed = target.trim();
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) {
+    const parsed = new URL(trimmed);
     if (!["http:", "https:", "file:"].includes(parsed.protocol)) {
       throw new Error(`Unsupported URL protocol "${parsed.protocol}" for shot target: ${target}`);
     }
-    return parsed.href;
+    if (parsed.protocol === "file:") {
+      const localPath = fileURLToPath(parsed);
+      if (!fs.existsSync(localPath) || !fs.statSync(localPath).isFile()) {
+        throw new Error(`HTML shot file not found: ${localPath}`);
+      }
+      return { kind: "local", localPath };
+    }
+    return { kind: "remote", url: parsed.href };
   }
-  const resolvedTarget = path.resolve(target);
+  const resolvedTarget = path.resolve(trimmed);
   if (!fs.existsSync(resolvedTarget) || !fs.statSync(resolvedTarget).isFile()) {
     throw new Error(`HTML shot file not found: ${resolvedTarget}`);
   }
-  return pathToFileURL(resolvedTarget).href;
+  return { kind: "local", localPath: resolvedTarget };
 }
 
-/**
- * Page-context script: read [data-composition-id] dimensions and FPS if declared.
- */
 function readCompositionMetadataInPage() {
   const el = document.querySelector("[data-composition-id]");
   if (!el) return null;
@@ -63,9 +79,6 @@ function readCompositionMetadataInPage() {
   };
 }
 
-/**
- * Page-context script: deterministically seek VCT/HyperFrames/GSAP timelines and await paint readiness.
- */
 async function seekAndAwaitPaintInPage({ timestampSec, defaultFps }) {
   if (typeof timestampSec === "number" && Number.isFinite(timestampSec) && timestampSec >= 0) {
     const compEl = document.querySelector("[data-composition-id]");
@@ -87,11 +100,8 @@ async function seekAndAwaitPaintInPage({ timestampSec, defaultFps }) {
           : Object.values(window.__timelines);
       for (const tl of tls) {
         if (!tl) continue;
-        if (typeof tl.pause === "function") {
-          tl.pause(timestampSec, false);
-        } else if (typeof tl.seek === "function") {
-          tl.seek(timestampSec);
-        }
+        if (typeof tl.pause === "function") tl.pause(timestampSec, false);
+        else if (typeof tl.seek === "function") tl.seek(timestampSec);
       }
     }
 
@@ -126,105 +136,264 @@ async function evaluateCdpValue(cdp, expression) {
   return res?.result?.value ?? null;
 }
 
-function assertNoPageErrors(pageErrors) {
-  if (pageErrors.length > 0) {
-    const first = pageErrors[0];
-    throw new Error(`Browser page JS error: ${first?.message || String(first)}`);
-  }
-}
+/**
+ * Create a reusable headless browser + static HTTP server session for fast multi-shot captures.
+ */
+export function createBrowserCaptureSession({ browserBin = "", playwrightModule = "", rootDir = null } = {}) {
+  let pwChromium = null;
+  let pwChecked = false;
+  let pwBrowser = null;
+  let cdpState = null;
+  const servers = new Map();
 
-async function captureWithPlaywright({ chromium, targetUrl, outPng, initialWidth, initialHeight, timestampSec, defaultFps }) {
-  const browser = await chromium.launch({ headless: true });
-  try {
+  async function resolvePlaywrightChromium() {
+    if (pwChecked) return pwChromium;
+    pwChecked = true;
+    if (playwrightModule && fs.existsSync(playwrightModule)) {
+      const pw = await import(pathToFileURL(path.resolve(playwrightModule)).href);
+      pwChromium = pw.chromium || pw.default?.chromium || null;
+    }
+    return pwChromium;
+  }
+
+  async function getHttpUrlForLocalFile(localPath) {
+    for (const srv of servers.values()) {
+      const hit = srv.toHttpUrl(localPath);
+      if (hit) return hit;
+    }
+    const compRoot = findCompositionRoot(localPath, rootDir);
+    const srv = await startLocalStaticServer(compRoot);
+    servers.set(srv.realRoot, srv);
+    const url = srv.toHttpUrl(localPath);
+    if (!url) {
+      throw new Error(`Failed to map local HTML file "${localPath}" inside static server root "${compRoot}"`);
+    }
+    return url;
+  }
+
+  async function ensurePlaywrightBrowser() {
+    if (pwBrowser) return pwBrowser;
+    const chromium = await resolvePlaywrightChromium();
+    if (!chromium) return null;
+    pwBrowser = await chromium.launch({ headless: true });
+    return pwBrowser;
+  }
+
+  async function ensureCdpSession(initialWidth, initialHeight) {
+    if (cdpState) return cdpState;
+    if (!browserBin || !fs.existsSync(browserBin)) {
+      throw new Error("HTML/URL shot capture requires Chrome/Edge or workspace Playwright (no browser binary found).");
+    }
+    const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), "vct-cs-cdp-"));
+    let launched = null;
+    let cdp = null;
+    try {
+      launched = await launchHeadlessCdpBrowser(browserBin, profileDir, initialWidth, initialHeight);
+      cdp = await createCdpClient(launched.wsUrl);
+      await cdp.send("Page.enable");
+      await cdp.send("Runtime.enable");
+      await cdp.send("Network.enable");
+      cdpState = { profileDir, browserProc: launched.child, cdp };
+      return cdpState;
+    } catch (err) {
+      if (cdp) {
+        try {
+          cdp.close();
+        } catch {
+          // Ignore WebSocket teardown errors during failed startup
+        }
+      }
+      await terminateBrowserProcess(launched?.child);
+      try {
+        fs.rmSync(profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+      } catch {
+        // Best-effort profile cleanup on startup failure
+      }
+      throw err;
+    }
+  }
+
+  async function captureWithPlaywrightSession({ browser, targetUrl, outPng, initialWidth, initialHeight, timestampSec, defaultFps, allowBlank }) {
     const page = await browser.newPage({
       viewport: { width: initialWidth, height: initialHeight },
       deviceScaleFactor: 1
     });
-    const pageErrors = [];
-    if (typeof page.on === "function") {
-      page.on("pageerror", (err) => pageErrors.push(err));
-    }
-    await page.goto(targetUrl, { waitUntil: "networkidle", timeout: 30000 });
-    assertNoPageErrors(pageErrors);
+    const browserErrors = [];
+    attachPlaywrightErrorListeners(page, browserErrors);
+    try {
+      await page.goto(targetUrl, { waitUntil: "networkidle", timeout: 30000 });
+      assertNoBrowserErrors(browserErrors, "Browser page JS error");
 
-    if (typeof page.evaluate === "function") {
-      const meta = await page.evaluate(readCompositionMetadataInPage);
-      const targetWidth = meta?.width ?? initialWidth;
-      const targetHeight = meta?.height ?? initialHeight;
-      if (
-        typeof page.setViewportSize === "function" &&
-        (targetWidth !== initialWidth || targetHeight !== initialHeight)
-      ) {
-        await page.setViewportSize({ width: targetWidth, height: targetHeight });
+      if (typeof page.evaluate === "function") {
+        const meta = await page.evaluate(readCompositionMetadataInPage);
+        const targetWidth = meta?.width ?? initialWidth;
+        const targetHeight = meta?.height ?? initialHeight;
+        if (typeof page.setViewportSize === "function" && (targetWidth !== initialWidth || targetHeight !== initialHeight)) {
+          await page.setViewportSize({ width: targetWidth, height: targetHeight });
+        }
+        await page.evaluate(seekAndAwaitPaintInPage, { timestampSec, defaultFps });
+        assertNoBrowserErrors(browserErrors, "Browser page JS error");
       }
-      await page.evaluate(seekAndAwaitPaintInPage, { timestampSec, defaultFps });
-      assertNoPageErrors(pageErrors);
+
+      fs.mkdirSync(path.dirname(path.resolve(outPng)), { recursive: true });
+      await page.screenshot({ path: outPng });
+      assertNoBrowserErrors(browserErrors, "Browser page JS error");
+      assertNonBlankPng(outPng, { allowBlank, label: "Browser screenshot" });
+    } finally {
+      if (typeof page.close === "function") {
+        await page.close();
+      }
     }
-
-    fs.mkdirSync(path.dirname(path.resolve(outPng)), { recursive: true });
-    await page.screenshot({ path: outPng });
-    assertNoPageErrors(pageErrors);
-  } finally {
-    await browser.close();
   }
-}
 
-async function captureWithCdp({ browserBin, targetUrl, outPng, initialWidth, initialHeight, timestampSec, defaultFps }) {
-  const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), "vct-cs-cdp-"));
-  let browserProc = null;
-  let cdp = null;
-  try {
-    const launched = await launchHeadlessCdpBrowser(browserBin, profileDir, initialWidth, initialHeight);
-    browserProc = launched.child;
-    cdp = await createCdpClient(launched.wsUrl);
-
-    await cdp.send("Page.enable");
-    await cdp.send("Runtime.enable");
-    await cdp.send("Emulation.setDeviceMetricsOverride", {
-      width: initialWidth,
-      height: initialHeight,
-      deviceScaleFactor: 1,
-      mobile: false
-    });
-
-    const loaded = cdp.waitForEvent("Page.loadEventFired", 30000);
-    loaded.catch(() => {});
-    await cdp.send("Page.navigate", { url: targetUrl });
-    await loaded;
-
-    const meta = await evaluateCdpValue(cdp, `(${readCompositionMetadataInPage.toString()})()`);
-    const targetWidth = meta?.width ?? initialWidth;
-    const targetHeight = meta?.height ?? initialHeight;
-    if (targetWidth !== initialWidth || targetHeight !== initialHeight) {
+  async function captureWithCdpSession({ targetUrl, outPng, initialWidth, initialHeight, timestampSec, defaultFps, allowBlank }) {
+    const state = await ensureCdpSession(initialWidth, initialHeight);
+    const { cdp } = state;
+    const browserErrors = [];
+    const detachListeners = attachCdpErrorListeners(cdp, browserErrors);
+    try {
       await cdp.send("Emulation.setDeviceMetricsOverride", {
-        width: targetWidth,
-        height: targetHeight,
+        width: initialWidth,
+        height: initialHeight,
         deviceScaleFactor: 1,
         mobile: false
       });
-    }
 
-    const seekPayload = JSON.stringify({ timestampSec, defaultFps });
-    await evaluateCdpValue(cdp, `(${seekAndAwaitPaintInPage.toString()})(${seekPayload})`);
+      const loaded = cdp.waitForEvent("Page.loadEventFired", 30000);
+      loaded.catch(() => {});
+      await cdp.send("Page.navigate", { url: targetUrl });
+      await loaded;
+      assertNoBrowserErrors(browserErrors, "Browser page error");
 
-    const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
-    fs.mkdirSync(path.dirname(path.resolve(outPng)), { recursive: true });
-    fs.writeFileSync(outPng, Buffer.from(shot.data, "base64"));
-  } finally {
-    if (cdp) {
-      try {
-        cdp.close();
-      } catch {
-        // Ignore WebSocket teardown errors
+      const meta = await evaluateCdpValue(cdp, `(${readCompositionMetadataInPage.toString()})()`);
+      const targetWidth = meta?.width ?? initialWidth;
+      const targetHeight = meta?.height ?? initialHeight;
+      if (targetWidth !== initialWidth || targetHeight !== initialHeight) {
+        await cdp.send("Emulation.setDeviceMetricsOverride", {
+          width: targetWidth,
+          height: targetHeight,
+          deviceScaleFactor: 1,
+          mobile: false
+        });
       }
-    }
-    await terminateBrowserProcess(browserProc);
-    try {
-      fs.rmSync(profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
-    } catch {
-      // Best-effort cleanup after browser exit
+
+      const seekPayload = JSON.stringify({ timestampSec, defaultFps });
+      await evaluateCdpValue(cdp, `(${seekAndAwaitPaintInPage.toString()})(${seekPayload})`);
+      assertNoBrowserErrors(browserErrors, "Browser page error");
+
+      const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+      assertNoBrowserErrors(browserErrors, "Browser page error");
+      const pngBuf = Buffer.from(shot.data, "base64");
+      assertNonBlankPng(pngBuf, { allowBlank, label: "Browser screenshot" });
+      fs.mkdirSync(path.dirname(path.resolve(outPng)), { recursive: true });
+      fs.writeFileSync(outPng, pngBuf);
+    } finally {
+      detachListeners();
     }
   }
+
+  async function capture({
+    target,
+    outPng,
+    width = DEFAULT_VIEWPORT.width,
+    height = DEFAULT_VIEWPORT.height,
+    timestampSec = null,
+    defaultFps = 30,
+    allowBlank = false
+  }) {
+    const classified = classifyTarget(target);
+    const initialWidth = Number.isFinite(width) && width >= 64 ? width : DEFAULT_VIEWPORT.width;
+    const initialHeight = Number.isFinite(height) && height >= 64 ? height : DEFAULT_VIEWPORT.height;
+    const cleanTimestamp =
+      typeof timestampSec === "number" && Number.isFinite(timestampSec) && timestampSec >= 0 ? timestampSec : null;
+
+    const browser = await ensurePlaywrightBrowser();
+    if (!browser && (!browserBin || !fs.existsSync(browserBin))) {
+      throw new Error(
+        `HTML/URL shot capture requires Chrome/Edge or workspace Playwright (no browser binary found for "${target}").`
+      );
+    }
+
+    const targetUrl =
+      classified.kind === "local" ? await getHttpUrlForLocalFile(classified.localPath) : classified.url;
+
+    if (browser) {
+      await captureWithPlaywrightSession({
+        browser,
+        targetUrl,
+        outPng,
+        initialWidth,
+        initialHeight,
+        timestampSec: cleanTimestamp,
+        defaultFps,
+        allowBlank
+      });
+    } else {
+      await captureWithCdpSession({
+        targetUrl,
+        outPng,
+        initialWidth,
+        initialHeight,
+        timestampSec: cleanTimestamp,
+        defaultFps,
+        allowBlank
+      });
+    }
+
+    if (!fs.existsSync(outPng)) {
+      throw new Error(`Browser screenshot did not produce output file: ${outPng}`);
+    }
+  }
+
+  async function close() {
+    const errors = [];
+    if (pwBrowser) {
+      const browser = pwBrowser;
+      pwBrowser = null;
+      try {
+        await browser.close();
+      } catch (err) {
+        errors.push(err);
+      }
+    }
+    if (cdpState) {
+      const { cdp, browserProc, profileDir } = cdpState;
+      cdpState = null;
+      if (cdp) {
+        try {
+          cdp.close();
+        } catch (err) {
+          errors.push(err);
+        }
+      }
+      try {
+        await terminateBrowserProcess(browserProc);
+      } catch (err) {
+        errors.push(err);
+      }
+      try {
+        fs.rmSync(profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+      } catch {
+        // Best-effort cleanup after browser exit
+      }
+    }
+    for (const srv of servers.values()) {
+      try {
+        await srv.close();
+      } catch (err) {
+        errors.push(err);
+      }
+    }
+    servers.clear();
+    if (errors.length === 1) {
+      throw errors[0];
+    }
+    if (errors.length > 1) {
+      throw new AggregateError(errors, `Multiple errors during browser capture session cleanup (${errors.length})`);
+    }
+  }
+
+  return { capture, close };
 }
 
 /**
@@ -239,51 +408,13 @@ export async function captureHtmlWithBrowser({
   width = DEFAULT_VIEWPORT.width,
   height = DEFAULT_VIEWPORT.height,
   timestampSec = null,
-  defaultFps = 30
+  defaultFps = 30,
+  allowBlank = false
 }) {
-  const targetUrl = resolveTargetUrl(target);
-  const initialWidth = Number.isFinite(width) && width >= 64 ? width : DEFAULT_VIEWPORT.width;
-  const initialHeight = Number.isFinite(height) && height >= 64 ? height : DEFAULT_VIEWPORT.height;
-  const cleanTimestamp =
-    typeof timestampSec === "number" && Number.isFinite(timestampSec) && timestampSec >= 0 ? timestampSec : null;
-
-  let capturedWithPlaywright = false;
-  if (playwrightModule && fs.existsSync(playwrightModule)) {
-    const pw = await import(pathToFileURL(path.resolve(playwrightModule)).href);
-    const chromium = pw.chromium || pw.default?.chromium;
-    if (chromium) {
-      await captureWithPlaywright({
-        chromium,
-        targetUrl,
-        outPng,
-        initialWidth,
-        initialHeight,
-        timestampSec: cleanTimestamp,
-        defaultFps
-      });
-      capturedWithPlaywright = true;
-    }
-  }
-
-  if (!capturedWithPlaywright) {
-    if (!browserBin || !fs.existsSync(browserBin)) {
-      throw new Error(
-        `HTML/URL shot capture requires Chrome/Edge or workspace Playwright (no browser binary found for "${target}").`
-      );
-    }
-
-    await captureWithCdp({
-      browserBin,
-      targetUrl,
-      outPng,
-      initialWidth,
-      initialHeight,
-      timestampSec: cleanTimestamp,
-      defaultFps
-    });
-  }
-
-  if (!fs.existsSync(outPng)) {
-    throw new Error(`Browser screenshot did not produce output file: ${outPng}`);
+  const session = createBrowserCaptureSession({ browserBin, playwrightModule });
+  try {
+    await session.capture({ target, outPng, width, height, timestampSec, defaultFps, allowBlank });
+  } finally {
+    await session.close();
   }
 }

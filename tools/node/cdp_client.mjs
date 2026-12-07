@@ -54,6 +54,7 @@ export function createCdpClient(wsUrl) {
     let closed = false;
     const pending = new Map();
     const eventWaiters = new Map();
+    const eventListeners = new Map();
 
     function rejectAllWaiters(err) {
       for (const [, entry] of pending) {
@@ -72,7 +73,7 @@ export function createCdpClient(wsUrl) {
     ws.addEventListener("open", () => {
       if (!settled) {
         settled = true;
-        resolve({ send, waitForEvent, close });
+        resolve({ send, waitForEvent, on, off, close });
       }
     });
     ws.addEventListener("error", (err) => {
@@ -102,12 +103,20 @@ export function createCdpClient(wsUrl) {
         } else {
           entry.resolve(msg.result || {});
         }
-      } else if (msg.method && eventWaiters.has(msg.method)) {
-        const list = eventWaiters.get(msg.method);
-        eventWaiters.delete(msg.method);
-        for (const waiter of list) {
-          clearTimeout(waiter.timer);
-          waiter.resolve(msg.params || {});
+      } else if (msg.method) {
+        const listeners = eventListeners.get(msg.method);
+        if (listeners && listeners.size > 0) {
+          for (const listener of Array.from(listeners)) {
+            listener(msg.params || {});
+          }
+        }
+        if (eventWaiters.has(msg.method)) {
+          const list = eventWaiters.get(msg.method);
+          eventWaiters.delete(msg.method);
+          for (const waiter of list) {
+            clearTimeout(waiter.timer);
+            waiter.resolve(msg.params || {});
+          }
         }
       }
     });
@@ -143,8 +152,26 @@ export function createCdpClient(wsUrl) {
       });
     }
 
+    function on(method, handler) {
+      if (typeof method !== "string" || typeof handler !== "function") return;
+      let set = eventListeners.get(method);
+      if (!set) {
+        set = new Set();
+        eventListeners.set(method, set);
+      }
+      set.add(handler);
+    }
+
+    function off(method, handler) {
+      const set = eventListeners.get(method);
+      if (!set) return;
+      set.delete(handler);
+      if (set.size === 0) eventListeners.delete(method);
+    }
+
     function close() {
       closed = true;
+      eventListeners.clear();
       rejectAllWaiters(new Error("CDP connection closed"));
       if (ws.readyState < WebSocket.CLOSING) {
         ws.close();

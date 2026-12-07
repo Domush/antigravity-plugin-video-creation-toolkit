@@ -32,85 +32,163 @@
       </div>
     </header>
 
-    <section class="card" aria-labelledby="health-heading">
+    <section class="card is-collapsed" data-section-id="runtime-health" aria-labelledby="health-heading">
       <div class="section-head">
-        <div class="section-title-group">
+        <button type="button" class="section-toggle" aria-expanded="false" aria-controls="section-body-runtime-health">
+          <span class="chevron" aria-hidden="true"></span>
           <h2 id="health-heading">Runtime Health</h2>
           <span id="health-summary-pill" class="pill pill-mono">-- / -- ready</span>
-        </div>
+        </button>
         <button id="toggle-hints-btn" type="button" class="btn-link">Install Hints</button>
       </div>
-      <div id="runtime-pills" class="runtime-grid"></div>
-      <div id="runtime-hints" class="hints-drawer hidden"></div>
-    </section>
-
-    <section id="latest-video-section" class="card featured-video-card is-empty" aria-labelledby="latest-video-heading">
-      <div class="section-head">
-        <div class="section-title-group">
-          <h2 id="latest-video-heading">Latest Rendered Video</h2>
-          <span id="latest-video-mode-pill" class="pill pill-muted hidden"></span>
-          <span id="latest-video-specs-pill" class="pill pill-mono hidden"></span>
-        </div>
-        <div id="latest-video-actions" class="output-actions"></div>
+      <div id="section-body-runtime-health" class="section-body hidden">
+        <div id="runtime-pills" class="runtime-grid"></div>
+        <div id="runtime-hints" class="hints-drawer hidden"></div>
       </div>
-      <div id="latest-video-body" class="featured-video-body"></div>
     </section>
 
-    <section class="card" aria-labelledby="brand-heading">
+    <section class="card is-collapsed" data-section-id="brand-system" aria-labelledby="brand-heading">
       <div class="section-head">
-        <div class="section-title-group">
+        <button type="button" class="section-toggle" aria-expanded="false" aria-controls="section-body-brand-system">
+          <span class="chevron" aria-hidden="true"></span>
           <h2 id="brand-heading">Brand Design System</h2>
           <span id="brand-status-pill" class="pill pill-muted">Unconfigured</span>
-        </div>
+          <span id="brand-specs-pill" class="pill pill-mono hidden"></span>
+        </button>
         <span id="brand-source-label" class="meta-text"></span>
       </div>
-      <div id="brand-content" class="stack-sm"></div>
-      <div class="subsection">
-        <div class="subsection-head">
-          <h3>Learned Editing Rules</h3>
+      <div id="section-body-brand-system" class="section-body hidden">
+        <div id="brand-content" class="stack-sm"></div>
+      </div>
+    </section>
+
+    <section class="card is-collapsed" data-section-id="learned-rules" aria-labelledby="rules-heading">
+      <div class="section-head">
+        <button type="button" class="section-toggle" aria-expanded="false" aria-controls="section-body-learned-rules">
+          <span class="chevron" aria-hidden="true"></span>
+          <h2 id="rules-heading">Learned Editing Rules</h2>
           <span id="rules-count-pill" class="pill pill-mono">0</span>
-        </div>
+        </button>
+      </div>
+      <div id="section-body-learned-rules" class="section-body hidden">
         <div id="learned-rules-list" class="rules-list"></div>
       </div>
     </section>
 
-    <section id="script-voiceover-section" class="card" aria-labelledby="script-heading">
+    <section id="script-section" class="card is-collapsed" data-section-id="script" aria-labelledby="script-heading">
       <div class="section-head">
-        <div class="section-title-group">
-          <h2 id="script-heading">Script &amp; Voiceover</h2>
+        <button type="button" class="section-toggle" aria-expanded="false" aria-controls="section-body-script">
+          <span class="chevron" aria-hidden="true"></span>
+          <h2 id="script-heading">Script</h2>
           <span id="script-summary-pill" class="pill pill-mono">No script</span>
+          <span id="script-stale-pill" class="pill pill-muted hidden">0 stale</span>
+        </button>
+      </div>
+      <div id="section-body-script" class="section-body hidden">
+        <div id="script-brand-instructions" class="stack-sm"></div>
+        <div id="script-segments-list" class="script-segments-grid"></div>
+      </div>
+    </section>
+
+    <section id="voiceover-section" class="card is-collapsed" data-section-id="voiceover" aria-labelledby="voiceover-heading">
+      <div class="section-head">
+        <button type="button" class="section-toggle" aria-expanded="false" aria-controls="section-body-voiceover">
+          <span class="chevron" aria-hidden="true"></span>
+          <h2 id="voiceover-heading">Voiceover</h2>
+          <span id="voiceover-summary-pill" class="pill pill-mono">No audio</span>
           <span id="voiceover-model-pill" class="pill pill-muted pill-mono">auto</span>
-        </div>
-        <span id="script-stale-pill" class="pill pill-muted hidden">0 stale</span>
+        </button>
       </div>
-      <div id="script-brand-instructions" class="stack-sm"></div>
-      <div id="voiceover-master-box" class="voiceover-master hidden"></div>
-      <div id="script-segments-list" class="script-segments-grid"></div>
+      <div id="section-body-voiceover" class="section-body hidden">
+        <div id="voiceover-brand-specs" class="stack-sm"></div>
+        <div id="voiceover-master-box" class="voiceover-master hidden"></div>
+        <div id="voiceover-segments-list" class="script-segments-grid"></div>
+      </div>
     </section>
 
-    <section class="card" aria-labelledby="storyboard-heading">
+    <section class="card is-collapsed" data-section-id="beat-sync" aria-labelledby="beat-sync-heading">
       <div class="section-head">
-        <div class="section-title-group">
-          <h2 id="storyboard-heading">Storyboard, Beat Sync &amp; QA</h2>
+        <button type="button" class="section-toggle" aria-expanded="false" aria-controls="section-body-beat-sync">
+          <span class="chevron" aria-hidden="true"></span>
+          <h2 id="beat-sync-heading">Beat Sync</h2>
+          <span id="beat-sync-summary-pill" class="pill pill-mono">none</span>
+        </button>
+      </div>
+      <div id="section-body-beat-sync" class="section-body hidden">
+        <div id="beat-sync-strip" class="beat-strip"></div>
+      </div>
+    </section>
+
+    <section class="card is-collapsed" data-section-id="storyboard" aria-labelledby="storyboard-heading">
+      <div class="section-head">
+        <button type="button" class="section-toggle" aria-expanded="false" aria-controls="section-body-storyboard">
+          <span class="chevron" aria-hidden="true"></span>
+          <h2 id="storyboard-heading">Storyboard</h2>
           <span id="storyboard-count-pill" class="pill pill-mono">0 shots</span>
-        </div>
-        <span id="qa-status-pill" class="pill pill-muted">QA: none</span>
+        </button>
       </div>
-      <div id="beat-sync-strip" class="beat-strip"></div>
-      <div id="media-gallery" class="gallery-block"></div>
-      <div id="storyboard-shots" class="shots-grid"></div>
-      <div id="qa-summary" class="qa-summary"></div>
+      <div id="section-body-storyboard" class="section-body hidden">
+        <div id="media-gallery" class="gallery-wrap"></div>
+        <div id="storyboard-shots" class="shots-grid"></div>
+      </div>
     </section>
 
-    <section class="card" aria-labelledby="jobs-heading">
+    <section class="card is-collapsed" data-section-id="qa" aria-labelledby="qa-heading">
       <div class="section-head">
-        <div class="section-title-group">
-          <h2 id="jobs-heading">Render Queue &amp; History</h2>
+        <button type="button" class="section-toggle" aria-expanded="false" aria-controls="section-body-qa">
+          <span class="chevron" aria-hidden="true"></span>
+          <h2 id="qa-heading">QA</h2>
+          <span id="qa-status-pill" class="pill pill-muted">QA: none</span>
+          <span id="qa-frames-pill" class="pill pill-mono hidden">0 frames</span>
+        </button>
+      </div>
+      <div id="section-body-qa" class="section-body hidden">
+        <div id="qa-gallery" class="gallery-wrap"></div>
+        <div id="qa-summary" class="qa-summary"></div>
+      </div>
+    </section>
+
+    <section id="media-review-section" class="card is-collapsed" data-section-id="media-review" aria-labelledby="media-review-heading">
+      <div class="section-head">
+        <button type="button" class="section-toggle" aria-expanded="false" aria-controls="section-body-media-review">
+          <span class="chevron" aria-hidden="true"></span>
+          <h2 id="media-review-heading">Media &amp; Asset Approval</h2>
+          <span id="media-review-summary-pill" class="pill pill-mono">0 candidates</span>
+        </button>
+      </div>
+      <div id="section-body-media-review" class="section-body hidden">
+        <div id="media-review-list" class="review-grid"></div>
+      </div>
+    </section>
+
+    <section id="latest-video-section" class="card featured-video-card is-empty is-collapsed" data-section-id="latest-video" aria-labelledby="latest-video-heading">
+      <div class="section-head">
+        <button type="button" class="section-toggle" aria-expanded="false" aria-controls="section-body-latest-video">
+          <span class="chevron" aria-hidden="true"></span>
+          <h2 id="latest-video-heading">Latest Rendered Video</h2>
+          <span id="latest-video-duration-pill" class="pill pill-mono hidden"></span>
+          <span id="latest-video-mode-pill" class="pill pill-muted hidden"></span>
+          <span id="latest-video-specs-pill" class="pill pill-mono hidden"></span>
+        </button>
+        <div id="latest-video-actions" class="output-actions"></div>
+      </div>
+      <div id="section-body-latest-video" class="section-body hidden">
+        <div id="latest-video-body" class="featured-video-body"></div>
+      </div>
+    </section>
+
+    <section class="card is-collapsed" data-section-id="pipeline-jobs" aria-labelledby="jobs-heading">
+      <div class="section-head">
+        <button type="button" class="section-toggle" aria-expanded="false" aria-controls="section-body-pipeline-jobs">
+          <span class="chevron" aria-hidden="true"></span>
+          <h2 id="jobs-heading">Pipeline Jobs</h2>
           <span id="jobs-count-pill" class="pill pill-mono">0 jobs</span>
-        </div>
+        </button>
         <span id="jobs-smoke-pill" class="meta-text"></span>
       </div>
-      <div id="jobs-container" class="jobs-table-wrap"></div>
+      <div id="section-body-pipeline-jobs" class="section-body hidden">
+        <div id="jobs-container" class="jobs-table-wrap"></div>
+      </div>
     </section>
   </div>
 
@@ -129,8 +207,11 @@
     </div>
   </div>
 
+  <script defer src="/media-loader.js"></script>
+  <script defer src="/sections.js"></script>
   <script defer src="/lightbox.js"></script>
   <script defer src="/overview-view.js"></script>
+  <script defer src="/media-review-view.js"></script>
   <script defer src="/jobs-view.js"></script>
   <script defer src="/script-view.js"></script>
   <script defer src="/app.js"></script>

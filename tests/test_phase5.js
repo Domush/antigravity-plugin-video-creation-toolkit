@@ -283,9 +283,14 @@ test("Studio media audio streaming, collectStudioState script/voiceover, and scr
     assert.equal(state.voiceover.quantization, "q8_0");
     assert.equal(state.voiceover.backend, "vulkan");
     assert.equal(state.voiceover.cloning.enabled, true);
-    assert.equal(state.voiceover.masterAudioUrl, "/api/media?path=voiceover%2Fvoiceover.wav");
+    const voStat = fs.statSync(path.join(vctDir, "voiceover", "voiceover.wav"));
+    const expectedMasterUrl = `/api/media?path=voiceover%2Fvoiceover.wav&v=${Math.trunc(voStat.mtimeMs)}-${Math.trunc(voStat.size)}`;
+    assert.match(state.voiceover.masterAudioUrl, /^\/api\/media\?path=voiceover%2Fvoiceover\.wav&v=\d+-\d+$/);
+    assert.equal(state.voiceover.masterAudioUrl, expectedMasterUrl);
     assert.ok(state.voiceover.captionsPreview.includes("Welcome back."));
-    assert.equal(state.script.beats[0].audioUrl, "/api/media?path=voiceover%2Fsegments%2Fseg_01.wav");
+    const seg01Stat = fs.statSync(path.join(vctDir, "voiceover", "segments", "seg_01.wav"));
+    assert.match(state.script.beats[0].audioUrl, /^\/api\/media\?path=voiceover%2Fsegments%2Fseg_01\.wav&v=\d+-\d+$/);
+    assert.equal(state.script.beats[0].audioUrl, `/api/media?path=voiceover%2Fsegments%2Fseg_01.wav&v=${Math.trunc(seg01Stat.mtimeMs)}-${Math.trunc(seg01Stat.size)}`);
 
     server = await startStudioServer({ cwd: workspace, store, port: 0, forceStandalone: true, env });
     const wavRes = await fetch(`${server.url}${state.voiceover.masterAudioUrl}`);
@@ -304,7 +309,7 @@ test("Studio media audio streaming, collectStudioState script/voiceover, and scr
 
     const masterAudio = doc.getElementById("voiceover-master-player");
     assert.ok(masterAudio && masterAudio.tagName === "AUDIO");
-    assert.equal(masterAudio.src, "/api/media?path=voiceover%2Fvoiceover.wav");
+    assert.equal(masterAudio.src, expectedMasterUrl);
     const segAudios = doc.getElementById("script-segments-list").findAll((n) => n.tagName === "AUDIO");
     assert.equal(segAudios.length, 1);
     assert.equal(doc.getElementById("script-stale-pill").textContent, "1 stale");
@@ -358,8 +363,10 @@ test("collectScriptAndVoiceoverSection - matches strictly by segId without index
     assert.equal(section.script.beats[0].cached, null);
 
     // "hook" moved to index 2 must still match manifest entry "hook" by ID and resolve seg_hook.wav
+    const hookStat = fs.statSync(path.join(vctDir, "voiceover", "segments", "seg_hook.wav"));
     assert.equal(section.script.beats[1].id, "hook");
-    assert.equal(section.script.beats[1].audioUrl, "/api/media?path=voiceover%2Fsegments%2Fseg_hook.wav");
+    assert.match(section.script.beats[1].audioUrl, /^\/api\/media\?path=voiceover%2Fsegments%2Fseg_hook\.wav&v=\d+-\d+$/);
+    assert.equal(section.script.beats[1].audioUrl, `/api/media?path=voiceover%2Fsegments%2Fseg_hook.wav&v=${Math.trunc(hookStat.mtimeMs)}-${Math.trunc(hookStat.size)}`);
     assert.equal(section.script.beats[1].actualDurationSec, 2.2);
     assert.equal(section.script.beats[1].cached, true);
 

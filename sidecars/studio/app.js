@@ -16,6 +16,10 @@
   let pollTimer = null;
   let workspaceListenerBound = false;
   let workspaceUnsubscribe = null;
+  let mediaLoader = null;
+  let sectionManager = null;
+
+  const sectionSnapshots = new Map();
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -31,18 +35,13 @@
     return `${(n / 1000).toFixed(1)}s`;
   }
 
-  const mediaBlobCache = new Map();
-  const mediaBlobUrls = new Map();
-
   function getSidecarToken() {
     const injected =
       typeof window.__ANTIGRAVITY_SIDECAR_CONFIG__ === "object" &&
       window.__ANTIGRAVITY_SIDECAR_CONFIG__ !== null
         ? window.__ANTIGRAVITY_SIDECAR_CONFIG__
         : null;
-    if (injected && typeof injected.token === "string" && injected.token) {
-      return injected.token;
-    }
+    if (injected && typeof injected.token === "string" && injected.token) return injected.token;
     const rawSearch =
       typeof window.__ANTIGRAVITY_SIDECAR_SEARCH__ === "string" && window.__ANTIGRAVITY_SIDECAR_SEARCH__
         ? window.__ANTIGRAVITY_SIDECAR_SEARCH__
@@ -51,132 +50,36 @@
     return new URLSearchParams(search).get("token");
   }
 
+  function resolveBaseOrigin() {
+    return window.location.origin && window.location.origin !== "null" && window.location.protocol !== "blob:"
+      ? window.location.origin
+      : "http://127.0.0.1";
+  }
+
   function buildUrl(basePath, extraParams = {}) {
-    const baseOrigin =
-      window.location.origin && window.location.origin !== "null" && window.location.protocol !== "blob:"
-        ? window.location.origin
-        : "http://127.0.0.1";
-    const url = new URL(basePath, baseOrigin);
-    if (activeWorkspaceUri) {
-      url.searchParams.set("workspace", activeWorkspaceUri);
-    }
+    const url = new URL(basePath, resolveBaseOrigin());
+    if (activeWorkspaceUri) url.searchParams.set("workspace", activeWorkspaceUri);
     for (const [k, v] of Object.entries(extraParams)) {
-      if (v !== undefined && v !== null && v !== "") {
-        url.searchParams.set(k, String(v));
-      }
+      if (v !== undefined && v !== null && v !== "") url.searchParams.set(k, String(v));
     }
     const token = getSidecarToken();
-    if (token && !url.searchParams.has("token")) {
-      url.searchParams.set("token", token);
-    }
+    if (token && !url.searchParams.has("token")) url.searchParams.set("token", token);
     return url.pathname + url.search;
   }
 
   function buildMediaSrc(mediaUrl) {
     if (!mediaUrl || typeof mediaUrl !== "string") return "";
-    const baseOrigin =
-      window.location.origin && window.location.origin !== "null" && window.location.protocol !== "blob:"
-        ? window.location.origin
-        : "http://127.0.0.1";
-    const url = new URL(mediaUrl, baseOrigin);
-    if (activeWorkspaceUri && !url.searchParams.has("workspace")) {
-      url.searchParams.set("workspace", activeWorkspaceUri);
-    }
+    const url = new URL(mediaUrl, resolveBaseOrigin());
+    if (activeWorkspaceUri && !url.searchParams.has("workspace")) url.searchParams.set("workspace", activeWorkspaceUri);
     const token = getSidecarToken();
-    if (token && !url.searchParams.has("token")) {
-      url.searchParams.set("token", token);
-    }
+    if (token && !url.searchParams.has("token")) url.searchParams.set("token", token);
     return url.pathname + url.search;
-  }
-
-  function shouldUseAuthenticatedBlobMedia() {
-    return window.location.protocol === "blob:" || Boolean(window.sidecar && typeof window.sidecar.fetch === "function");
-  }
-
-  async function resolveMediaObjectUrl(mediaSrc) {
-    if (!mediaSrc) return "";
-    if (!shouldUseAuthenticatedBlobMedia()) return mediaSrc;
-    if (mediaBlobUrls.has(mediaSrc)) return mediaBlobUrls.get(mediaSrc);
-    if (mediaBlobCache.has(mediaSrc)) return mediaBlobCache.get(mediaSrc);
-
-    const promise = (async () => {
-      const res = await apiFetch(mediaSrc, { method: "GET" });
-      if (!res.ok) {
-        throw new Error(`Media HTTP ${res.status}`);
-      }
-      const blob = await res.blob();
-      const objUrl = URL.createObjectURL(blob);
-      mediaBlobUrls.set(mediaSrc, objUrl);
-      return objUrl;
-    })().catch((err) => {
-      mediaBlobCache.delete(mediaSrc);
-      throw err;
-    });
-
-    mediaBlobCache.set(mediaSrc, promise);
-    return promise;
-  }
-
-  function bindMediaSource(mediaEl, mediaUrl, { autoplay = false } = {}) {
-    if (!mediaEl) return;
-    if (!mediaUrl || typeof mediaUrl !== "string") {
-      delete mediaEl.dataset.vctMediaSrc;
-      mediaEl.removeAttribute("src");
-      if (typeof mediaEl.load === "function") mediaEl.load();
-      return;
-    }
-
-    const fullSrc = buildMediaSrc(mediaUrl);
-    if (mediaEl.dataset.vctMediaSrc === fullSrc && mediaEl.getAttribute("src")) {
-      if (autoplay && typeof mediaEl.play === "function") {
-        mediaEl.play().catch(() => {});
-      }
-      return;
-    }
-
-    mediaEl.dataset.vctMediaSrc = fullSrc;
-    if (!shouldUseAuthenticatedBlobMedia()) {
-      mediaEl.src = fullSrc;
-      if (autoplay && typeof mediaEl.play === "function") {
-        mediaEl.play().catch(() => {});
-      }
-      return;
-    }
-
-    resolveMediaObjectUrl(fullSrc)
-      .then((objUrl) => {
-        if (mediaEl.dataset.vctMediaSrc !== fullSrc) return;
-        mediaEl.src = objUrl;
-        if (autoplay && typeof mediaEl.play === "function") {
-          mediaEl.play().catch(() => {});
-        }
-      })
-      .catch(() => {
-        // Fallback to direct tokenized src if blob fetch fails
-        if (mediaEl.dataset.vctMediaSrc === fullSrc) {
-          mediaEl.src = fullSrc;
-        }
-      });
-  }
-
-  function revokeCachedMediaBlobs() {
-    for (const objUrl of mediaBlobUrls.values()) {
-      try {
-        URL.revokeObjectURL(objUrl);
-      } catch {
-        // Ignore revoke errors
-      }
-    }
-    mediaBlobUrls.clear();
-    mediaBlobCache.clear();
   }
 
   async function apiFetch(path, options = {}) {
     const token = getSidecarToken();
     const headers = new Headers(options.headers || {});
-    if (token && !headers.has("X-Sidecar-Token")) {
-      headers.set("X-Sidecar-Token", token);
-    }
+    if (token && !headers.has("X-Sidecar-Token")) headers.set("X-Sidecar-Token", token);
     if (window.sidecar && typeof window.sidecar.fetch === "function") {
       try {
         return await window.sidecar.fetch(path, { ...options, headers });
@@ -185,6 +88,47 @@
       }
     }
     return fetch(path, { ...options, headers });
+  }
+
+  function ensureMediaLoader() {
+    if (!mediaLoader && window.VctStudioMediaLoader?.createMediaLoader) {
+      mediaLoader = window.VctStudioMediaLoader.createMediaLoader({ apiFetch, buildMediaSrc });
+    }
+    return mediaLoader;
+  }
+
+  function ensureSectionManager() {
+    if (!sectionManager && window.VctStudioSections?.createSectionManager) {
+      sectionManager = window.VctStudioSections.createSectionManager();
+    }
+    return sectionManager;
+  }
+
+  function resolveMediaObjectUrl(mediaSrc, opts) {
+    const loader = ensureMediaLoader();
+    return loader ? loader.resolveMediaObjectUrl(mediaSrc, opts) : Promise.resolve(mediaSrc || "");
+  }
+
+  function bindMediaSource(mediaEl, mediaUrl, opts = {}) {
+    const loader = ensureMediaLoader();
+    if (loader) {
+      loader.bindMediaSource(mediaEl, mediaUrl, opts);
+      return;
+    }
+    if (!mediaEl) return;
+    if (!mediaUrl) {
+      if (mediaEl.dataset) delete mediaEl.dataset.vctMediaSrc;
+      mediaEl.removeAttribute("src");
+      return;
+    }
+    mediaEl.src = buildMediaSrc(mediaUrl);
+  }
+
+  function hasSectionChanged(key, payload) {
+    const nextSig = JSON.stringify(payload ?? null);
+    if (sectionSnapshots.get(key) === nextSig) return false;
+    sectionSnapshots.set(key, nextSig);
+    return true;
   }
 
   function openLightbox(title, src) {
@@ -208,27 +152,16 @@
     const verEl = document.getElementById("studio-version");
     const wsEl = document.getElementById("workspace-label");
     const engEl = document.getElementById("engine-badge");
-
     if (verEl) verEl.textContent = `v${state.version || "--"}`;
     if (wsEl) {
-      if (state.workspaceMissing) {
-        wsEl.textContent = "Waiting for a project workspace...";
-        wsEl.title = "Open a project workspace or run a vct_* tool to activate Studio.";
-      } else {
-        wsEl.textContent = state.workspace?.path || "--";
-        wsEl.title = state.workspace?.path || "";
-      }
+      wsEl.textContent = state.workspaceMissing ? "Waiting for a project workspace..." : (state.workspace?.path || "--");
+      wsEl.title = state.workspaceMissing ? "Open a project workspace or run a vct_* tool to activate Studio." : (state.workspace?.path || "");
     }
-    if (engEl) {
-      engEl.textContent = state.workspaceMissing ? "Engine: --" : `Engine: ${state.workspace?.activeEngine || "--"}`;
-    }
+    if (engEl) engEl.textContent = state.workspaceMissing ? "Engine: --" : `Engine: ${state.workspace?.activeEngine || "--"}`;
     if (updateStatus) {
-      if (state.workspaceMissing) {
-        setStatusText("Waiting for workspace");
-      } else {
-        const ts = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-        setStatusText(`Updated ${ts}`);
-      }
+      setStatusText(state.workspaceMissing
+        ? "Waiting for workspace"
+        : `Updated ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`);
     }
   }
 
@@ -236,35 +169,67 @@
     window.VctStudioOverview?.renderRuntimeHealth?.(health, { el, hintsExpanded });
   }
 
-  function renderBrandAndRules(brandSystem, learnedRules) {
-    window.VctStudioOverview?.renderBrandAndRules?.(brandSystem, learnedRules, { el });
-  }
+  function renderStateSections(state, { healthIsFresh }) {
+    if (healthIsFresh && hasSectionChanged("runtimeHealth", { health: state.runtimeHealth, hintsExpanded })) {
+      renderRuntimeHealth(state.runtimeHealth);
+    }
 
-  function renderStoryboardAndQa(storyboard, beatSync, qa) {
-    window.VctStudioOverview?.renderStoryboardAndQa?.(storyboard, beatSync, qa, {
-      el,
-      buildMediaSrc,
-      bindMediaSource,
-      openCarouselEntry
-    });
-  }
+    const overview = window.VctStudioOverview;
+    if (overview) {
+      if (overview.renderBrandSystem && overview.renderLearnedRules) {
+        if (hasSectionChanged("brandSystem", state.brandSystem)) overview.renderBrandSystem(state.brandSystem, { el });
+        if (hasSectionChanged("learnedRules", state.learnedRules)) overview.renderLearnedRules(state.learnedRules, { el });
+      } else if (hasSectionChanged("brandAndRules", [state.brandSystem, state.learnedRules])) {
+        overview.renderBrandAndRules?.(state.brandSystem, state.learnedRules, { el });
+      }
 
-  function renderScriptAndVoiceover(brandSystem, script, voiceover) {
-    window.VctStudioScript?.renderScriptAndVoiceover?.(
-      { brandSystem, script, voiceover },
-      { el, buildMediaSrc, bindMediaSource }
-    );
-  }
+      const mediaDeps = { el, buildMediaSrc, bindMediaSource, openCarouselEntry };
+      if (overview.renderBeatSync && overview.renderStoryboard && overview.renderQa) {
+        if (hasSectionChanged("beatSync", state.beatSync)) overview.renderBeatSync(state.beatSync, { el });
+        if (hasSectionChanged("storyboard", state.storyboard)) overview.renderStoryboard(state.storyboard, mediaDeps);
+        if (hasSectionChanged("qa", state.qa)) overview.renderQa(state.qa, mediaDeps);
+      } else if (hasSectionChanged("storyboardAndQa", [state.storyboard, state.beatSync, state.qa])) {
+        overview.renderStoryboardAndQa?.(state.storyboard, state.beatSync, state.qa, mediaDeps);
+      }
+    }
 
-  function renderJobs(jobs) {
-    window.VctStudioJobs?.renderJobs?.(jobs, {
-      el,
-      formatDuration,
-      buildMediaSrc,
-      bindMediaSource,
-      resolveMediaObjectUrl,
-      openLightbox
-    });
+    const scriptView = window.VctStudioScript;
+    if (scriptView) {
+      const scriptDeps = { el, buildMediaSrc, bindMediaSource };
+      if (scriptView.renderScript && scriptView.renderVoiceover) {
+        if (hasSectionChanged("script", [state.brandSystem?.brand?.script, state.script])) {
+          scriptView.renderScript({ brandSystem: state.brandSystem, script: state.script }, scriptDeps);
+        }
+        if (hasSectionChanged("voiceover", [state.brandSystem?.brand?.voiceover, state.script?.segments, state.voiceover])) {
+          scriptView.renderVoiceover({ brandSystem: state.brandSystem, script: state.script, voiceover: state.voiceover }, scriptDeps);
+        }
+      } else if (hasSectionChanged("scriptAndVoiceover", [state.brandSystem, state.script, state.voiceover])) {
+        scriptView.renderScriptAndVoiceover?.({ brandSystem: state.brandSystem, script: state.script, voiceover: state.voiceover }, scriptDeps);
+      }
+    }
+
+    if (window.VctStudioMediaReview?.renderMediaReview && hasSectionChanged("mediaReview", state.mediaReview)) {
+      window.VctStudioMediaReview.renderMediaReview(state.mediaReview, {
+        el,
+        buildMediaSrc,
+        bindMediaSource,
+        openLightbox,
+        apiFetch
+      });
+    }
+
+    if (window.VctStudioJobs?.renderJobs && hasSectionChanged("jobs", [state.featuredVideo, state.jobs])) {
+      window.VctStudioJobs.renderJobs(state.jobs, {
+        el,
+        formatDuration,
+        buildMediaSrc,
+        bindMediaSource,
+        resolveMediaObjectUrl,
+        openLightbox,
+        featuredVideo: state.featuredVideo ?? null,
+        onSelectVideo: () => sectionManager?.openSection("latest-video")
+      });
+    }
   }
 
   function setButtonBusyState(btn, busy) {
@@ -320,13 +285,7 @@
       if (!initialized || reqGen !== stateGeneration) return;
       const healthIsFresh = !isRunningDoctor && reqHealthGen === healthGeneration;
       renderHeader(state, { updateStatus: healthIsFresh });
-      if (healthIsFresh) {
-        renderRuntimeHealth(state.runtimeHealth);
-      }
-      renderBrandAndRules(state.brandSystem, state.learnedRules);
-      renderScriptAndVoiceover(state.brandSystem, state.script, state.voiceover);
-      renderStoryboardAndQa(state.storyboard, state.beatSync, state.qa);
-      renderJobs(state.jobs);
+      renderStateSections(state, { healthIsFresh });
     } catch (err) {
       if (initialized && reqGen === stateGeneration && !isRunningDoctor && reqHealthGen === healthGeneration) {
         setStatusText(`Sync error: ${err.message}`);
@@ -359,10 +318,12 @@
       const data = await res.json();
       if (!initialized || doctorWorkspaceGen !== stateGeneration || doctorHealthGen !== healthGeneration) return;
       if (data.runtimeHealth) {
+        sectionSnapshots.delete("runtimeHealth");
         renderRuntimeHealth(data.runtimeHealth);
       }
       setStatusText("Doctor probe complete");
     } catch (err) {
+      if (initialized && doctorWorkspaceGen === stateGeneration && doctorHealthGen !== healthGeneration) return;
       if (initialized && doctorWorkspaceGen === stateGeneration && doctorHealthGen === healthGeneration) {
         setStatusText(`Doctor failed: ${err.message}`);
       }
@@ -377,16 +338,10 @@
 
   function extractWorkspaceUri(payload) {
     const candidate = Array.isArray(payload) ? payload[0] : payload;
-    if (typeof candidate === "string") {
-      const trimmed = candidate.trim();
-      return trimmed.length > 0 ? trimmed : null;
-    }
+    if (typeof candidate === "string") return candidate.trim() || null;
     if (candidate && typeof candidate === "object") {
       const raw = candidate.uri ?? candidate.path ?? candidate.fsPath ?? candidate.workspaceRoot;
-      if (typeof raw === "string") {
-        const trimmed = raw.trim();
-        return trimmed.length > 0 ? trimmed : null;
-      }
+      if (typeof raw === "string") return raw.trim() || null;
     }
     return null;
   }
@@ -394,20 +349,19 @@
   function handleWorkspaceChange(uris) {
     if (!initialized) return;
     const nextUri = extractWorkspaceUri(uris);
-    if (!nextUri) {
-      return;
-    }
-    if (nextUri !== activeWorkspaceUri) {
-      activeWorkspaceUri = nextUri;
-      stateGeneration += 1;
-      healthGeneration += 1;
-      pendingManualRefresh = false;
-      window.VctStudioJobs?.closeVideoPreview?.();
-      window.VctStudioScript?.resetAudioState?.();
-      window.VctStudioLightbox?.close?.();
-      revokeCachedMediaBlobs();
-      refreshState(false, { queueIfBusy: true });
-    }
+    if (!nextUri || nextUri === activeWorkspaceUri) return;
+
+    activeWorkspaceUri = nextUri;
+    stateGeneration += 1;
+    healthGeneration += 1;
+    pendingManualRefresh = false;
+    sectionSnapshots.clear();
+    window.VctStudioJobs?.closeVideoPreview?.();
+    window.VctStudioScript?.resetAudioState?.();
+    window.VctStudioMediaReview?.resetReviewState?.();
+    window.VctStudioLightbox?.close?.();
+    mediaLoader?.invalidateCache?.();
+    refreshState(false, { queueIfBusy: true });
   }
 
   function onRefreshClick() {
@@ -416,6 +370,8 @@
 
   function onToggleHintsClick() {
     hintsExpanded = !hintsExpanded;
+    if (hintsExpanded) sectionManager?.openSection("runtime-health");
+    sectionSnapshots.delete("runtimeHealth");
     document.getElementById("runtime-hints")?.classList.toggle("hidden", !hintsExpanded);
   }
 
@@ -434,19 +390,22 @@
     pendingRefresh = false;
     pendingManualRefresh = false;
     activeManualRefresh = false;
+    sectionSnapshots.clear();
 
     document.getElementById("refresh-btn")?.removeEventListener("click", onRefreshClick);
     document.getElementById("doctor-btn")?.removeEventListener("click", runDoctorRefresh);
     document.getElementById("toggle-hints-btn")?.removeEventListener("click", onToggleHintsClick);
+    sectionManager?.unbind();
     document.removeEventListener?.("DOMContentLoaded", init);
     window.VctStudioLightbox?.destroy?.();
+    mediaLoader?.destroy?.();
+    mediaLoader = null;
 
     if (workspaceUnsubscribe) {
       workspaceUnsubscribe();
       workspaceUnsubscribe = null;
       workspaceListenerBound = false;
     }
-
     syncActionButtons();
   }
 
@@ -455,6 +414,11 @@
     initialized = true;
     const hintsEl = document.getElementById("runtime-hints");
     hintsExpanded = hintsEl ? !hintsEl.classList.contains("hidden") : false;
+    const sm = ensureSectionManager();
+    sm?.loadExpandedSections();
+    sm?.bind();
+    sm?.syncAll();
+    ensureMediaLoader();
 
     document.getElementById("refresh-btn")?.addEventListener("click", onRefreshClick);
     document.getElementById("doctor-btn")?.addEventListener("click", runDoctorRefresh);
@@ -472,12 +436,7 @@
     pollTimer = setInterval(() => refreshState(false), POLL_INTERVAL_MS);
   }
 
-  window.VctStudioApp = {
-    init,
-    refreshState,
-    runDoctorRefresh,
-    destroy
-  };
+  window.VctStudioApp = { init, refreshState, runDoctorRefresh, destroy };
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", init);

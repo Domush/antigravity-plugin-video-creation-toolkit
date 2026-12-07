@@ -139,21 +139,61 @@ export function resolveSharedSessionId(payload = {}, env = process.env) {
   return `unscoped:${hash}`;
 }
 
+function readExistingPointer(pointerFile) {
+  try {
+    if (!fs.existsSync(pointerFile)) return null;
+    const parsed = JSON.parse(fs.readFileSync(pointerFile, "utf8"));
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function validateWorkspaceDir(rawPath) {
+  if (typeof rawPath !== "string" || !rawPath.trim()) return null;
+  try {
+    const resolved = path.resolve(rawPath.trim());
+    if (isPluginRootPath(resolved) || !fs.existsSync(resolved)) return null;
+    return fs.statSync(resolved).isDirectory() ? resolved : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Persist the active user workspace root so the MCP server and Studio resolve project-local .vct/ storage.
+ * Persist the active user workspace root keyed by sessionId (plus top-level fallback) for MCP and Studio.
  */
 export function recordActiveWorkspace(cwd, sessionId = null, env = process.env) {
-  if (typeof cwd !== "string" || !cwd.trim()) return;
-  const resolved = path.resolve(cwd.trim());
-  if (isPluginRootPath(resolved) || !fs.existsSync(resolved)) return;
+  const resolved = validateWorkspaceDir(cwd);
+  if (!resolved) return;
   try {
-    const stat = fs.statSync(resolved);
-    if (!stat.isDirectory()) return;
     const pointerFile = resolveActiveWorkspaceFile(env);
     fs.mkdirSync(path.dirname(pointerFile), { recursive: true });
+    const existing = readExistingPointer(pointerFile);
+    const prevSessions =
+      existing?.sessions && typeof existing.sessions === "object" && !Array.isArray(existing.sessions)
+        ? { ...existing.sessions }
+        : {};
+    const cleanSessionId = typeof sessionId === "string" && sessionId.trim() ? sessionId.trim() : null;
+    const now = new Date().toISOString();
+    if (cleanSessionId) {
+      prevSessions[cleanSessionId] = { workspaceRoot: resolved, updatedAt: now };
+    }
+    const preservedSessionId =
+      cleanSessionId || (typeof existing?.sessionId === "string" && existing.sessionId.trim() ? existing.sessionId.trim() : null);
+
     fs.writeFileSync(
       pointerFile,
-      JSON.stringify({ workspaceRoot: resolved, sessionId, updatedAt: new Date().toISOString() }, null, 2) + "\n",
+      JSON.stringify(
+        {
+          workspaceRoot: resolved,
+          sessionId: preservedSessionId,
+          updatedAt: now,
+          sessions: prevSessions
+        },
+        null,
+        2
+      ) + "\n",
       "utf8"
     );
   } catch {
@@ -162,21 +202,32 @@ export function recordActiveWorkspace(cwd, sessionId = null, env = process.env) 
 }
 
 /**
- * Read the last recorded active non-plugin workspace directory, or null if absent/invalid.
+ * Read the active non-plugin workspace directory for sessionId (if present) or fallback workspaceRoot.
  */
-export function readActiveWorkspace(env = process.env) {
+export function readActiveWorkspace(env = process.env, sessionId = null) {
   const pointerFile = resolveActiveWorkspaceFile(env);
-  try {
-    if (!fs.existsSync(pointerFile)) return null;
-    const parsed = JSON.parse(fs.readFileSync(pointerFile, "utf8"));
-    const ws = parsed?.workspaceRoot;
-    if (typeof ws !== "string" || !ws.trim()) return null;
-    const resolved = path.resolve(ws.trim());
-    if (isPluginRootPath(resolved) || !fs.existsSync(resolved)) return null;
-    return fs.statSync(resolved).isDirectory() ? resolved : null;
-  } catch {
-    return null;
+  const parsed = readExistingPointer(pointerFile);
+  if (!parsed) return null;
+
+  const envSessionId =
+    env?.ANTIGRAVITY_ROOT_CONVERSATION_ID ||
+    env?.ANTIGRAVITY_PARENT_CONVERSATION_ID ||
+    env?.ANTIGRAVITY_CONVERSATION_ID ||
+    env?.CONVERSATION_ID ||
+    null;
+  const targetSessionId =
+    typeof sessionId === "string" && sessionId.trim()
+      ? sessionId.trim()
+      : typeof envSessionId === "string" && envSessionId.trim()
+        ? envSessionId.trim()
+        : null;
+
+  if (targetSessionId && parsed.sessions && typeof parsed.sessions === "object") {
+    const sessionWs = validateWorkspaceDir(parsed.sessions[targetSessionId]?.workspaceRoot);
+    if (sessionWs) return sessionWs;
   }
+
+  return validateWorkspaceDir(parsed.workspaceRoot);
 }
 
 /**
@@ -322,7 +373,7 @@ export function collectWorkspaceSnapshot({
     : "uncached";
 
   const activeEngine = project?.active_engine || config.defaultEngine;
-  const hasStoryboard = Boolean(project?.last_storyboard_at || storyboard.shotCount > 0);
+  const hasStoryboard = Boolean(storyboard.exists && storyboard.shotCount > 0);
 
   return {
     cwd: resolvedCwd,

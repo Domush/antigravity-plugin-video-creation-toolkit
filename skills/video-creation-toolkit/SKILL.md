@@ -39,6 +39,9 @@ Coordinate every video project through one deterministic, local-first pipeline b
    - Author or verify the shot list with `vct_storyboard(action: "save_shots", shots)` and generate visuals with `vct_storyboard(action: "contact_sheet")`. Inspect the output PNG via `read_file`.
 6. **Smoke-Test, Full Render, QA & Learn:**
    - Run a short smoke test (`vct_render` with `previewSeconds: 8`) on new scenes before full-length rendering (`vct_render` auto-attaches `.vct/voiceover/voiceover.wav` and `captions.srt` when present unless overridden).
+   - For long operations (`vct_voiceover`, `vct_render`, `vct_transcribe`, `vct_storyboard`, `vct_beat_sync`, `vct_research`, `vct_brand`), pass `async: true` and poll with `schedule` sleep/wake + `vct_status({ action: "get", jobId })` (or `"logs"` / `"cancel"`).
+   - **Media & Asset Consent Gate:** Never silently pick or embed workspace images, clips, music, or voice WAVs the user did not supply or approve. Present candidates via `.vct/media-review.json` / `.vct/previews/*.html` (in the Studio sidebar `Media & Asset Approval` panel) or contact sheets + `ask_question` multi-select before using them.
+   - **Visual/Audio-First Selection Gate:** Pair style, palette, voice, music, and shot choices with concrete visual/audio previews rather than abstract text-only `ask_question` prompts.
    - After full render, run `vct_qa(videoPath)` and inspect `.vct/qa_frames/*.png` via `read_file`.
    - On timestamped revision notes, patch only the affected shots and record a dated rule via `vct_learn(action: "add")`.
 
@@ -51,6 +54,8 @@ Coordinate every video project through one deterministic, local-first pipeline b
 - `.vct/voiceover/` — Master `voiceover.wav`, per-segment `.wav` takes, `manifest.json`, and Whisper-aligned `captions.srt`.
 - `.vct/storyboard.json` & `.vct/STORYBOARD.md` — Shot-by-shot breakdown and timing.
 - `.vct/storyboard_contact_sheet.png` & `.vct/storyboard_stills/` — Pre-render visual verification frames.
+- `.vct/media-review.json` & `.vct/previews/` — Candidate media/audio approval manifest and temporary HTML preview sheets for Studio sidebar review.
+- `.vct/logs/` — Detached async worker logs tailed by `vct_status`.
 - `.vct/transcripts/<slug>/` — Word-timed JSON, `cuts.json`, `transcript.srt`, and FFmpeg `filter_complex.txt`.
 - `.vct/beat_sync/` — Beat grid, downbeats, and onset timestamps aligned to project FPS.
 - `.vct/renders/` — Rendered MP4 previews, final exports, and optional JianYing/CapCut drafts.

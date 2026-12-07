@@ -28,10 +28,11 @@ Verify every composition visually before and after rendering, fix timestamped no
      "rows": 3
    }
    ```
-3. **Inspect with `read_file`:** Open `sheetPath` (or `stillPaths`) and check:
+3. **Inspect with `read_file` & Visual/Audio-First Selection:** Open `sheetPath` (or `stillPaths`) and check:
    - Text readability, contrast, and safe-zone margins (no clipped edges or overlapping captions).
    - Brand alignment (correct palette, fonts, aspect ratio from `.vct/BRAND.md`).
    - Subject framing and pacing progression across shots.
+   - When presenting alternative shot compositions, palettes, or audio/voice takes to the user, pair `ask_question` with concrete `.vct/previews/*.html` / `.vct/media-review.json` visual or audio previews (or contact sheets) rather than text-only questions. For multi-shot browser captures, pass `async: true` and poll with `schedule` sleep/wake + `vct_status({ action: "get", jobId })`.
 
 ---
 

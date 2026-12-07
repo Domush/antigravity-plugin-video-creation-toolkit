@@ -24,3 +24,14 @@ When `video-creation-toolkit` is active, agents MUST enforce these production ga
 6. **No Raw Binary Dumps:**
    - Never dump massive FFmpeg stderr logs, full Whisper word-level JSON payloads, or raw binary outputs into chat.
    - Use compact summaries from `vct_doctor`, `vct_probe`, `vct_script`, `vct_voiceover`, `vct_transcribe`, `vct_beat_sync`, `vct_route`, `vct_qa`, and `vct_status`, and inspect generated images (`contact_sheet`, `qa_frames`) directly with `read_file`.
+
+7. **Async Background Jobs & `vct_status` Polling:**
+   - For long-running tasks (`vct_render`, `vct_voiceover` setup/synthesis, `vct_transcribe`, `vct_storyboard` contact sheets, `vct_beat_sync`, `vct_research` downloads, `vct_brand` style cloning), pass `async: true` to return a `jobId` immediately without blocking MCP tool calls.
+   - Pair `async: true` with `schedule` sleep/wake polling and `vct_status({ action: "get", jobId })` (or `action: "logs"` / `action: "cancel"`) until `status` reaches `"ok"`, `"warn"`, `"error"`, or `"cancelled"`.
+
+8. **Media & Asset Consent Gate:**
+   - Never silently choose, copy, or embed workspace images, screenshots, video clips, logos, music tracks, or voice reference WAVs that the user did not explicitly supply or approve.
+   - Before using any discovered or candidate media/audio file, present all candidate assets to the user for explicit approval—either by writing a candidate preview manifest (`.vct/media-review.json`) / temporary HTML preview sheet (`.vct/previews/*.html`) surfaced in the Studio sidebar's `Media & Asset Approval` panel, or by displaying visual contact sheets / previews directly in chat alongside `ask_question` multi-select confirmation.
+
+9. **Visual/Audio-First Interactive Selection Gate:**
+   - Creative questions and style/asset decisions (palettes, typography/caption treatments, reference styles, candidate B-roll/screenshots, voice samples, music cuts, storyboard compositions) MUST be paired with concrete **visual or audio previews** (Studio sidebar preview cards via `.vct/media-review.json`, temporary `.vct/previews/*.html` comparison sheets, or contact-sheet PNGs inspected/shown before selection) rather than guessing or asking abstract text-only `ask_question` prompts.
