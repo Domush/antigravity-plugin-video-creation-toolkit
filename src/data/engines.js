@@ -392,16 +392,16 @@ export function simulateRoute({ contentType, aesthetic, aspectRatio, runtimes })
   else if (/\b(talking-?head|creator|youtube|tutorial|screen-?share|podcast)\b/.test(combined)) brandTemplate = 'creator';
 
   const brandMeta = BRAND_TEMPLATES.find((b) => b.id === brandTemplate) || BRAND_TEMPLATES[2];
-  const steps = [{ tool: 'vct_brand', required: true, note: `Initialize "${brandTemplate}" brand design system` }];
+  const steps = [{ tool: 'vct_brand', required: true, note: `Initialize "${brandTemplate}" brand design system in .vct/` }];
   if (/\b(talking-?head|essay|tutorial|podcast|interview|captions?|speech)\b/.test(combined)) {
-    steps.push({ tool: 'vct_transcribe', required: false, note: 'Whisper speech transcription & silence/retake cuts' });
+    steps.push({ tool: 'vct_transcribe', required: false, note: 'Whisper speech transcription & silence/retake cuts (async: true)' });
   }
   if (primaryEngine === 'remotion' || /\b(beat|music|montage|promo|launch|shorts|reel|tiktok|fast)\b/.test(combined)) {
-    steps.push({ tool: 'vct_beat_sync', required: false, note: 'librosa BPM & frame-aligned onset markers' });
+    steps.push({ tool: 'vct_beat_sync', required: false, note: 'librosa BPM & frame-aligned onset markers (async: true)' });
   }
   steps.push(
-    { tool: 'vct_storyboard', required: true, note: 'Generate labeled shot stills & contact sheet gate' },
-    { tool: 'vct_render', required: true, note: `Smoke-test (previewSeconds: 8) then render via ${fallbackEngine || primaryEngine}` }
+    { tool: 'vct_storyboard', required: true, note: 'Aspect-aware labeled shot stills & contact sheet gate (async: true)' },
+    { tool: 'vct_render', required: true, note: `Smoke-test (previewSeconds: 8) then render via ${fallbackEngine || primaryEngine} (async: true + vct_status)` }
   );
 
   const engineMeta = ENGINES.find((e) => e.id === primaryEngine);

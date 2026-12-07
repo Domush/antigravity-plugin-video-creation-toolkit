@@ -44,7 +44,7 @@ export default function InstallAndFaqSection({ copiedText, onCopy }) {
               Install in 15 Seconds
             </h2>
             <p className="text-slate-400 text-sm sm:text-base mt-2">
-              Requires Node.js 22+ and FFmpeg. Optional Python packages (<code className="text-slate-300">faster-whisper</code>, <code className="text-slate-300">librosa</code>, <code className="text-slate-300">yt-dlp</code>) and local <code className="text-slate-300">Audio8_TTS</code> unlock speech rough cuts, neural voiceovers, beat sync, and YouTube research.
+              Requires Node.js 22+ and FFmpeg (<code className="text-slate-300">libx264</code>, <code className="text-slate-300">aac</code>, <code className="text-slate-300">subtitles</code>). Optional Python packages (<code className="text-slate-300">faster-whisper</code>, <code className="text-slate-300">librosa</code>, <code className="text-slate-300">yt-dlp</code>, <code className="text-slate-300">opencv-python-headless</code>, <code className="text-slate-300">pillow</code>, <code className="text-slate-300">numpy</code>) and <strong className="text-slate-200">Higgs Audio v3</strong> (<code className="text-slate-300">audio.cpp v0.9.7</code>) unlock rough cuts, neural voiceovers, beat sync, and YouTube research.
             </p>
 
             <div className="inline-flex bg-slate-900 p-1 rounded-xl border border-slate-800 text-xs font-mono mt-6">
@@ -177,20 +177,25 @@ export default function InstallAndFaqSection({ copiedText, onCopy }) {
                   />
                 </div>
                 <div>
-                  <div className="font-mono text-slate-400 mb-1.5">Python AI Stack (Whisper + librosa + yt-dlp)</div>
+                  <div className="font-mono text-slate-400 mb-1.5">Python AI Stack (tools/python/requirements.txt)</div>
                   <CopyCommandBox
-                    cmd="pip install faster-whisper librosa yt-dlp opencv-python pillow"
+                    cmd="pip install faster-whisper librosa yt-dlp opencv-python-headless pillow numpy"
                     copiedText={copiedText}
                     onCopy={onCopy}
                   />
                 </div>
                 <div>
-                  <div className="font-mono text-slate-400 mb-1.5">Local Neural Voiceovers (Audio8_TTS Isolated ONNX)</div>
+                  <div className="font-mono text-slate-400 mb-1.5">
+                    Local Neural Voiceovers (Higgs Audio v3 • audio.cpp v0.9.7)
+                  </div>
                   <CopyCommandBox
-                    cmd='vct_voiceover({ action: "setup", modelVariant: "0.6b", runtime: "onnx" })'
+                    cmd='vct_voiceover({ action: "setup", quantization: "auto", backend: "auto", projectDir: "." })'
                     copiedText={copiedText}
                     onCopy={onCopy}
                   />
+                  <p className="text-[11px] text-slate-400 mt-1.5 leading-relaxed">
+                    Auto-downloads OS/arch <code className="text-slate-300">audio.cpp v0.9.7</code> binaries &amp; GGUF weights (<code className="text-slate-300">q8_0</code> / <code className="text-slate-300">bf16</code>) with HTTP <code className="text-slate-300">Range</code> <code className="text-slate-300">.part</code> resume, <code className="text-slate-300">vulkan -&gt; cpu</code> fallback, and project-local <code className="text-slate-300">.vct/</code> isolation.
+                  </p>
                 </div>
                 <div>
                   <div className="font-mono text-slate-400 mb-1.5">Motion Engines (HyperFrames / Remotion)</div>

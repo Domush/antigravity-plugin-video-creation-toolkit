@@ -42,9 +42,10 @@ export default function HeroSection({ latestVersion, navigateTo, copiedText, onC
           <p className="text-base sm:text-xl text-slate-400 max-w-3xl mx-auto leading-relaxed">
             Install once, then{' '}
             <strong className="text-slate-200">chat in plain English inside any Antigravity workspace</strong>{' '}
-            — no manual Python or FFmpeg commands required. Research YouTube outliers, lock your brand, write timed scripts, generate local neural voiceovers with optional voice cloning, rough-cut speech with Whisper, beat-sync with librosa, and render across{' '}
+            — with project-local <code className="text-emerald-300 text-sm">.vct/</code> isolation and detached async workers. Research YouTube outliers, lock your brand, write timed scripts, synthesize{' '}
+            <strong className="text-slate-200">Higgs Audio v3</strong> voiceovers with zero-shot cloning, rough-cut speech with Whisper, beat-sync with librosa, and render across{' '}
             <strong className="text-slate-200">6 local engines</strong> and{' '}
-            <strong className="text-slate-200">29 curated presets</strong>, verified via storyboard contact sheets.
+            <strong className="text-slate-200">29 curated presets</strong>, verified via Studio Media Approval and storyboard contact sheets.
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-4 pt-3">
@@ -145,7 +146,7 @@ export default function HeroSection({ latestVersion, navigateTo, copiedText, onC
               <Cpu className="w-4 h-4 text-emerald-400" />
             </div>
             <div className="text-3xl font-extrabold text-white">14 Tools</div>
-            <p className="text-xs text-slate-400 mt-1">Research, Brand, Script, Voiceover, Whisper, Render &amp; QA</p>
+            <p className="text-xs text-slate-400 mt-1">7 async-capable workers, projectDir isolation &amp; QA</p>
           </div>
 
           <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-5 backdrop-blur-sm hover:border-emerald-500/50 transition-colors">
@@ -159,11 +160,11 @@ export default function HeroSection({ latestVersion, navigateTo, copiedText, onC
 
           <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-5 backdrop-blur-sm hover:border-emerald-500/50 transition-colors">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-mono text-slate-400 uppercase tracking-wider">Preset Library</span>
+              <span className="text-xs font-mono text-slate-400 uppercase tracking-wider">Studio &amp; Presets</span>
               <Layers className="w-4 h-4 text-indigo-400" />
             </div>
             <div className="text-3xl font-extrabold text-white">29 Presets</div>
-            <p className="text-xs text-slate-400 mt-1">5 brand templates, 12 film/motion styles, 12 shots</p>
+            <p className="text-xs text-slate-400 mt-1">11-panel Studio sidebar, Media Approval &amp; 9 Gates</p>
           </div>
 
           <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-5 backdrop-blur-sm hover:border-emerald-500/50 transition-colors">
@@ -172,7 +173,7 @@ export default function HeroSection({ latestVersion, navigateTo, copiedText, onC
               <Lock className="w-4 h-4 text-emerald-400" />
             </div>
             <div className="text-3xl font-extrabold text-white">0 APIs</div>
-            <p className="text-xs text-slate-400 mt-1">100% local execution, optional JianYing/CapCut export</p>
+            <p className="text-xs text-slate-400 mt-1">Higgs Audio v3, Whisper &amp; optional JianYing export</p>
           </div>
         </div>
       </div>

@@ -1,9 +1,20 @@
-export const MCP_TOOLS = [
+const ASYNC_CAPABLE_TOOLS = new Set([
+  'vct_render',
+  'vct_voiceover',
+  'vct_storyboard',
+  'vct_transcribe',
+  'vct_beat_sync',
+  'vct_research',
+  'vct_brand',
+]);
+
+const BASE_MCP_TOOLS = [
   {
     id: 'vct_doctor',
     name: 'vct_doctor',
     category: 'Diagnostics',
-    description: 'Check local video creation runtimes (Node, FFmpeg, ffprobe, Python, Whisper, librosa, yt-dlp, Audio8_TTS, HyperFrames, Remotion, Chrome/Edge, Blender) and workspace readiness.',
+    description:
+      'Check local video creation runtimes (Node, capability-probed FFmpeg with libx264/aac/subtitles, ffprobe, Python, Whisper, librosa, yt-dlp, Higgs Audio v3 via audio.cpp v0.9.7, Vulkan/Metal GPU, HyperFrames, Remotion, Chrome/Edge, Blender) and workspace readiness.',
     params: [],
     example: `// Call
 {}
@@ -13,9 +24,10 @@ export const MCP_TOOLS = [
   "ok": true,
   "runtimes": {
     "node": "v22.14.0",
-    "ffmpeg": "7.1",
-    "python": "3.12.6 (faster_whisper, librosa, yt_dlp)",
-    "tts": "Audio8_TTS (ONNX)",
+    "ffmpeg": "7.1 (libx264, aac, subtitles)",
+    "python": "3.12.6 (faster_whisper, librosa, yt_dlp, cv2, PIL)",
+    "tts": "Higgs Audio v3 (audio.cpp v0.9.7, vulkan, q8_0)",
+    "gpu": "Vulkan GPU detected (8.0 GB VRAM)",
     "browser": "Chrome 133",
     "hyperframes": "installed",
     "remotion": "missing -> npm install --save-dev @remotion/cli remotion"
@@ -26,7 +38,8 @@ export const MCP_TOOLS = [
     id: 'vct_brand',
     name: 'vct_brand',
     category: 'Brand Lock',
-    description: 'Get, initialize, update, list starter templates, or clone a style from 1–3 reference videos into .vct/brand-design-system.json and BRAND.md.',
+    description:
+      'Get, initialize, update, list starter templates, or clone a style from 1–3 reference videos into .vct/brand-design-system.json and BRAND.md (supports async: true for reference cloning).',
     params: [
       { name: 'action', type: 'enum: get | init | set | template_list | clone_style', req: false },
       { name: 'templateId', type: 'enum: neutral | creator | tech-promo | documentary | shorts-vertical', req: false },
@@ -55,14 +68,20 @@ export const MCP_TOOLS = [
     "text": "#FFFFFF"
   },
   "script": { "targetWpm": 160, "detailLevel": "concise" },
-  "voiceover": { "model": "0.6b", "runtime": "auto", "speed": 1.0, "targetLufs": -16 }
+  "voiceover": {
+    "quantization": "auto",
+    "backend": "auto",
+    "speed": 1.0,
+    "targetLufs": -16
+  }
 }`,
   },
   {
     id: 'vct_learn',
     name: 'vct_learn',
     category: 'Self-Learning',
-    description: 'Persist, list, or remove dated video editing rules learned from timestamped user revision feedback.',
+    description:
+      'Persist, list, or remove dated video editing rules learned from timestamped user revision feedback.',
     params: [
       { name: 'action', type: 'enum: add | list | remove', req: false },
       { name: 'scope', type: 'enum: project | global | all', req: false },
@@ -87,7 +106,8 @@ export const MCP_TOOLS = [
     id: 'vct_probe',
     name: 'vct_probe',
     category: 'Media Inspection',
-    description: 'Inspect a local video, audio, or image file via ffprobe and return duration, container format, resolution, fps, codecs, and audio channel details.',
+    description:
+      'Inspect a local video, audio, or image file via ffprobe and return duration, container format, resolution, fps, codecs, and audio channel details.',
     params: [{ name: 'filePath', type: 'string', req: true }],
     example: `// Call
 { "filePath": "./footage/take-01.mp4" }
@@ -106,7 +126,8 @@ export const MCP_TOOLS = [
     id: 'vct_research',
     name: 'vct_research',
     category: 'Research',
-    description: 'Scan YouTube channels for outlier videos, download video/Reel/TikTok clips with contact sheets, fetch transcripts, or analyze spoken scripts.',
+    description:
+      'Scan YouTube channels for outlier videos, download video/Reel/TikTok clips with contact sheets, fetch transcripts, or analyze spoken scripts (supports async: true for downloads).',
     params: [
       { name: 'mode', type: 'enum: video | channel | transcript | script_check', req: false },
       { name: 'url', type: 'string (YouTube video/channel, Reel, or TikTok)', req: false },
@@ -123,16 +144,18 @@ export const MCP_TOOLS = [
   "mode": "channel",
   "url": "https://www.youtube.com/@ExampleChannel",
   "days": 90,
-  "maxItems": 20
+  "maxItems": 20,
+  "async": true
 }
 
-// Returns ranked outlier multiplier scores, hook grades, & saved metadata`,
+// Returns detached jobId immediately or ranked outlier scores & saved metadata`,
   },
   {
     id: 'vct_transcribe',
     name: 'vct_transcribe',
     category: 'Rough Cuts',
-    description: 'Transcribe spoken audio/video locally via Whisper, detect silences and repeated-phrase retakes, and generate .vct/transcripts artifacts.',
+    description:
+      'Transcribe spoken audio/video locally via Whisper, detect silences and repeated-phrase retakes, and generate .vct/transcripts artifacts (supports async: true).',
     params: [
       { name: 'inputPath', type: 'string', req: true },
       { name: 'language', type: 'string (ISO code e.g. en, hi, ur)', req: false },
@@ -146,7 +169,8 @@ export const MCP_TOOLS = [
   "inputPath": "./raw/talking-head.mp4",
   "model": "turbo",
   "detectSilences": true,
-  "detectRetakes": true
+  "detectRetakes": true,
+  "async": true
 }
 
 // Generates .vct/transcripts/{words.json, cuts.json, transcript.srt, filter_complex.txt}`,
@@ -155,7 +179,8 @@ export const MCP_TOOLS = [
     id: 'vct_beat_sync',
     name: 'vct_beat_sync',
     category: 'Audio Sync',
-    description: 'Extract BPM, frame-aligned beat timestamps, downbeats, and onset markers from an audio or video file using librosa.',
+    description:
+      'Extract BPM, frame-aligned beat timestamps, downbeats, and onset markers from an audio or video file using librosa (supports async: true).',
     params: [
       { name: 'audioPath', type: 'string', req: true },
       { name: 'fps', type: 'number (defaults to brand fps)', req: false },
@@ -176,10 +201,10 @@ export const MCP_TOOLS = [
     id: 'vct_route',
     name: 'vct_route',
     category: 'Smart Routing',
-    description: 'Recommend the optimal local video engine, runtime fallback, brand template, and curated style/shot presets, or browse the 29-preset catalog.',
+    description:
+      'Recommend the optimal local video engine, runtime fallback, brand template, and curated style/shot presets, or browse the 29-preset catalog.',
     params: [
       { name: 'action', type: 'enum: recommend | list_presets | get_preset', req: false },
-      { name: 'projectDir', type: 'string (optional project workspace override)', req: false },
       { name: 'contentType', type: 'string (e.g. saas-promo, talking-head, 3d-physics)', req: false },
       { name: 'aesthetic', type: 'string (e.g. glassmorphism, neo-noir, watercolor)', req: false },
       { name: 'inputs', type: 'object | string[] (input signals or file paths)', req: false },
@@ -204,7 +229,8 @@ export const MCP_TOOLS = [
     id: 'vct_script',
     name: 'vct_script',
     category: 'Script Authoring',
-    description: 'Get, validate/save, patch a single segment, or convert an agent-authored spoken script into .vct/storyboard.json while tracking brand guidelines, WPM timing, and segment staleness.',
+    description:
+      'Get, validate/save, patch a single segment, or convert an agent-authored spoken script into .vct/storyboard.json with pauseAfterMs parity, WPM timing, and segment staleness tracking.',
     params: [
       { name: 'action', type: 'enum: get | save | patch_segment | to_storyboard', req: false },
       { name: 'title', type: 'string (script title or patched segment title)', req: false },
@@ -226,7 +252,8 @@ export const MCP_TOOLS = [
       "title": "Hook",
       "text": "One million tokens changed how teams ship code.",
       "visualCue": "Kinetic headline + benchmark counter",
-      "shotKind": "word-screen"
+      "shotKind": "word-screen",
+      "pauseAfterMs": 300
     }
   ]
 }
@@ -237,54 +264,57 @@ export const MCP_TOOLS = [
     id: 'vct_voiceover',
     name: 'vct_voiceover',
     category: 'Neural Voiceover',
-    description: 'Synthesize local neural voiceover via Edge0-AI/Audio8_TTS (per-segment SHA-256 caching, FFmpeg LUFS normalization, Whisper caption alignment, and storyboard duration sync), or manage TTS setup/server lifecycle.',
+    description:
+      'Synthesize local neural voiceover via Higgs Audio v3 (audio.cpp v0.9.7 with tiered GGUF quantization, per-segment SHA-256 caching, segment-0 voice chaining, FFmpeg LUFS normalization, Whisper caption alignment, and storyboard duration sync), or manage TTS setup/server lifecycle (supports async: true).',
     params: [
       { name: 'action', type: 'enum: synthesize | synthesize_segment | status | stop | setup', req: false },
       { name: 'text', type: 'string (inline text when .vct/script.json is omitted)', req: false },
       { name: 'segments', type: 'Segment[] ({ id, title, text, pauseAfterMs, pronunciationHints })', req: false },
       { name: 'segmentId', type: 'string (target segment ID for synthesize_segment)', req: false },
       { name: 'index', type: 'integer (1-based index when segmentId omitted)', req: false },
-      { name: 'modelVariant', type: "string ('0.6b' default, '0.1b' fast, or HF/local model dir)", req: false },
-      { name: 'runtime', type: 'enum: auto | onnx | torch', req: false },
+      { name: 'quantization', type: "enum: auto | q8_0 | bf16 ('q8_0' ~5.1 GB, 'bf16' ~8.5 GB)", req: false },
+      { name: 'backend', type: 'enum: auto | vulkan | cpu | metal', req: false },
       { name: 'ttsMode', type: 'enum: managed_http | external_http | oneshot', req: false },
       { name: 'speed', type: 'number (0.5 to 2.0, default: 1.0)', req: false },
       { name: 'pauseBetweenSegmentsMs', type: 'integer (0-30000, default: 250)', req: false },
       { name: 'targetLufs', type: 'number (-60 to 0, default: -16)', req: false },
       { name: 'referenceAudio', type: 'string (.wav clip path for zero-shot voice cloning)', req: false },
-      { name: 'referenceText', type: 'string (verbatim transcript of referenceAudio)', req: false },
+      { name: 'referenceText', type: 'string (verbatim transcript required with referenceAudio)', req: false },
       { name: 'autoTranscribe', type: 'boolean (Whisper caption alignment, default: true)', req: false },
       { name: 'syncStoryboard', type: 'boolean (sync segmentId shot durations, default: true)', req: false },
-      { name: 'autoDownload', type: 'boolean (auto-clone/download weights if missing, default: false)', req: false },
+      { name: 'autoDownload', type: 'boolean (auto-download audio.cpp & GGUF weights, default: false)', req: false },
       { name: 'force', type: 'boolean (bypass segment SHA-256 cache, default: false)', req: false },
-      { name: 'repoDir', type: 'string (optional Audio8_TTS repo override for setup)', req: false },
-      { name: 'cacheDir', type: 'string (optional model cache override for setup)', req: false },
+      { name: 'binDir', type: 'string (optional audio.cpp binaries override for setup)', req: false },
+      { name: 'cacheDir', type: 'string (optional Higgs Audio v3 GGUF cache override for setup)', req: false },
     ],
     example: `// Call
 {
   "action": "synthesize",
-  "modelVariant": "0.6b",
-  "runtime": "auto",
+  "quantization": "auto",
+  "backend": "auto",
   "targetLufs": -16,
   "autoTranscribe": true,
-  "syncStoryboard": true
+  "syncStoryboard": true,
+  "async": true
 }
 
-// Generates .vct/voiceover/{voiceover.wav, captions.srt, manifest.json}`,
+// Enqueues detached worker -> .vct/voiceover/{voiceover.wav, captions.srt, manifest.json}`,
   },
   {
     id: 'vct_storyboard',
     name: 'vct_storyboard',
     category: 'Visual Gate',
-    description: 'Save or retrieve structured shot-by-shot storyboards, or generate labeled per-shot stills and FFmpeg/headless-browser contact sheets before full rendering.',
+    description:
+      'Save or retrieve structured shot-by-shot storyboards, or generate aspect-aware labeled per-shot stills and FFmpeg/headless-browser contact sheets before full rendering (supports async: true).',
     params: [
       { name: 'action', type: 'enum: get | save_shots | contact_sheet', req: false },
       { name: 'mode', type: 'enum: stills | contact_sheet', req: false },
-      { name: 'shots', type: 'Shot[] ({ title, durationSec, kind, notes, segmentId, htmlPath })', req: false },
+      { name: 'shots', type: 'Shot[] ({ title, durationSec, kind, notes, segmentId, sourcePath, videoPath, htmlPath, url, imagePath, timestampSec })', req: false },
       { name: 'videoPath', type: 'string (source video for contact_sheet without shots)', req: false },
       { name: 'intervalSeconds', type: 'number (sampling interval in seconds, default: 2)', req: false },
       { name: 'columns', type: 'integer (grid columns, default: 4)', req: false },
       { name: 'rows', type: 'integer (grid rows, default: 3)', req: false },
-      { name: 'tileWidth', type: 'integer (tile width in px, default: 320)', req: false },
+      { name: 'tileWidth', type: 'integer (tile width in px; height scales to brand aspect ratio, default: 320)', req: false },
     ],
     example: `// Call
 {
@@ -292,20 +322,21 @@ export const MCP_TOOLS = [
   "mode": "contact_sheet",
   "columns": 4,
   "rows": 2,
-  "tileWidth": 320
+  "tileWidth": 320,
+  "async": true
 }
 
-// Generates .vct/storyboard/contact_sheet.png for direct visual inspection`,
+// Generates aspect-aware .vct/storyboard/contact_sheet.png for read_file inspection`,
   },
   {
     id: 'vct_render',
     name: 'vct_render',
     category: 'Rendering',
-    description: 'Execute a deterministic local video render across FFmpeg, HyperFrames, Remotion, p5, Three.js, or Blender with brand/storyboard gates and optional JianYing draft export.',
+    description:
+      'Execute a deterministic local video render across FFmpeg, HyperFrames, Remotion, p5, Three.js, or Blender using capability-probed FFmpeg, ephemeral 127.0.0.1 browser capture, embedded audio/caption guards, and optional JianYing draft export (supports async: true).',
     params: [
       { name: 'engine', type: 'enum: ffmpeg | hyperframes | remotion | p5 | threejs | blender', req: false },
-      { name: 'projectDir', type: 'string (optional project workspace override)', req: false },
-      { name: 'entry', type: 'string (video, image, .html/.js/.tsx, or .blend/.py)', req: false },
+      { name: 'entry', type: 'string (video, image, .html/.js/.mjs, Remotion entry, or .blend/.py)', req: false },
       { name: 'inputs', type: 'string[] (media files for FFmpeg concatenation)', req: false },
       { name: 'outPath', type: 'string (defaults to .vct/renders/<name>.mp4)', req: false },
       { name: 'previewSeconds', type: 'number (smoke-test slice before full render)', req: false },
@@ -315,7 +346,7 @@ export const MCP_TOOLS = [
       { name: 'composition', type: 'string (Remotion composition ID, default: Main)', req: false },
       { name: 'audioPath', type: 'string (defaults to .vct/voiceover/voiceover.wav when present)', req: false },
       { name: 'captionsPath', type: 'string (defaults to .vct/voiceover/captions.srt when present)', req: false },
-      { name: 'useVoiceover', type: 'boolean (auto-attach voiceover & captions, default: true)', req: false },
+      { name: 'useVoiceover', type: 'boolean (auto-attach voiceover & captions unless composition embeds media, default: true)', req: false },
       { name: 'exportJianying', type: 'boolean (default: false)', req: false },
       { name: 'jianyingName', type: 'string (optional JianYing draft folder name)', req: false },
     ],
@@ -325,16 +356,18 @@ export const MCP_TOOLS = [
   "entry": "./src/Root.tsx",
   "composition": "LaunchPromo",
   "previewSeconds": 8,
-  "exportJianying": true
+  "exportJianying": true,
+  "async": true
 }
 
-// Enforces Brand-First & Storyboard gates unless smoke-testing`,
+// Returns jobId immediately; enforces Brand-First, Storyboard & embedded-media guards`,
   },
   {
     id: 'vct_qa',
     name: 'vct_qa',
     category: 'Quality Check',
-    description: 'Audit a rendered video against the active brand design system (resolution, fps), check audio loudness via FFmpeg volumedetect, and extract sample QA frames.',
+    description:
+      'Audit a rendered video against the active brand design system (resolution, fps), check audio loudness via FFmpeg volumedetect, and extract sample QA frames.',
     params: [
       { name: 'videoPath', type: 'string', req: true },
       { name: 'sampleCount', type: 'integer (default: 4, 0 disables)', req: false },
@@ -352,12 +385,48 @@ export const MCP_TOOLS = [
   {
     id: 'vct_status',
     name: 'vct_status',
-    category: 'Workspace',
-    description: 'Show Video Creation Toolkit workspace status, active configuration, recent jobs, and learned editing rules.',
-    params: [{ name: 'limit', type: 'integer (max recent jobs, default: 15)', req: false }],
+    category: 'Workspace & Jobs',
+    description:
+      'Show Video Creation Toolkit workspace status, recent jobs, or inspect (`get`), tail logs (`logs`), or cancel (`cancel`) an async detached worker job by jobId with live PID reconciliation.',
+    params: [
+      { name: 'action', type: 'enum: get | list | logs | cancel (default: list, or get with jobId)', req: false },
+      { name: 'jobId', type: 'integer (target job ID for get, logs, or cancel)', req: false },
+      { name: 'tailLines', type: 'integer (trailing worker log lines, default: 25)', req: false },
+      { name: 'tool', type: 'string (optional tool filter when action=list)', req: false },
+      { name: 'status', type: 'string (optional status filter when action=list)', req: false },
+      { name: 'limit', type: 'integer (max recent jobs for list, default: 15, max: 200)', req: false },
+    ],
     example: `// Call
-{ "limit": 10 }
+{ "action": "get", "jobId": 14, "tailLines": 25 }
 
-// Summarizes active engine, brand system, storyboard state, and job history`,
+// Response Summary
+{
+  "job": { "id": 14, "tool": "vct_render", "status": "running", "stage": "encoding", "progressPct": 72, "pid": 41820 },
+  "logLines": ["[job #14] HyperFrames frame 864/1200..."]
+}`,
   },
 ];
+
+export const MCP_TOOLS = BASE_MCP_TOOLS.map((tool) => {
+  const asyncCapable = ASYNC_CAPABLE_TOOLS.has(tool.id);
+  const nextParams = [...tool.params];
+  if (!nextParams.some((p) => p.name === 'projectDir')) {
+    nextParams.push({
+      name: 'projectDir',
+      type: 'string (optional project-local .vct/ workspace override)',
+      req: false,
+    });
+  }
+  if (asyncCapable && !nextParams.some((p) => p.name === 'async')) {
+    nextParams.push({
+      name: 'async',
+      type: 'boolean (run in detached background worker and return jobId immediately)',
+      req: false,
+    });
+  }
+  return {
+    ...tool,
+    asyncCapable,
+    params: nextParams,
+  };
+});

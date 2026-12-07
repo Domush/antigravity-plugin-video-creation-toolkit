@@ -30,7 +30,7 @@ const FALLBACK_VERSION =
     liveFallback?.version,
     BUNDLED_VERSION,
     FALLBACK_CHANGELOG?.[0]?.version
-  ) || '0.2.1';
+  ) || '0.3.0';
 
 export default function App() {
   const [currentPage, setCurrentPage] = useState(() =>
@@ -146,10 +146,44 @@ export default function App() {
     };
   }, []);
 
-  const handleCopy = useCallback((text) => {
-    if (navigator?.clipboard?.writeText) {
-      navigator.clipboard.writeText(text).catch(() => {});
+  const handleCopy = useCallback(async (text) => {
+    if (typeof text !== 'string' || !text) {
+      return;
     }
+
+    let copied = false;
+    if (navigator?.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        copied = true;
+      } catch (err) {
+        console.warn('Clipboard API writeText failed; falling back to execCommand copy.', err);
+      }
+    }
+
+    if (!copied && typeof document !== 'undefined' && document.body) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        copied = Boolean(document.execCommand('copy'));
+      } catch (err) {
+        console.warn('Fallback execCommand copy threw an error.', err);
+        copied = false;
+      } finally {
+        document.body.removeChild(textarea);
+      }
+    }
+
+    if (!copied) {
+      console.warn('Unable to copy text to clipboard in this browser context.');
+      return;
+    }
+
     setCopiedText(text);
     if (copyTimerRef.current) {
       clearTimeout(copyTimerRef.current);

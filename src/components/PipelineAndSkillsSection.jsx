@@ -54,8 +54,8 @@ export default function PipelineAndSkillsSection() {
               </div>
               <ul className="space-y-3 text-sm text-slate-300">
                 <li>• Locks palette, typography, script voice, and TTS cloning profile into <code className="text-emerald-300">.vct/BRAND.md</code> first.</li>
-                <li>• Authors timed scripts (<code className="text-emerald-300">vct_script</code>) &amp; synthesizes local <code className="text-emerald-300">Audio8_TTS</code> voiceovers with Whisper captions.</li>
-                <li>• Inspects storyboard stills, auto-attaches voiceover/captions, &amp; runs 7–10s smoke tests before full encode.</li>
+                <li>• Authors timed scripts (<code className="text-emerald-300">vct_script</code>) &amp; synthesizes local <code className="text-emerald-300">Higgs Audio v3</code> voiceovers with Whisper captions.</li>
+                <li>• Previews candidate assets for approval, inspects aspect-aware storyboard stills, &amp; runs 7–10s smoke tests + <code className="text-emerald-300">async: true</code> jobs.</li>
                 <li>• Patches only the target segment/shot (<code className="text-emerald-300">patch_segment</code> / <code className="text-emerald-300">synthesize_segment</code>) and saves rules via <code className="text-emerald-300">vct_learn</code>.</li>
               </ul>
             </div>
@@ -92,28 +92,28 @@ export default function PipelineAndSkillsSection() {
           </div>
         </div>
 
-        {/* 6 Skills + 3 Hooks + 5 Gates */}
+        {/* 6 Skills + 3 Hooks + 9 Gates */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          <div className="lg:col-span-7 space-y-4">
-            <div className="flex items-center gap-2 text-sm font-mono text-cyan-400 uppercase tracking-wider">
-              <Sparkles className="w-4 h-4" />
-              6 Guided Agent Skills
+          <div className="lg:col-span-6 space-y-6">
+            <div className="space-y-4">
+              <div className="flex items-center gap-2 text-sm font-mono text-cyan-400 uppercase tracking-wider">
+                <Sparkles className="w-4 h-4" />
+                6 Guided Agent Skills
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                {SKILLS.map((skill) => (
+                  <div
+                    key={skill.id}
+                    className="bg-slate-900/60 border border-slate-800 rounded-xl p-4 space-y-1.5"
+                  >
+                    <div className="font-mono text-xs text-emerald-400 font-semibold">{skill.id}</div>
+                    <div className="text-sm font-bold text-white">{skill.title}</div>
+                    <p className="text-xs text-slate-400 leading-relaxed">{skill.desc}</p>
+                  </div>
+                ))}
+              </div>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              {SKILLS.map((skill) => (
-                <div
-                  key={skill.id}
-                  className="bg-slate-900/60 border border-slate-800 rounded-xl p-4 space-y-1.5"
-                >
-                  <div className="font-mono text-xs text-emerald-400 font-semibold">{skill.id}</div>
-                  <div className="text-sm font-bold text-white">{skill.title}</div>
-                  <p className="text-xs text-slate-400 leading-relaxed">{skill.desc}</p>
-                </div>
-              ))}
-            </div>
-          </div>
 
-          <div className="lg:col-span-5 space-y-6">
             <div className="space-y-3">
               <div className="flex items-center gap-2 text-sm font-mono text-emerald-400 uppercase tracking-wider">
                 <Terminal className="w-4 h-4" />
@@ -134,20 +134,20 @@ export default function PipelineAndSkillsSection() {
                 ))}
               </div>
             </div>
+          </div>
 
-            <div className="space-y-3">
-              <div className="flex items-center gap-2 text-sm font-mono text-indigo-400 uppercase tracking-wider">
-                <Shield className="w-4 h-4" />
-                5 Always-On Production Gates
-              </div>
-              <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-4 space-y-2.5">
-                {PRODUCTION_GATES.map((gate) => (
-                  <div key={gate.title} className="text-xs">
-                    <span className="font-semibold text-white">{gate.title}:</span>{' '}
-                    <span className="text-slate-400">{gate.desc}</span>
-                  </div>
-                ))}
-              </div>
+          <div className="lg:col-span-6 space-y-3">
+            <div className="flex items-center gap-2 text-sm font-mono text-indigo-400 uppercase tracking-wider">
+              <Shield className="w-4 h-4" />
+              9 Always-On Production Gates
+            </div>
+            <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-4 sm:p-5 space-y-3">
+              {PRODUCTION_GATES.map((gate) => (
+                <div key={gate.title} className="text-xs leading-relaxed border-b border-slate-800/70 last:border-b-0 pb-2.5 last:pb-0">
+                  <div className="font-semibold text-white">{gate.title}</div>
+                  <div className="text-slate-400 mt-0.5">{gate.desc}</div>
+                </div>
+              ))}
             </div>
           </div>
         </div>

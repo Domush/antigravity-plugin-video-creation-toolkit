@@ -54,7 +54,7 @@ export default function WorkflowWalkthroughSection({ copiedText, onCopy }) {
           </h2>
           <p className="text-slate-400 text-sm sm:text-base">
             Install the plugin once, open any folder in Google Antigravity, and describe what you want to make.
-            Antigravity automatically enforces brand locking, script pacing, local neural voiceovers, storyboarding, 7–10s smoke tests, and visual QA.
+            Antigravity automatically enforces brand locking, media consent previews, script pacing, Higgs Audio v3 voiceovers, async job tracking, storyboarding, 7–10s smoke tests, and visual QA.
           </p>
         </div>
 

@@ -38,8 +38,15 @@ export default function McpToolsSection({ copiedText, onCopy }) {
                 }`}
               >
                 <div>
-                  <div className="font-mono text-xs sm:text-sm font-bold text-emerald-300">
-                    {tool.name}
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-mono text-xs sm:text-sm font-bold text-emerald-300">
+                      {tool.name}
+                    </span>
+                    {tool.asyncCapable && (
+                      <span className="px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-500/25 text-[10px] font-mono">
+                        async
+                      </span>
+                    )}
                   </div>
                   <div className="text-[11px] text-slate-400">{tool.category}</div>
                 </div>
@@ -63,9 +70,19 @@ export default function McpToolsSection({ copiedText, onCopy }) {
                   {activeTool.name}
                 </h3>
               </div>
-              <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 text-xs font-mono">
-                MCP Tool
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                {activeTool.asyncCapable && (
+                  <span className="px-2.5 py-1 rounded-full bg-cyan-500/10 text-cyan-300 border border-cyan-500/30 text-xs font-mono">
+                    async: true supported
+                  </span>
+                )}
+                <span className="px-2.5 py-1 rounded-full bg-indigo-500/10 text-indigo-300 border border-indigo-500/30 text-xs font-mono">
+                  projectDir isolated
+                </span>
+                <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 text-xs font-mono">
+                  MCP Tool
+                </span>
+              </div>
             </div>
 
             <p className="text-sm text-slate-300 leading-relaxed">{activeTool.description}</p>

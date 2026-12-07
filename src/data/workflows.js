@@ -8,14 +8,14 @@ export const ONBOARDING_STEPS = [
   {
     step: '02',
     title: 'Open any Antigravity folder',
-    command: 'Empty folder or existing clips (.mp4, .wav, .md)',
-    desc: 'Start from scratch or drop in raw footage, voice samples, and music beds. SessionStart runs vct_doctor automatically.',
+    command: 'Project-local .vct/ workspace isolation',
+    desc: 'Start from scratch or drop in footage, voice samples, and music beds. SessionStart records the active workspace and caches vct_doctor checks automatically.',
   },
   {
     step: '03',
     title: 'Describe your video in plain English',
     command: 'No manual Python, Whisper, or FFmpeg commands needed',
-    desc: 'Antigravity locks your brand, authors timed scripts, synthesizes local neural voiceovers, inspects storyboard stills, smoke-tests 7–10s, and audits QA.',
+    desc: 'Antigravity locks your brand, previews candidate media for approval, authors timed scripts, synthesizes Higgs Audio v3 voiceovers, runs async jobs with vct_status, and audits QA.',
   },
 ];
 
@@ -37,15 +37,15 @@ export const EXAMPLE_WORKFLOWS = [
       'Make a 15-second 16:9 60fps indie game teaser synced to trailer_synth.wav. Use a retro arcade CRT and glitch HUD vibe with a pixel particle logo reveal, beat-locked montage cuts, and bold kinetic release text.',
     stages: [
       {
-        stage: '1. Brand Lock',
-        userSays: 'Answer the 2-round brand-griller choices (customized tech-promo palette, 16:9 @ 60fps, crunchy 8-bit sfx).',
-        pluginRuns: 'brand-griller -> vct_brand(action: "init", templateId: "tech-promo")',
-        artifacts: ['.vct/brand-design-system.json', '.vct/BRAND.md'],
+        stage: '1. Brand & Asset Approval',
+        userSays: 'Answer the 2-round brand-griller choices and approve candidate sprites/audio in Media & Asset Approval.',
+        pluginRuns: 'brand-griller -> vct_brand(action: "init", templateId: "tech-promo") + .vct/media-review.json',
+        artifacts: ['.vct/brand-design-system.json', '.vct/BRAND.md', '.vct/media-review.json'],
       },
       {
         stage: '2. Audio Beat Sync',
         userSays: 'Confirm trailer_synth.wav as the master audio bed.',
-        pluginRuns: 'motion-director -> vct_beat_sync(audioPath: "trailer_synth.wav", fps: 60)',
+        pluginRuns: 'motion-director -> vct_beat_sync(audioPath: "trailer_synth.wav", fps: 60, async: true) -> vct_status',
         artifacts: ['.vct/beat_sync/trailer_synth_beat_sync.json'],
       },
       {
@@ -62,10 +62,10 @@ export const EXAMPLE_WORKFLOWS = [
         artifacts: ['.vct/storyboard.json', '.vct/STORYBOARD.md', '.vct/storyboard_contact_sheet.png'],
       },
       {
-        stage: '5. Smoke Test -> Render',
-        userSays: 'Approve the 7-second smoke test before the full 15s encode.',
+        stage: '5. Smoke Test -> Async Render',
+        userSays: 'Approve the 7-second smoke test before the full 15s detached render.',
         pluginRuns:
-          'vct_render(engine: "p5", previewSeconds: 7) -> vct_render(engine: "p5", outPath: ".vct/renders/teaser.mp4")',
+          'vct_render(engine: "p5", previewSeconds: 7) -> vct_render(engine: "p5", outPath: ".vct/renders/teaser.mp4", async: true) -> vct_status(action: "get", jobId)',
         artifacts: ['.vct/renders/p5_smoke.mp4', '.vct/renders/teaser.mp4'],
       },
       {
@@ -88,7 +88,7 @@ export const EXAMPLE_WORKFLOWS = [
     id: 'antigravity-plugin-release',
     shortLabel: 'Antigravity Plugin Release',
     title: 'Antigravity Plugin Release (20s Developer Launch)',
-    badge: 'Voice Cloning + Remotion + Auto-Mux',
+    badge: 'Higgs Audio v3 + Remotion + Async',
     formatMeta: '20s • 16:9 (1920×1080) @ 60fps',
     primaryEngine: 'remotion',
     brandTemplates: ['tech-promo'],
@@ -101,30 +101,30 @@ export const EXAMPLE_WORKFLOWS = [
       'Create a 20-second developer launch promo for our Antigravity plugin in 16:9 at 60fps. Write a punchy spoken script, clone my voice from founder-voice.wav, sync shot timings to the voiceover, pan through screenshots/studio-pane.png in a 2.5D browser frame, and export a CapCut/JianYing draft too.',
     stages: [
       {
-        stage: '1. Brand & Voice Profile Lock',
-        userSays: 'Pick tech-promo (60fps) and attach founder-voice.wav + verbatim transcript for zero-shot cloning.',
-        pluginRuns: 'brand-griller -> vct_brand(action: "init", templateId: "tech-promo", activeEngine: "remotion")',
-        artifacts: ['.vct/brand-design-system.json', '.vct/BRAND.md'],
+        stage: '1. Brand, Voice & Asset Approval',
+        userSays: 'Pick tech-promo (60fps), approve screenshots/studio-pane.png, and pair founder-voice.wav + verbatim transcript.',
+        pluginRuns: 'brand-griller -> vct_brand(action: "init", templateId: "tech-promo", activeEngine: "remotion") + .vct/media-review.json',
+        artifacts: ['.vct/brand-design-system.json', '.vct/BRAND.md', '.vct/media-review.json'],
       },
       {
-        stage: '2. Script & Cloned Voiceover',
-        userSays: 'Review the 4 timed beats, then synthesize local Audio8_TTS narration in your cloned voice.',
+        stage: '2. Script & Higgs Audio v3 Clone',
+        userSays: 'Review the 4 timed beats, then synthesize local Higgs Audio v3 narration in your cloned voice.',
         pluginRuns:
-          'vct_script(action: "save") -> vct_voiceover(action: "synthesize", modelVariant: "0.6b", referenceAudio: "founder-voice.wav") -> vct_script(action: "to_storyboard")',
+          'vct_script(action: "save") -> vct_voiceover(action: "synthesize", quantization: "auto", backend: "auto", referenceAudio: "founder-voice.wav", referenceText: "...", async: true) -> vct_status -> vct_script(action: "to_storyboard")',
         artifacts: ['.vct/script.json', '.vct/voiceover/voiceover.wav', '.vct/voiceover/captions.srt', '.vct/voiceover/manifest.json'],
       },
       {
         stage: '3. Engine Routing & Storyboard Sync',
-        userSays: 'Approve Remotion ShotCraft (or HyperFrames fallback) and inspect the duration-synced 4-shot contact sheet.',
+        userSays: 'Approve Remotion ShotCraft (or HyperFrames fallback) and inspect the aspect-aware 4-shot contact sheet.',
         pluginRuns:
-          'vct_route -> remotion (opus-saas-glassmorphism) -> vct_storyboard(action: "contact_sheet")',
+          'vct_route -> remotion (opus-saas-glassmorphism) -> vct_storyboard(action: "contact_sheet", async: true)',
         artifacts: ['.vct/remotion/src/Root.tsx', '.vct/storyboard.json', '.vct/storyboard_contact_sheet.png'],
       },
       {
-        stage: '4. Smoke Test -> Auto-Mux Render & QA',
-        userSays: 'Verify the 8s smoke test, then render with voiceover & captions auto-attached plus JianYing draft export.',
+        stage: '4. Smoke Test -> Async Auto-Mux & QA',
+        userSays: 'Verify the 8s smoke test, then render async with voiceover & captions auto-attached plus JianYing draft.',
         pluginRuns:
-          'vct_render(engine: "remotion", previewSeconds: 8) -> vct_render(engine: "remotion", outPath: ".vct/renders/release-promo.mp4", exportJianying: true) -> vct_qa',
+          'vct_render(engine: "remotion", previewSeconds: 8) -> vct_render(engine: "remotion", outPath: ".vct/renders/release-promo.mp4", exportJianying: true, async: true) -> vct_status -> vct_qa',
         artifacts: ['.vct/renders/remotion_smoke.mp4', '.vct/renders/release-promo.mp4', '.vct/renders/release-promo.jianying/', '.vct/qa_frames/qa_frame_1.png'],
       },
     ],
@@ -167,9 +167,9 @@ export const EXAMPLE_WORKFLOWS = [
         artifacts: ['.vct/brand-design-system.json', '.vct/BRAND.md'],
       },
       {
-        stage: '3. Whisper Rough Cut',
-        userSays: 'Let local Whisper trim dead air and repeated takes from cam-a-review.mp4.',
-        pluginRuns: 'talking-head-cut -> vct_transcribe(inputPath: "cam-a-review.mp4", detectSilences: true, detectRetakes: true)',
+        stage: '3. Async Whisper Rough Cut',
+        userSays: 'Let local Whisper trim dead air and repeated takes from cam-a-review.mp4 in a detached worker.',
+        pluginRuns: 'talking-head-cut -> vct_transcribe(inputPath: "cam-a-review.mp4", detectSilences: true, detectRetakes: true, async: true) -> vct_status(action: "get", jobId)',
         artifacts: [
           '.vct/transcripts/cam-a-review/words.json',
           '.vct/transcripts/cam-a-review/cuts.json',
@@ -180,14 +180,14 @@ export const EXAMPLE_WORKFLOWS = [
         stage: '4. Motion Routing & Storyboard',
         userSays: 'Inspect chapter overlays and split comparisons on the contact sheet.',
         pluginRuns:
-          'vct_route -> hyperframes (lemo-neo-noir, lemo-golden-editorial; talking-head-callout, lower-third, split-versus, quote-card) -> vct_storyboard(action: "save_shots") -> vct_storyboard(action: "contact_sheet")',
+          'vct_route -> hyperframes (lemo-neo-noir, lemo-golden-editorial; talking-head-callout, lower-third, split-versus, quote-card) -> vct_storyboard(action: "save_shots") -> vct_storyboard(action: "contact_sheet", async: true)',
         artifacts: ['.vct/storyboard.json', '.vct/STORYBOARD.md', '.vct/storyboard_contact_sheet.png'],
       },
       {
-        stage: '5. Smoke Test -> Render & QA',
-        userSays: 'Preview 10s first, then export the full essay and verify -16 dB voice loudness.',
+        stage: '5. Smoke Test -> Async Render & QA',
+        userSays: 'Preview 10s first, then export the full essay via async worker and verify -16 dB voice loudness.',
         pluginRuns:
-          'vct_render(engine: "hyperframes", previewSeconds: 10) -> vct_render(engine: "hyperframes", outPath: ".vct/renders/gta6-review.mp4") -> vct_qa(videoPath: ".vct/renders/gta6-review.mp4", sampleCount: 4)',
+          'vct_render(engine: "hyperframes", previewSeconds: 10) -> vct_render(engine: "hyperframes", outPath: ".vct/renders/gta6-review.mp4", async: true) -> vct_status -> vct_qa',
         artifacts: ['.vct/renders/hyperframes_smoke.mp4', '.vct/renders/gta6-review.mp4', '.vct/qa_frames/qa_frame_1.png'],
       },
     ],
@@ -203,8 +203,8 @@ export const EXAMPLE_WORKFLOWS = [
   {
     id: 'latest-gemini-models',
     shortLabel: 'Latest Gemini Models',
-    title: 'Latest Gemini Models (Script + Neural Voiceover + 9:16 Short)',
-    badge: 'vct_script + Audio8_TTS + Auto-Mux',
+    title: 'Latest Gemini Models (Script + Higgs Audio v3 + 9:16 Short)',
+    badge: 'vct_script + Higgs Audio v3 + Async',
     formatMeta: '16:9 @ 60fps + 9:16 Shorts Cutdown',
     primaryEngine: 'hyperframes',
     brandTemplates: ['tech-promo', 'shorts-vertical'],
@@ -212,22 +212,22 @@ export const EXAMPLE_WORKFLOWS = [
     shotPresets: ['kinetic-chart', 'split-versus', 'quote-card', 'word-screen'],
     skills: ['yt-research', 'brand-griller', 'motion-director', 'visual-qa-learner'],
     workspaceFiles: ['gemini-benchmarks.csv', 'research-notes.md'],
-    goal: 'Fast-paced AI release explainer authored from a brand-locked script, voiced locally with Audio8_TTS, synced to storyboard shot durations, and rendered in 16:9 + 9:16 Shorts (auto-muxed voiceover & Whisper captions).',
+    goal: 'Fast-paced AI release explainer authored from a brand-locked script, voiced locally with Higgs Audio v3 (audio.cpp), synced to storyboard shot durations with pauseAfterMs parity, and rendered async in 16:9 + 9:16 Shorts.',
     starterPrompt:
-      'Build a fast-paced explainer on the latest Gemini models from gemini-benchmarks.csv and research-notes.md in 16:9 at 60fps, plus a 9:16 Shorts cutdown. Write a concise brand-locked script, generate a local neural voiceover with aligned captions, sync shot durations automatically, and render cyber-telemetry benchmark charts.',
+      'Build a fast-paced explainer on the latest Gemini models from gemini-benchmarks.csv and research-notes.md in 16:9 at 60fps, plus a 9:16 Shorts cutdown. Write a concise brand-locked script, generate a local Higgs Audio v3 voiceover with aligned captions, sync shot durations automatically, and render cyber-telemetry benchmark charts.',
     stages: [
       {
-        stage: '1. Brand & Script Authoring',
-        userSays: 'Lock tech-promo (16:9 @ 60fps) + shorts-vertical (9:16), then save structured beats with WPM & cliché checks.',
+        stage: '1. Brand, Asset Approval & Script',
+        userSays: 'Lock tech-promo (16:9 @ 60fps) + shorts-vertical (9:16), approve data sources, and save beats with pauseAfterMs.',
         pluginRuns:
           'vct_brand(action: "init", templateId: "tech-promo") -> vct_script(action: "save", targetWpm: 155)',
         artifacts: ['.vct/brand-design-system.json', '.vct/BRAND.md', '.vct/script.json'],
       },
       {
-        stage: '2. Neural Voiceover & Duration Sync',
-        userSays: 'Synthesize local Audio8_TTS narration (0.6b), generate Whisper captions, and sync storyboard timings.',
+        stage: '2. Higgs Audio v3 & Duration Sync',
+        userSays: 'Synthesize local Higgs Audio v3 narration (auto Q8_0/BF16 + Vulkan/CPU), align Whisper captions, and sync storyboard timings.',
         pluginRuns:
-          'vct_voiceover(action: "synthesize", modelVariant: "0.6b", targetLufs: -16, autoTranscribe: true, syncStoryboard: true) -> vct_script(action: "to_storyboard")',
+          'vct_voiceover(action: "synthesize", quantization: "auto", backend: "auto", targetLufs: -16, autoTranscribe: true, syncStoryboard: true, async: true) -> vct_status -> vct_script(action: "to_storyboard")',
         artifacts: [
           '.vct/voiceover/voiceover.wav',
           '.vct/voiceover/captions.srt',
@@ -237,16 +237,16 @@ export const EXAMPLE_WORKFLOWS = [
       },
       {
         stage: '3. Telemetry Routing & Storyboard Gate',
-        userSays: 'Approve the telemetry HUD style and inspect chart legibility on the duration-synced contact sheet.',
+        userSays: 'Approve the telemetry HUD style preview and inspect aspect-aware chart legibility on the contact sheet.',
         pluginRuns:
-          'vct_route -> hyperframes / remotion (lemo-cyber-telemetry, opus-kinetic-editorial) -> vct_storyboard(action: "contact_sheet")',
+          'vct_route -> hyperframes / remotion (lemo-cyber-telemetry, opus-kinetic-editorial) -> vct_storyboard(action: "contact_sheet", async: true)',
         artifacts: ['.vct/scenes/gemini-explainer.html', '.vct/STORYBOARD.md', '.vct/storyboard_contact_sheet.png'],
       },
       {
-        stage: '4. Smoke Test -> Auto-Mux Render & QA',
-        userSays: 'Run an 8s smoke test, then render 16:9 + 9:16 with voiceover.wav & captions.srt auto-attached.',
+        stage: '4. Smoke Test -> Async Render & QA',
+        userSays: 'Run an 8s smoke test, then render 16:9 + 9:16 async with voiceover.wav & captions.srt auto-attached.',
         pluginRuns:
-          'vct_render(previewSeconds: 8) -> vct_render(outPath: ".vct/renders/gemini-explainer.mp4") -> vct_render(outPath: ".vct/renders/gemini-shorts.mp4", resolution: "1080x1920") -> vct_qa',
+          'vct_render(previewSeconds: 8) -> vct_render(outPath: ".vct/renders/gemini-explainer.mp4", async: true) -> vct_render(outPath: ".vct/renders/gemini-shorts.mp4", resolution: "1080x1920", async: true) -> vct_status -> vct_qa',
         artifacts: [
           '.vct/renders/hyperframes_smoke.mp4',
           '.vct/renders/gemini-explainer.mp4',

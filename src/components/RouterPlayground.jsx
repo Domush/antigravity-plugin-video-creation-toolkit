@@ -214,7 +214,10 @@ export default function RouterPlayground() {
               <div className="flex flex-wrap items-center gap-2">
                 {result.steps.map((step, i) => (
                   <React.Fragment key={step.tool}>
-                    <div className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs font-mono">
+                    <div
+                      title={step.note}
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs font-mono"
+                    >
                       <span className="text-emerald-400 font-semibold">{step.tool}</span>
                       <span className="text-slate-400 ml-1.5 hidden sm:inline">
                         {step.required ? '(gate)' : '(opt)'}
