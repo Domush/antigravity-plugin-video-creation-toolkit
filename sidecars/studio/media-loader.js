@@ -110,7 +110,20 @@
     let destroyed = false;
     const imageBlobCache = new Map();
     const activeElementUrls = new Map();
+    const elementControllers = new Map();
     const activeControllers = new Set();
+
+    function abortElementController(mediaEl) {
+      const existingCtrl = elementControllers.get(mediaEl);
+      if (!existingCtrl) return;
+      elementControllers.delete(mediaEl);
+      activeControllers.delete(existingCtrl);
+      try {
+        existingCtrl.abort();
+      } catch {
+        // Ignore abort errors
+      }
+    }
 
     function releaseElementUrl(mediaEl) {
       const existing = activeElementUrls.get(mediaEl);
@@ -118,6 +131,16 @@
         revokeUrlSafe(existing);
         activeElementUrls.delete(mediaEl);
       }
+    }
+
+    function releaseMediaSource(mediaEl) {
+      if (!mediaEl) return;
+      abortElementController(mediaEl);
+      releaseElementUrl(mediaEl);
+      clearMediaError(mediaEl);
+      if (mediaEl.dataset) delete mediaEl.dataset.vctMediaSrc;
+      if (typeof mediaEl.removeAttribute === "function") mediaEl.removeAttribute("src");
+      mediaEl.load?.();
     }
 
     function evictImageCacheIfNeeded() {
@@ -131,11 +154,22 @@
       }
     }
 
-    async function fetchChunkedBlobUrl(mediaSrc, epoch) {
+    async function fetchChunkedBlobUrl(mediaSrc, epoch, externalSignal = null) {
       const controller = typeof AbortController === "function" ? new AbortController() : null;
       if (controller) activeControllers.add(controller);
+      const onExternalAbort = controller && externalSignal ? () => controller.abort() : null;
+      if (externalSignal && onExternalAbort) {
+        if (externalSignal.aborted) {
+          controller.abort();
+        } else if (typeof externalSignal.addEventListener === "function") {
+          externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+        }
+      }
 
       try {
+        if (destroyed || epoch !== cacheEpoch || externalSignal?.aborted) {
+          throw new Error("Media load cancelled");
+        }
         const signal = controller ? controller.signal : undefined;
         const firstRes = await apiFetch(withRangeQuery(mediaSrc, 0, CHUNK_SIZE_BYTES - 1), {
           method: "GET",
@@ -144,7 +178,7 @@
         if (!firstRes.ok) {
           throw new Error(`Media HTTP ${firstRes.status}`);
         }
-        if (destroyed || epoch !== cacheEpoch) {
+        if (destroyed || epoch !== cacheEpoch || externalSignal?.aborted) {
           throw new Error("Media load cancelled");
         }
 
@@ -175,7 +209,7 @@
         let offset = firstRange.end + 1;
 
         while (offset < totalSize) {
-          if (destroyed || epoch !== cacheEpoch) {
+          if (destroyed || epoch !== cacheEpoch || externalSignal?.aborted) {
             throw new Error("Media load cancelled");
           }
           const nextEnd = Math.min(offset + CHUNK_SIZE_BYTES - 1, totalSize - 1);
@@ -203,23 +237,26 @@
         if (received !== totalSize) {
           throw new Error(`Incomplete media stream: ${received} != ${totalSize}`);
         }
-        if (destroyed || epoch !== cacheEpoch) {
+        if (destroyed || epoch !== cacheEpoch || externalSignal?.aborted) {
           throw new Error("Media load cancelled");
         }
         return URL.createObjectURL(new Blob(parts, { type: contentType }));
       } finally {
+        if (externalSignal && onExternalAbort && typeof externalSignal.removeEventListener === "function") {
+          externalSignal.removeEventListener("abort", onExternalAbort);
+        }
         if (controller) activeControllers.delete(controller);
       }
     }
 
-    async function resolveMediaObjectUrl(mediaSrc, { kind = "image" } = {}) {
+    async function resolveMediaObjectUrl(mediaSrc, { kind = "image", signal = null } = {}) {
       if (!mediaSrc) return "";
       if (!isBlobMode()) return mediaSrc;
       if (destroyed) throw new Error("Media loader destroyed");
 
       const epoch = cacheEpoch;
       if (kind !== "image") {
-        return fetchChunkedBlobUrl(mediaSrc, epoch);
+        return fetchChunkedBlobUrl(mediaSrc, epoch, signal);
       }
 
       const existing = imageBlobCache.get(mediaSrc);
@@ -283,10 +320,7 @@
       clearMediaError(mediaEl);
 
       if (!mediaUrl || typeof mediaUrl !== "string") {
-        releaseElementUrl(mediaEl);
-        if (mediaEl.dataset) delete mediaEl.dataset.vctMediaSrc;
-        mediaEl.removeAttribute("src");
-        if (typeof mediaEl.load === "function") mediaEl.load();
+        releaseMediaSource(mediaEl);
         return;
       }
 
@@ -296,6 +330,7 @@
         return;
       }
 
+      abortElementController(mediaEl);
       if (mediaEl.dataset) mediaEl.dataset.vctMediaSrc = fullSrc;
       attachElementErrorListener(mediaEl, fullSrc, mediaUrl, opts);
 
@@ -305,14 +340,29 @@
       if (!isBlobMode()) {
         releaseElementUrl(mediaEl);
         mediaEl.src = fullSrc;
+        mediaEl.load?.();
         playWithErrorSurface(mediaEl, mediaUrl, opts);
         return;
       }
 
+      const elController = typeof AbortController === "function" ? new AbortController() : null;
+      if (elController) {
+        elementControllers.set(mediaEl, elController);
+        activeControllers.add(elController);
+      }
       const bindEpoch = cacheEpoch;
-      resolveMediaObjectUrl(fullSrc, { kind })
+      resolveMediaObjectUrl(fullSrc, { kind, signal: elController?.signal || null })
         .then((objUrl) => {
-          if (destroyed || bindEpoch !== cacheEpoch || mediaEl.dataset?.vctMediaSrc !== fullSrc) {
+          if (elementControllers.get(mediaEl) === elController) {
+            elementControllers.delete(mediaEl);
+          }
+          if (elController) activeControllers.delete(elController);
+          if (
+            destroyed ||
+            bindEpoch !== cacheEpoch ||
+            elController?.signal?.aborted ||
+            mediaEl.dataset?.vctMediaSrc !== fullSrc
+          ) {
             if (kind !== "image") revokeUrlSafe(objUrl);
             return;
           }
@@ -321,10 +371,20 @@
             activeElementUrls.set(mediaEl, objUrl);
           }
           mediaEl.src = objUrl;
+          mediaEl.load?.();
           playWithErrorSurface(mediaEl, mediaUrl, opts);
         })
         .catch((err) => {
-          if (destroyed || bindEpoch !== cacheEpoch || mediaEl.dataset?.vctMediaSrc !== fullSrc) {
+          if (elementControllers.get(mediaEl) === elController) {
+            elementControllers.delete(mediaEl);
+          }
+          if (elController) activeControllers.delete(elController);
+          if (
+            destroyed ||
+            bindEpoch !== cacheEpoch ||
+            elController?.signal?.aborted ||
+            mediaEl.dataset?.vctMediaSrc !== fullSrc
+          ) {
             return;
           }
           showMediaError(mediaEl, err?.message || "Media fetch failed", () => {
@@ -347,6 +407,7 @@
         }
       }
       activeControllers.clear();
+      elementControllers.clear();
 
       for (const entry of imageBlobCache.values()) {
         if (entry?.objUrl) revokeUrlSafe(entry.objUrl);
@@ -367,6 +428,7 @@
     return {
       resolveMediaObjectUrl,
       bindMediaSource,
+      releaseMediaSource,
       releaseElementUrl,
       invalidateCache,
       destroy

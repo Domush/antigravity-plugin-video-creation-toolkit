@@ -2,6 +2,14 @@
 
 All notable changes to `antigravity-plugin-video-creation-toolkit` will be documented in this file.
 
+## [0.3.1] - 2026-12-07
+
+### Fixed
+- **Studio Sidebar Config & Workspace Resilience:** Prevented malformed configuration files, missing `.vct/` directories, or concurrent workspace switches from breaking Studio sidebar loading, while surfacing actionable config warnings directly in Runtime Health.
+- **Working `Open` & `Open Preview` Buttons:** Fixed `Open Preview` and job log `Open` buttons inside the Antigravity sidebar so approved media files and HTML comparison sheets open reliably in the system viewer or default browser.
+- **Inline HTML Preview & `Media & Asset Approval`:** Fixed inline HTML preview rendering (displaying relative images and audio inside dark-themed preview cards instead of blank white frames) and expanded `media-review.json` candidate discovery.
+- **Automatic Video Preview Refresh:** Fixed `Latest Rendered Video` staying pinned to a previously played clip so newer renders and smoke tests appear automatically.
+
 ## [0.3.0] - 2026-12-07
 
 ### Added

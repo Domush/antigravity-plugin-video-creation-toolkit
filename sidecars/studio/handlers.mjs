@@ -5,14 +5,16 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { readActiveWorkspace } from "../../hooks/hook-utils.js";
 import { loadConfig } from "../../lib/config.js";
 import { DOCTOR_CACHE_KEY, DOCTOR_CACHE_TTL_MS, summarizeDoctorReport } from "../../lib/doctor.js";
-import { isPluginRootPath } from "../../lib/store-schema.js";
+import { isPluginRootPath, normalizeWorktree } from "../../lib/store-schema.js";
+import { buildUnbufferedMediaResponse } from "../../lib/studio-http.js";
+import { launchSystemTarget, resolveOpenRequest } from "../../lib/studio-open.js";
+import { sanitizeAndRewritePreviewHtml } from "../../lib/studio-preview.js";
 import {
   MediaSecurityError,
   buildRuntimeHealthPayload,
   collectReadOnlyStudioState,
   collectStudioState,
   collectWaitingStudioState,
-  parseByteRangeHeader,
   refreshStudioDoctor,
   resolveSafeMediaFile,
   resolveSafePreviewHtmlFile
@@ -21,13 +23,12 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PLUGIN_ROOT = path.resolve(__dirname, "..", "..");
 const MAX_REPORT_CACHE_ENTRIES = 20;
-const MAX_UNBUFFERED_MEDIA_BYTES = 64 * 1024 * 1024;
 
 export const PREVIEW_HTML_SECURITY_HEADERS = Object.freeze({
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "no-referrer",
   "Content-Security-Policy":
-    "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; frame-ancestors 'self'; base-uri 'none'"
+    "default-src 'none'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; object-src 'none'; base-uri 'none'"
 });
 
 export const BASE_SECURITY_HEADERS = Object.freeze({
@@ -68,6 +69,14 @@ export async function loadSidecarSdk(env = process.env) {
   return { SidecarApp: null, ResponseClass: null };
 }
 
+function isExistingDirectory(dirPath) {
+  try {
+    return fs.existsSync(dirPath) && fs.statSync(dirPath).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
 export function resolveDefaultWorkspace(explicitCwd, _store = null, env = process.env) {
   if (explicitCwd && typeof explicitCwd === "string" && explicitCwd.trim()) {
     const resolved = path.resolve(explicitCwd.trim());
@@ -76,7 +85,7 @@ export function resolveDefaultWorkspace(explicitCwd, _store = null, env = proces
   const envRoot = env.ANTIGRAVITY_PROJECT_ROOT || env.VCT_WORKSPACE_DIR;
   if (envRoot && envRoot.trim()) {
     const resolved = path.resolve(envRoot.trim());
-    if (fs.existsSync(resolved) && fs.statSync(resolved).isDirectory() && !isPluginRootPath(resolved)) {
+    if (isExistingDirectory(resolved) && !isPluginRootPath(resolved)) {
       return resolved;
     }
   }
@@ -85,7 +94,7 @@ export function resolveDefaultWorkspace(explicitCwd, _store = null, env = proces
     return activeWs;
   }
   const procCwd = path.resolve(process.cwd());
-  if (!isPluginRootPath(procCwd) && fs.existsSync(procCwd)) {
+  if (!isPluginRootPath(procCwd) && isExistingDirectory(procCwd)) {
     return procCwd;
   }
   return null;
@@ -103,9 +112,11 @@ export function parseWorkspaceParam(rawWorkspace, defaultWorkspace, lockWorkspac
     } catch {
       throw new MediaSecurityError("Invalid workspace file URI", 400);
     }
+  } else if (process.platform === "win32" && /^\/[a-zA-Z]:[\\/]/.test(trimmed)) {
+    fsPath = trimmed.slice(1);
   }
   const resolved = path.resolve(fsPath);
-  if (!fs.existsSync(resolved) || !fs.statSync(resolved).isDirectory()) {
+  if (!isExistingDirectory(resolved)) {
     throw new MediaSecurityError("Requested workspace directory does not exist", 400);
   }
   if (isPluginRootPath(resolved)) {
@@ -122,10 +133,31 @@ export function createStudioHandlers({
   resolveFallbackWorkspace = null,
   lockWorkspace = false,
   doctorRunner,
+  openLauncher = null,
+  serverPort = null,
+  getServerPort = null,
   env = process.env
 }) {
   const fullReportCache = new Map();
   const inFlightDoctor = new Map();
+  const activeWorkspaceRefs = new Map();
+
+  const workspaceRefKey = (ws) => (ws ? normalizeWorktree(ws) : "__waiting__");
+
+  const acquireWorkspaceRef = (ws) => {
+    const key = workspaceRefKey(ws);
+    activeWorkspaceRefs.set(key, (activeWorkspaceRefs.get(key) || 0) + 1);
+    return key;
+  };
+
+  const releaseWorkspaceRef = (key) => {
+    const next = (activeWorkspaceRefs.get(key) || 0) - 1;
+    if (next <= 0) {
+      activeWorkspaceRefs.delete(key);
+    } else {
+      activeWorkspaceRefs.set(key, next);
+    }
+  };
 
   const setBoundedReportCache = (key, value) => {
     if (!key || !value) return;
@@ -148,7 +180,7 @@ export function createStudioHandlers({
     !lockWorkspace && typeof params?.workspace === "string" && params.workspace.trim().length > 0;
 
   const runDoctorOnce = async (workspaceRoot) => {
-    const key = workspaceRoot.toLowerCase();
+    const key = normalizeWorktree(workspaceRoot);
     if (inFlightDoctor.has(key)) {
       return inFlightDoctor.get(key);
     }
@@ -169,108 +201,128 @@ export function createStudioHandlers({
   const getPublicState = async (params = {}) => {
     const workspaceRoot = resolveWorkspace(params.workspace);
     const refresh = params.refresh === true || params.refresh === "1" || params.refresh === "true";
+    const refKey = acquireWorkspaceRef(workspaceRoot);
 
-    if (typeof closeStoresExcept === "function") {
-      closeStoresExcept(workspaceRoot);
-    }
-
-    if (!workspaceRoot) {
-      const gs = typeof getGlobalStore === "function" ? getGlobalStore() : null;
-      let summary = gs ? gs.getRuntimeCache(DOCTOR_CACHE_KEY) : null;
-      let fullReport = fullReportCache.get("__global__") || null;
-      if (refresh && typeof doctorRunner === "function") {
-        const cfg = loadConfig({ cwd: null, env, createGlobalIfMissing: false });
-        fullReport = await doctorRunner({ config: cfg, cwd: PLUGIN_ROOT, env });
-        summary = summarizeDoctorReport(fullReport);
-        if (gs) gs.setRuntimeCache(DOCTOR_CACHE_KEY, summary, { ttlMs: DOCTOR_CACHE_TTL_MS });
-        setBoundedReportCache("__global__", fullReport);
+    try {
+      if (typeof closeStoresExcept === "function" && activeWorkspaceRefs.size <= 1) {
+        closeStoresExcept(workspaceRoot);
       }
-      return collectWaitingStudioState({
-        summary,
-        fullReport,
-        cached: !refresh && Boolean(summary),
-        platform: fullReport?.platform || process.platform
-      });
-    }
 
-    const key = workspaceRoot.toLowerCase();
-    const vctExists = fs.existsSync(path.join(workspaceRoot, ".vct"));
-    if (hasExplicitNonLockedWorkspace(params) && !vctExists) {
-      const gs = typeof getGlobalStore === "function" ? getGlobalStore() : null;
-      const readOnlyState = await collectReadOnlyStudioState({
-        globalStore: gs,
+      if (!workspaceRoot) {
+        const gs = typeof getGlobalStore === "function" ? getGlobalStore() : null;
+        let summary = gs ? gs.getRuntimeCache(DOCTOR_CACHE_KEY) : null;
+        let fullReport = fullReportCache.get("__global__") || null;
+        let configWarnings = [];
+        if (refresh && typeof doctorRunner === "function") {
+          const cfg = loadConfig({ cwd: null, env, createGlobalIfMissing: false, allowMalformedConfig: true });
+          configWarnings = cfg?._sources?.warnings || [];
+          fullReport = await doctorRunner({ config: cfg, cwd: PLUGIN_ROOT, env });
+          summary = summarizeDoctorReport(fullReport);
+          if (gs) gs.setRuntimeCache(DOCTOR_CACHE_KEY, summary, { ttlMs: DOCTOR_CACHE_TTL_MS });
+          setBoundedReportCache("__global__", fullReport);
+        } else {
+          const cfg = loadConfig({ cwd: null, env, createGlobalIfMissing: false, allowMalformedConfig: true });
+          configWarnings = cfg?._sources?.warnings || [];
+        }
+        return collectWaitingStudioState({
+          summary,
+          fullReport,
+          cached: !refresh && Boolean(summary),
+          platform: fullReport?.platform || process.platform,
+          configWarnings
+        });
+      }
+
+      const key = normalizeWorktree(workspaceRoot);
+      const vctExists = fs.existsSync(path.join(workspaceRoot, ".vct"));
+      if (hasExplicitNonLockedWorkspace(params) && !vctExists) {
+        const gs = typeof getGlobalStore === "function" ? getGlobalStore() : null;
+        const readOnlyState = await collectReadOnlyStudioState({
+          globalStore: gs,
+          cwd: workspaceRoot,
+          doctorRunner,
+          refresh,
+          probeIfMissing: true,
+          cachedFullReport: fullReportCache.get(key) || null,
+          env
+        });
+        const { _fullDoctorReport, ...publicReadOnly } = readOnlyState;
+        if (_fullDoctorReport) {
+          setBoundedReportCache(key, _fullDoctorReport);
+        }
+        return publicReadOnly;
+      }
+
+      if (refresh) {
+        await runDoctorOnce(workspaceRoot);
+      }
+
+      const state = await collectStudioState({
+        store: getStoreForWorkspace(workspaceRoot),
         cwd: workspaceRoot,
-        doctorRunner,
-        refresh,
+        doctorRunner: async (opts) => {
+          const result = await runDoctorOnce(opts.cwd || workspaceRoot);
+          return result.fullReport;
+        },
+        refresh: false,
         probeIfMissing: true,
         cachedFullReport: fullReportCache.get(key) || null,
         env
       });
-      const { _fullDoctorReport, ...publicReadOnly } = readOnlyState;
+
+      const { _fullDoctorReport, ...publicState } = state;
       if (_fullDoctorReport) {
         setBoundedReportCache(key, _fullDoctorReport);
       }
-      return publicReadOnly;
+      return publicState;
+    } finally {
+      releaseWorkspaceRef(refKey);
     }
-
-    if (refresh) {
-      await runDoctorOnce(workspaceRoot);
-    }
-
-    const state = await collectStudioState({
-      store: getStoreForWorkspace(workspaceRoot),
-      cwd: workspaceRoot,
-      doctorRunner: async (opts) => {
-        const result = await runDoctorOnce(opts.cwd || workspaceRoot);
-        return result.fullReport;
-      },
-      refresh: false,
-      probeIfMissing: true,
-      cachedFullReport: fullReportCache.get(key) || null,
-      env
-    });
-
-    const { _fullDoctorReport, ...publicState } = state;
-    if (_fullDoctorReport) {
-      setBoundedReportCache(key, _fullDoctorReport);
-    }
-    return publicState;
   };
 
   const postDoctorRefresh = async (params = {}) => {
-    const workspaceRoot = resolveWorkspace(params.workspace);
-    if (typeof closeStoresExcept === "function") {
-      closeStoresExcept(workspaceRoot);
+    if (typeof doctorRunner !== "function") {
+      throw new Error("Doctor runner is not configured");
     }
-    if (!workspaceRoot || (hasExplicitNonLockedWorkspace(params) && !fs.existsSync(path.join(workspaceRoot, ".vct")))) {
-      const gs = typeof getGlobalStore === "function" ? getGlobalStore() : null;
-      const cfg = loadConfig({ cwd: workspaceRoot || null, env, createGlobalIfMissing: false });
-      const fullReport = await doctorRunner({ config: cfg, cwd: workspaceRoot || PLUGIN_ROOT, env });
-      const summary = summarizeDoctorReport(fullReport);
-      if (gs) gs.setRuntimeCache(DOCTOR_CACHE_KEY, summary, { ttlMs: DOCTOR_CACHE_TTL_MS });
-      setBoundedReportCache(workspaceRoot ? workspaceRoot.toLowerCase() : "__global__", fullReport);
+    const workspaceRoot = resolveWorkspace(params.workspace);
+    const refKey = acquireWorkspaceRef(workspaceRoot);
+    try {
+      if (typeof closeStoresExcept === "function" && activeWorkspaceRefs.size <= 1) {
+        closeStoresExcept(workspaceRoot);
+      }
+      if (!workspaceRoot || (hasExplicitNonLockedWorkspace(params) && !fs.existsSync(path.join(workspaceRoot, ".vct")))) {
+        const gs = typeof getGlobalStore === "function" ? getGlobalStore() : null;
+        const cfg = loadConfig({ cwd: workspaceRoot || null, env, createGlobalIfMissing: false, allowMalformedConfig: true });
+        const fullReport = await doctorRunner({ config: cfg, cwd: workspaceRoot || PLUGIN_ROOT, env });
+        const summary = summarizeDoctorReport(fullReport);
+        if (gs) gs.setRuntimeCache(DOCTOR_CACHE_KEY, summary, { ttlMs: DOCTOR_CACHE_TTL_MS });
+        setBoundedReportCache(workspaceRoot ? normalizeWorktree(workspaceRoot) : "__global__", fullReport);
+        return {
+          ok: true,
+          refreshed: true,
+          workspace: workspaceRoot || null,
+          workspaceMissing: !workspaceRoot,
+          runtimeHealth: buildRuntimeHealthPayload({
+            summary,
+            fullReport,
+            platform: fullReport?.platform || process.platform,
+            cached: false,
+            configWarnings: cfg?._sources?.warnings || []
+          })
+        };
+      }
+
+      const probed = await runDoctorOnce(workspaceRoot);
       return {
         ok: true,
         refreshed: true,
-        workspace: workspaceRoot || null,
-        workspaceMissing: !workspaceRoot,
-        runtimeHealth: buildRuntimeHealthPayload({
-          summary,
-          fullReport,
-          platform: fullReport?.platform || process.platform,
-          cached: false
-        })
+        workspace: workspaceRoot,
+        workspaceMissing: false,
+        runtimeHealth: probed.runtimeHealth
       };
+    } finally {
+      releaseWorkspaceRef(refKey);
     }
-
-    const probed = await runDoctorOnce(workspaceRoot);
-    return {
-      ok: true,
-      refreshed: true,
-      workspace: workspaceRoot,
-      workspaceMissing: false,
-      runtimeHealth: probed.runtimeHealth
-    };
   };
 
   const resolveMediaAsset = (params = {}) => {
@@ -287,10 +339,15 @@ export function createStudioHandlers({
       throw new MediaSecurityError("No active project workspace is open", 400);
     }
     const resolved = resolveSafePreviewHtmlFile(workspaceRoot, params.path);
+    const rawHtml = fs.readFileSync(resolved.filePath, "utf8");
+    const body = sanitizeAndRewritePreviewHtml(rawHtml, {
+      workspaceRoot,
+      previewFilePath: resolved.filePath
+    });
     return {
       status: 200,
       contentType: resolved.contentType,
-      body: fs.readFileSync(resolved.filePath, "utf8"),
+      body,
       headers: {
         ...PREVIEW_HTML_SECURITY_HEADERS,
         "Cache-Control": "no-store"
@@ -298,77 +355,42 @@ export function createStudioHandlers({
     };
   };
 
-  const getMediaAsset = (params = {}) => {
-    const resolved = resolveMediaAsset(params);
-    const totalSize = resolved.sizeBytes;
-    const parsedRange = parseByteRangeHeader(params.range, totalSize);
-    if (parsedRange.kind === "unsatisfiable") {
-      return {
-        status: 416,
-        contentType: "application/json; charset=utf-8",
-        body: JSON.stringify({ error: "Range Not Satisfiable" }),
-        headers: {
-          ...BASE_SECURITY_HEADERS,
-          "Accept-Ranges": "bytes",
-          "Content-Range": `bytes */${totalSize}`,
-          "Cache-Control": "no-store"
-        }
-      };
-    }
+  const postOpenTarget = async (params = {}) => {
+    const workspaceRoot = resolveWorkspace(params.workspace);
+    const activePort = typeof getServerPort === "function" ? getServerPort() : serverPort;
+    const resolved = resolveOpenRequest({
+      workspaceRoot,
+      path: params.path,
+      kind: params.kind,
+      serverPort: activePort,
+      uiToken: env.ANTIGRAVITY_SIDECAR_UI_TOKEN || null
+    });
 
-    if (parsedRange.kind === "partial") {
-      const length = parsedRange.end - parsedRange.start + 1;
-      if (length > MAX_UNBUFFERED_MEDIA_BYTES) {
-        throw new MediaSecurityError(
-          "Requested media slice exceeds 64 MB unbuffered limit; use HTTP Range streaming",
-          413
-        );
-      }
-      const chunk = Buffer.allocUnsafe(length);
-      const fd = fs.openSync(resolved.filePath, "r");
-      let totalRead = 0;
-      try {
-        while (totalRead < length) {
-          const read = fs.readSync(fd, chunk, totalRead, length - totalRead, parsedRange.start + totalRead);
-          if (read <= 0) break;
-          totalRead += read;
-        }
-      } finally {
-        fs.closeSync(fd);
-      }
-      const body = totalRead === length ? chunk : chunk.subarray(0, totalRead);
-      return {
-        status: 206,
-        contentType: resolved.contentType,
-        body,
-        headers: {
-          ...BASE_SECURITY_HEADERS,
-          "Accept-Ranges": "bytes",
-          "Content-Length": String(body.length),
-          "Content-Range": `bytes ${parsedRange.start}-${parsedRange.start + Math.max(0, body.length - 1)}/${totalSize}`,
-          "Cache-Control": "no-store"
-        }
-      };
-    }
-
-    if (totalSize > MAX_UNBUFFERED_MEDIA_BYTES) {
-      throw new MediaSecurityError(
-        "Media file exceeds 64 MB unbuffered limit; use HTTP Range streaming or ?range=bytes=...",
-        413
-      );
+    if (typeof openLauncher === "function") {
+      await openLauncher({
+        target: resolved.target,
+        kind: resolved.kind,
+        workspaceRoot,
+        filePath: resolved.filePath,
+        relativePath: resolved.relativePath,
+        isUrl: resolved.isUrl
+      });
+    } else {
+      await launchSystemTarget(resolved.target, { env });
     }
 
     return {
-      status: 200,
-      contentType: resolved.contentType,
-      body: fs.readFileSync(resolved.filePath),
-      headers: {
-        ...BASE_SECURITY_HEADERS,
-        "Accept-Ranges": "bytes",
-        "Content-Length": String(totalSize),
-        "Cache-Control": "no-store"
-      }
+      ok: true,
+      opened: true,
+      kind: resolved.kind,
+      path: resolved.relativePath,
+      target: resolved.target
     };
+  };
+
+  const getMediaAsset = (params = {}) => {
+    const resolved = resolveMediaAsset(params);
+    return buildUnbufferedMediaResponse(resolved, params.range, BASE_SECURITY_HEADERS);
   };
 
   const staticPages = {
@@ -386,5 +408,13 @@ export function createStudioHandlers({
     "/icon.svg": { file: path.join(PLUGIN_ROOT, "assets", "icon.svg"), contentType: "image/svg+xml; charset=utf-8", headers: BASE_SECURITY_HEADERS }
   };
 
-  return { staticPages, getPublicState, postDoctorRefresh, getMediaAsset, resolveMediaAsset, getPreviewHtmlAsset };
+  return {
+    staticPages,
+    getPublicState,
+    postDoctorRefresh,
+    postOpenTarget,
+    getMediaAsset,
+    resolveMediaAsset,
+    getPreviewHtmlAsset
+  };
 }

@@ -2,7 +2,7 @@
   "name": "video-creation-toolkit",
   "displayName": "Video Creation Toolkit",
   "description": "End-to-end AI video creation and editing toolkit for Antigravity: YouTube research, brand design grilling, brand-aware script authoring, local neural voiceovers, local Whisper rough cuts, HyperFrames, Remotion ShotCraft, Lemo film styles, 3D/Blender motion graphics, librosa beat sync, and visual QA.",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "author": "Phillip Webber <github@webbsense.com>",
   "repository": {
     "type": "git",

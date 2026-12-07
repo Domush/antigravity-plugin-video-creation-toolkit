@@ -16,7 +16,10 @@ import {
 function makeIsolatedEnv(tmpRoot) {
   return {
     VCT_GLOBAL_DB_PATH: path.join(tmpRoot, "global.db"),
-    VCT_CONFIG_PATH: path.join(tmpRoot, "vct.json")
+    VCT_CONFIG_PATH: path.join(tmpRoot, "vct.json"),
+    VCT_ACTIVE_WORKSPACE_FILE: path.join(tmpRoot, "active-workspace.json"),
+    VCT_AUDIOCPP_DIR: path.join(tmpRoot, "engines", "audio.cpp"),
+    VCT_TTS_CACHE_DIR: path.join(tmpRoot, "models", "higgs-audio-v3")
   };
 }
 
@@ -467,6 +470,28 @@ test("VctStore - async jobs lifecycle, PID reconciliation, legacy DB migration, 
     assert.equal(proj.last_storyboard_at, null);
   } finally {
     store.close();
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test("VctStore.close - closes db and sets _closed=true even when _globalStore.close throws", () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-store-close-err-"));
+  const env = makeIsolatedEnv(tmpRoot);
+  const store = new VctStore({ dbPath: path.join(tmpRoot, "vct.db"), globalDbPath: env.VCT_GLOBAL_DB_PATH, env, cwd: tmpRoot });
+  const gs = store.getGlobalStore();
+  const origClose = gs.close.bind(gs);
+  try {
+    gs.close = () => {
+      throw new Error("global close failure");
+    };
+    assert.throws(() => store.close(), /global close failure/);
+    assert.equal(store._closed, true);
+    assert.equal(store._globalStore, null);
+    assert.throws(() => store.db.prepare("SELECT 1").get(), /not open/i);
+    assert.doesNotThrow(() => store.close());
+  } finally {
+    origClose();
+    if (!store._closed) store.close();
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
 });

@@ -1,5 +1,6 @@
 (function () {
   let selectedJobId = null;
+  let pinnedLatestBaseline = null;
   let renderedMediaKey = null;
   let activeVideoEl = null;
   let lastItems = [];
@@ -55,12 +56,7 @@
   async function copyTextToClipboard(text) {
     if (!text) return false;
     if (navigator.clipboard?.writeText) {
-      try {
-        await navigator.clipboard.writeText(text);
-        return true;
-      } catch {
-        // Fall back to execCommand copy
-      }
+      try { await navigator.clipboard.writeText(text); return true; } catch { /* fallback */ }
     }
     const ta = document.createElement("textarea");
     ta.value = text;
@@ -70,13 +66,7 @@
     document.body.appendChild(ta);
     ta.select();
     let copied = false;
-    try {
-      copied = document.execCommand("copy");
-    } catch {
-      copied = false;
-    } finally {
-      document.body.removeChild(ta);
-    }
+    try { copied = document.execCommand("copy"); } catch { copied = false; } finally { document.body.removeChild(ta); }
     return copied;
   }
 
@@ -86,53 +76,86 @@
     btn.title = `Copy full path: ${textToCopy}`;
     let resetTimer = null;
     btn.addEventListener("click", async () => {
-      const ok = await copyTextToClipboard(textToCopy);
-      btn.textContent = ok ? "Copied" : "Failed";
+      btn.textContent = (await copyTextToClipboard(textToCopy)) ? "Copied" : "Failed";
       if (resetTimer) clearTimeout(resetTimer);
       resetTimer = setTimeout(() => { btn.textContent = defaultLabel; }, 1500);
     });
     return btn;
   }
 
-  function createOpenLink(el, mediaSrc, rawMediaUrl, resolveMediaObjectUrl, kind = "video") {
-    const link = el("a", "btn btn-xs", "Open");
-    link.href = mediaSrc;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    link.title = "Open media in new tab";
-    const isBlobPage = typeof window !== "undefined" && window.location?.protocol === "blob:";
-    if (isBlobPage && typeof resolveMediaObjectUrl === "function" && rawMediaUrl) {
-      link.addEventListener("click", async (e) => {
-        e.preventDefault();
-        link.textContent = "Opening...";
-        try {
-          const objUrl = await resolveMediaObjectUrl(mediaSrc, { kind });
-          if (objUrl) window.open(objUrl, "_blank", "noopener,noreferrer");
-          link.textContent = "Open";
-        } catch (err) {
-          link.textContent = "Failed";
-          link.title = err?.message || "Failed to open media";
-        }
-      });
+  function extractMediaPathFromUrl(rawMediaUrl) {
+    if (typeof rawMediaUrl !== "string" || !rawMediaUrl.trim()) return "";
+    try { return new URL(rawMediaUrl, "http://127.0.0.1").searchParams.get("path") || ""; } catch { return ""; }
+  }
+
+  function showOpenFeedback(host, message, el) {
+    if (!host) return;
+    for (const child of Array.from(host.children || [])) {
+      if (child.classList?.contains("open-error-feedback")) host.removeChild(child);
     }
-    return link;
+    if (!message) return;
+    const badge = el("div", "media-error-badge open-error-feedback");
+    badge.setAttribute("role", "alert");
+    badge.append(el("span", "media-error-text", message));
+    host.append(badge);
+  }
+
+  async function invokeServerOpen(deps, targetPath) {
+    if (typeof deps?.openWorkspaceTarget === "function") return deps.openWorkspaceTarget({ path: targetPath, kind: "media" });
+    if (typeof deps?.apiFetch !== "function") throw new Error("Open handler unavailable");
+    const endpoint = typeof deps.buildUrl === "function" ? deps.buildUrl("/api/open") : "/api/open";
+    const body = deps.workspace ? { path: targetPath, kind: "media", workspace: deps.workspace } : { path: targetPath, kind: "media" };
+    const res = await deps.apiFetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    if (!res.ok) {
+      let detail = "";
+      try { detail = (await res.json())?.error || ""; } catch { /* ignore */ }
+      throw new Error(detail ? `HTTP ${res.status}: ${detail}` : `HTTP ${res.status}`);
+    }
+    return res.json?.();
+  }
+
+  function createOpenButton(el, job, deps, feedbackHost = null) {
+    const btn = el("button", "btn btn-xs", "Open");
+    btn.type = "button";
+    btn.title = "Open file in system default application";
+    const targetPath = job?.outputRelativePath || job?.outputPath || extractMediaPathFromUrl(job?.outputMediaUrl);
+    btn.addEventListener("click", async () => {
+      if (!targetPath) { showOpenFeedback(feedbackHost, "Missing file path to open", el); return; }
+      showOpenFeedback(feedbackHost, null, el);
+      btn.disabled = true;
+      btn.textContent = "Opening...";
+      try {
+        await invokeServerOpen(deps, targetPath);
+        btn.title = "Open file in system default application";
+      } catch (err) {
+        const msg = err?.message || "Failed to open media";
+        btn.title = msg;
+        showOpenFeedback(feedbackHost, `Open failed: ${msg}`, el);
+        deps?.setStatusText?.(`Open failed: ${msg}`);
+      } finally {
+        btn.textContent = "Open";
+        btn.disabled = false;
+      }
+    });
+    return btn;
   }
 
   function disposeActiveVideo() {
     if (!activeVideoEl) return;
-    try {
-      activeVideoEl.pause();
-    } catch {
-      // Ignore media pause errors
+    try { activeVideoEl.pause(); } catch { /* Ignore media pause errors */ }
+    if (typeof lastDeps?.releaseMediaSource === "function") {
+      lastDeps.releaseMediaSource(activeVideoEl);
+    } else {
+      if (activeVideoEl.dataset) delete activeVideoEl.dataset.vctMediaSrc;
+      activeVideoEl.removeAttribute("src");
+      activeVideoEl.load?.();
     }
-    if (activeVideoEl.dataset) delete activeVideoEl.dataset.vctMediaSrc;
-    activeVideoEl.removeAttribute("src");
-    activeVideoEl.load?.();
     activeVideoEl = null;
   }
 
   function closeVideoPreview() {
     selectedJobId = null;
+    pinnedLatestBaseline = null;
     renderedMediaKey = null;
     expandedErrorJobIds.clear();
     disposeActiveVideo();
@@ -144,8 +167,19 @@
     document.getElementById("latest-video-body")?.replaceChildren();
   }
 
+  function resolveLatestJob(items, featuredVideo) {
+    return isLatestEligibleJob(featuredVideo) ? featuredVideo : items.find(isLatestEligibleJob) || null;
+  }
+
   function selectRenderForFeatured(jobId) {
-    selectedJobId = jobId;
+    const currentLatest = resolveLatestJob(lastItems, lastFeaturedVideo);
+    if (currentLatest && currentLatest.id === jobId) {
+      selectedJobId = null;
+      pinnedLatestBaseline = null;
+    } else {
+      selectedJobId = jobId;
+      pinnedLatestBaseline = currentLatest ? { id: currentLatest.id, mediaUrl: currentLatest.outputMediaUrl ?? null } : null;
+    }
     if (!lastDeps) return;
     lastDeps.onSelectVideo?.();
     const activeJobId = renderFeaturedVideo(lastItems, lastDeps, { autoplay: true, featuredVideo: lastFeaturedVideo });
@@ -155,13 +189,14 @@
 
   function resetFeaturedToLatest() {
     selectedJobId = null;
+    pinnedLatestBaseline = null;
     if (!lastDeps) return;
     const activeJobId = renderFeaturedVideo(lastItems, lastDeps, { autoplay: false, featuredVideo: lastFeaturedVideo });
     renderJobsTable(lastItems, lastDeps, activeJobId);
   }
 
   function renderFeaturedVideo(items, deps, { autoplay = false, featuredVideo = null } = {}) {
-    const { el, buildMediaSrc, bindMediaSource, resolveMediaObjectUrl } = deps;
+    const { el, buildMediaSrc, bindMediaSource } = deps;
     const section = document.getElementById("latest-video-section");
     const durPill = document.getElementById("latest-video-duration-pill");
     const modePill = document.getElementById("latest-video-mode-pill");
@@ -170,13 +205,15 @@
     const bodyEl = document.getElementById("latest-video-body");
     if (!section || !modePill || !specsPill || !actionsEl || !bodyEl) return null;
 
-    const latestJob = isLatestEligibleJob(featuredVideo) ? featuredVideo : items.find(isLatestEligibleJob) || null;
-    let selectedJob = null;
+    const latestJob = resolveLatestJob(items, featuredVideo);
     if (selectedJobId !== null) {
-      selectedJob = items.find((j) => j.id === selectedJobId && isPlayableJob(j)) || null;
-      if (!selectedJob && latestJob?.id === selectedJobId) selectedJob = latestJob;
-      if (!selectedJob) selectedJobId = null;
+      const hasNewer = (pinnedLatestBaseline === null && latestJob !== null) || (pinnedLatestBaseline !== null && latestJob !== null &&
+        (latestJob.id !== pinnedLatestBaseline.id || (latestJob.outputMediaUrl ?? null) !== pinnedLatestBaseline.mediaUrl));
+      if (hasNewer || latestJob?.id === selectedJobId) { selectedJobId = null; pinnedLatestBaseline = null; }
     }
+
+    const selectedJob = selectedJobId !== null ? items.find((j) => j.id === selectedJobId && isPlayableJob(j)) || null : null;
+    if (selectedJobId !== null && !selectedJob) { selectedJobId = null; pinnedLatestBaseline = null; }
 
     const activeJob = selectedJob || latestJob;
     if (!activeJob) {
@@ -217,12 +254,15 @@
       resetBtn.addEventListener("click", resetFeaturedToLatest);
       actionNodes.push(resetBtn);
     }
-    actionNodes.push(createOpenLink(el, mediaSrc, activeJob.outputMediaUrl, resolveMediaObjectUrl, activeJob.outputIsVideo ? "video" : "image"));
+    actionNodes.push(createOpenButton(el, activeJob, deps, bodyEl));
     if (fullPath || displayPath) actionNodes.push(createCopyButton(el, fullPath || displayPath, "Copy Path"));
     actionsEl.replaceChildren(...actionNodes);
 
     const nextKey = `${activeJob.id ?? ""}::${mediaSrc}`;
-    if (renderedMediaKey === nextKey && document.getElementById("latest-video-player")) return activeJob.id;
+    if (renderedMediaKey === nextKey && document.getElementById("latest-video-player")) {
+      if (autoplay && activeJob.outputIsVideo) activeVideoEl?.play?.().catch(() => {});
+      return activeJob.id;
+    }
 
     disposeActiveVideo();
     renderedMediaKey = nextKey;
@@ -297,16 +337,8 @@
     if (job.stage) badges.push(el("span", "pill pill-mono", `stage: ${job.stage}`));
     if (job.progressPct !== null && job.progressPct !== undefined) badges.push(el("span", "pill pill-accent pill-mono", `${job.progressPct}%`));
     if (job.pid) badges.push(el("span", "pill pill-mono", `pid ${job.pid}`));
-    if (job.logPath) {
-      const logSpan = el("span", "pill pill-mono", "log");
-      logSpan.title = job.logPath;
-      badges.push(logSpan);
-    }
-    if (job.jianyingDraftDir) {
-      const jySpan = el("span", "pill pill-ok pill-mono", "JianYing draft");
-      jySpan.title = job.jianyingDraftDir;
-      badges.push(jySpan);
-    }
+    if (job.logPath) { const s = el("span", "pill pill-mono", "log"); s.title = job.logPath; badges.push(s); }
+    if (job.jianyingDraftDir) { const s = el("span", "pill pill-ok pill-mono", "JianYing draft"); s.title = job.jianyingDraftDir; badges.push(s); }
     if (badges.length === 0) return null;
     const row = el("div", "job-meta-row");
     row.append(...badges);
@@ -314,7 +346,7 @@
   }
 
   function buildOutputCell(job, jobIndex, deps, activeJobId) {
-    const { el, buildMediaSrc, resolveMediaObjectUrl, openLightbox } = deps;
+    const { el, buildMediaSrc, openLightbox } = deps;
     const outTd = el("td", "path-cell");
     const fullPath = job.outputPath || "";
     const displayPath = job.outputRelativePath || fullPath;
@@ -344,7 +376,7 @@
           watchBtn.addEventListener("click", () => selectRenderForFeatured(job.id));
           actions.append(watchBtn);
         }
-        actions.append(createOpenLink(el, mediaSrc, job.outputMediaUrl, resolveMediaObjectUrl, job.outputIsVideo ? "video" : "image"), createCopyButton(el, fullPath || displayPath));
+        actions.append(createOpenButton(el, job, deps, wrap), createCopyButton(el, fullPath || displayPath));
         row.append(linkBtn, actions);
       } else {
         const pathSpan = el("span", "output-path-text", displayPath);

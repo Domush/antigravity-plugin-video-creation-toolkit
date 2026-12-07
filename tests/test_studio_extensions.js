@@ -89,7 +89,7 @@ function createMediaLoaderSandbox({ blobMode = true } = {}) {
   return { sandbox, createdUrls, revokedUrls };
 }
 
-test("studio-renders - prioritizes full .mp4 over newer _smoke.mp4 and merges DB rows", () => {
+test("studio-renders - prioritizes newest render by mtimeMs, breaks ties for full .mp4, and merges DB rows", () => {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-renders-"));
   const workspace = path.join(tmpRoot, "proj");
   const vctRenders = path.join(workspace, ".vct", "renders");
@@ -134,11 +134,26 @@ test("studio-renders - prioritizes full .mp4 over newer _smoke.mp4 and merges DB
     assert.equal(dbOnlyMissing.onDisk, false);
     assert.equal(dbOnlyMissing.outputMediaUrl, null);
 
-    // Full .mp4 on disk must win over newer _smoke.mp4
+    // Newest render on disk by mtimeMs wins regardless of smoke flag
     const featured = selectFeaturedVideo(renders);
-    assert.equal(featured.id, 10);
-    assert.equal(featured.isSmokeTest, false);
+    assert.equal(featured.id, diskSmoke.id);
+    assert.equal(featured.isSmokeTest, true);
+    assert.equal(featured.outputRelativePath, ".vct/renders/final_cut_smoke.mp4");
     assert.equal(selectFeaturedVideo([]), null);
+
+    // Equal mtimeMs tie-breaking prefers non-smoke full render over smoke render, then onDisk, then id
+    const tieMs = 1765100000000;
+    const smokeAndFullTie = [
+      { id: 99, status: "error", outputMediaUrl: "/api/media?path=renders%2Fbad.mp4", outputIsVideo: true, isSmokeTest: false, onDisk: true, mtimeMs: tieMs + 5000 },
+      { id: 50, status: "ok", outputMediaUrl: "/api/media?path=renders%2Ftie_smoke.mp4", outputIsVideo: true, isSmokeTest: true, onDisk: true, mtimeMs: tieMs },
+      { id: 40, status: "ok", outputMediaUrl: "/api/media?path=renders%2Ftie_full_mem.mp4", outputIsVideo: true, isSmokeTest: false, onDisk: false, mtimeMs: tieMs },
+      { id: 30, status: "ok", outputMediaUrl: "/api/media?path=renders%2Ftie_full_disk.mp4", outputIsVideo: true, isSmokeTest: false, onDisk: true, mtimeMs: tieMs }
+    ];
+    const tieWinner = selectFeaturedVideo(smokeAndFullTie);
+    assert.equal(tieWinner.id, 30);
+    assert.equal(tieWinner.isSmokeTest, false);
+    assert.equal(tieWinner.onDisk, true);
+
     assert.deepEqual(extractJobMetaFields("bad"), { stage: null, progressPct: null, pid: null, logPath: null, jianyingDraftDir: null, durationSec: null, errorMessage: null });
     assert.equal(resolveJobOutputFields(workspace, "").outputMediaUrl, null);
     assert.equal(resolveJobOutputFields(workspace, path.join(tmpRoot, "outside.mp4")).outputMediaUrl, null);
@@ -206,7 +221,7 @@ test("studio-review - enforces .vct/previews containment and aggregates .vct/med
     assert.equal(section.items[3].id, "preview:compare_b.htm");
 
     fs.writeFileSync(path.join(vctDir, "media-review.json"), "{invalid-json", "utf8");
-    assert.ok(collectMediaReviewSection(vctDir, workspace).error.length > 0);
+    assert.match(collectMediaReviewSection(vctDir, workspace).error, /^Malformed media review JSON in .*media-review\.json/);
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
@@ -281,70 +296,81 @@ test("media-loader.js - chunked ?range= fetch, truncation errors, LRU eviction, 
     () => nonBlobSb.window.VctStudioMediaLoader.createMediaLoader({ apiFetch: async () => {} }),
     (err) => err instanceof TypeError && /createMediaLoader requires a buildMediaSrc function/.test(err.message)
   );
-  const directLoader = nonBlobSb.window.VctStudioMediaLoader.createMediaLoader({
-    apiFetch: async () => { throw new Error("Must not fetch outside blob mode"); }, buildMediaSrc: (u) => u
-  });
-  assert.equal(await directLoader.resolveMediaObjectUrl("/api/media?path=a.png&v=1-2"), "/api/media?path=a.png&v=1-2");
+  let directLoader = null;
+  let loader = null;
+  let truncLoader = null;
+  let lruLoader = null;
+  let cancelLoader = null;
+  try {
+    directLoader = nonBlobSb.window.VctStudioMediaLoader.createMediaLoader({
+      apiFetch: async () => { throw new Error("Must not fetch outside blob mode"); }, buildMediaSrc: (u) => u
+    });
+    assert.equal(await directLoader.resolveMediaObjectUrl("/api/media?path=a.png&v=1-2"), "/api/media?path=a.png&v=1-2");
 
-  const { sandbox, createdUrls, revokedUrls } = createMediaLoaderSandbox({ blobMode: true });
-  const { createMediaLoader, CHUNK_SIZE_BYTES, MAX_IMAGE_CACHE_ENTRIES } = sandbox.window.VctStudioMediaLoader;
+    const { sandbox, createdUrls, revokedUrls } = createMediaLoaderSandbox({ blobMode: true });
+    const { createMediaLoader, CHUNK_SIZE_BYTES, MAX_IMAGE_CACHE_ENTRIES } = sandbox.window.VctStudioMediaLoader;
 
-  const totalBytes = CHUNK_SIZE_BYTES + 128;
-  const seenUrls = [];
-  const loader = createMediaLoader({
-    apiFetch: async (url) => {
-      seenUrls.push(url);
-      if (url.includes("range=bytes%3D0-")) {
-        return { ok: true, status: 206, headers: new Map([["content-type", "video/mp4"], ["content-range", `bytes 0-${CHUNK_SIZE_BYTES - 1}/${totalBytes}`]]), arrayBuffer: async () => new Uint8Array(CHUNK_SIZE_BYTES).buffer };
-      }
-      return { ok: true, status: 206, headers: new Map([["content-type", "video/mp4"], ["content-range", `bytes ${CHUNK_SIZE_BYTES}-${totalBytes - 1}/${totalBytes}`]]), arrayBuffer: async () => new Uint8Array(128).buffer };
-    },
-    buildMediaSrc: (u) => u
-  });
-  const videoObjUrl = await loader.resolveMediaObjectUrl("/api/media?path=renders%2Fout.mp4&v=10-20", { kind: "video" });
-  assert.match(videoObjUrl, /^blob:vct\/\d+\?size=524416$/);
-  assert.equal(seenUrls.length, 2);
-  assert.ok(seenUrls[0].includes("path=renders%2Fout.mp4") && seenUrls[0].includes("v=10-20") && seenUrls[0].includes(`range=bytes%3D0-${CHUNK_SIZE_BYTES - 1}`));
-  assert.ok(seenUrls[1].includes(`range=bytes%3D${CHUNK_SIZE_BYTES}-${totalBytes - 1}`));
+    const totalBytes = CHUNK_SIZE_BYTES + 128;
+    const seenUrls = [];
+    loader = createMediaLoader({
+      apiFetch: async (url) => {
+        seenUrls.push(url);
+        if (url.includes("range=bytes%3D0-")) {
+          return { ok: true, status: 206, headers: new Map([["content-type", "video/mp4"], ["content-range", `bytes 0-${CHUNK_SIZE_BYTES - 1}/${totalBytes}`]]), arrayBuffer: async () => new Uint8Array(CHUNK_SIZE_BYTES).buffer };
+        }
+        return { ok: true, status: 206, headers: new Map([["content-type", "video/mp4"], ["content-range", `bytes ${CHUNK_SIZE_BYTES}-${totalBytes - 1}/${totalBytes}`]]), arrayBuffer: async () => new Uint8Array(128).buffer };
+      },
+      buildMediaSrc: (u) => u
+    });
+    const videoObjUrl = await loader.resolveMediaObjectUrl("/api/media?path=renders%2Fout.mp4&v=10-20", { kind: "video" });
+    assert.match(videoObjUrl, /^blob:vct\/\d+\?size=524416$/);
+    assert.equal(seenUrls.length, 2);
+    assert.ok(seenUrls[0].includes("path=renders%2Fout.mp4") && seenUrls[0].includes("v=10-20") && seenUrls[0].includes(`range=bytes%3D0-${CHUNK_SIZE_BYTES - 1}`));
+    assert.ok(seenUrls[1].includes(`range=bytes%3D${CHUNK_SIZE_BYTES}-${totalBytes - 1}`));
 
-  const truncLoader = createMediaLoader({
-    apiFetch: async (url) => url.includes("short206")
-      ? { ok: true, status: 206, headers: new Map([["content-type", "image/png"], ["content-range", "bytes 0-99/200"]]), arrayBuffer: async () => new Uint8Array(50).buffer }
-      : { ok: true, status: 200, headers: new Map([["content-type", "image/png"], ["content-length", "100"]]), arrayBuffer: async () => new Uint8Array(40).buffer },
-    buildMediaSrc: (u) => u
-  });
-  await assert.rejects(() => truncLoader.resolveMediaObjectUrl("/api/media?path=short206.png"), /Truncated initial media slice/);
-  await assert.rejects(() => truncLoader.resolveMediaObjectUrl("/api/media?path=short200.png"), /Incomplete media payload/);
+    truncLoader = createMediaLoader({
+      apiFetch: async (url) => url.includes("short206")
+        ? { ok: true, status: 206, headers: new Map([["content-type", "image/png"], ["content-range", "bytes 0-99/200"]]), arrayBuffer: async () => new Uint8Array(50).buffer }
+        : { ok: true, status: 200, headers: new Map([["content-type", "image/png"], ["content-length", "100"]]), arrayBuffer: async () => new Uint8Array(40).buffer },
+      buildMediaSrc: (u) => u
+    });
+    await assert.rejects(() => truncLoader.resolveMediaObjectUrl("/api/media?path=short206.png"), /Truncated initial media slice/);
+    await assert.rejects(() => truncLoader.resolveMediaObjectUrl("/api/media?path=short200.png"), /Incomplete media payload/);
 
-  let fetchCount = 0;
-  const lruLoader = createMediaLoader({
-    apiFetch: async () => { fetchCount += 1; return { ok: true, status: 200, headers: new Map([["content-type", "image/png"], ["content-length", "4"]]), arrayBuffer: async () => new Uint8Array(4).buffer }; },
-    buildMediaSrc: (u) => u
-  });
-  const firstUrl = await lruLoader.resolveMediaObjectUrl("/api/media?path=img_0.png");
-  const secondUrl = await lruLoader.resolveMediaObjectUrl("/api/media?path=img_1.png");
-  for (let i = 2; i < MAX_IMAGE_CACHE_ENTRIES; i += 1) await lruLoader.resolveMediaObjectUrl(`/api/media?path=img_${i}.png`);
-  assert.equal(await lruLoader.resolveMediaObjectUrl("/api/media?path=img_0.png"), firstUrl);
-  assert.equal(fetchCount, MAX_IMAGE_CACHE_ENTRIES);
-  await lruLoader.resolveMediaObjectUrl(`/api/media?path=img_${MAX_IMAGE_CACHE_ENTRIES}.png`);
-  assert.equal(revokedUrls.includes(secondUrl), true);
-  assert.equal(revokedUrls.includes(firstUrl), false);
+    let fetchCount = 0;
+    lruLoader = createMediaLoader({
+      apiFetch: async () => { fetchCount += 1; return { ok: true, status: 200, headers: new Map([["content-type", "image/png"], ["content-length", "4"]]), arrayBuffer: async () => new Uint8Array(4).buffer }; },
+      buildMediaSrc: (u) => u
+    });
+    const firstUrl = await lruLoader.resolveMediaObjectUrl("/api/media?path=img_0.png");
+    const secondUrl = await lruLoader.resolveMediaObjectUrl("/api/media?path=img_1.png");
+    for (let i = 2; i < MAX_IMAGE_CACHE_ENTRIES; i += 1) await lruLoader.resolveMediaObjectUrl(`/api/media?path=img_${i}.png`);
+    assert.equal(await lruLoader.resolveMediaObjectUrl("/api/media?path=img_0.png"), firstUrl);
+    assert.equal(fetchCount, MAX_IMAGE_CACHE_ENTRIES);
+    await lruLoader.resolveMediaObjectUrl(`/api/media?path=img_${MAX_IMAGE_CACHE_ENTRIES}.png`);
+    assert.equal(revokedUrls.includes(secondUrl), true);
+    assert.equal(revokedUrls.includes(firstUrl), false);
 
-  let capturedSignal = null;
-  let releaseFetch = null;
-  const cancelLoader = createMediaLoader({
-    apiFetch: (_url, opts) => { capturedSignal = opts.signal; return new Promise((resolve) => { releaseFetch = resolve; }); },
-    buildMediaSrc: (u) => u
-  });
-  const pendingLoad = cancelLoader.resolveMediaObjectUrl("/api/media?path=slow.png");
-  cancelLoader.invalidateCache();
-  assert.equal(capturedSignal.aborted, true);
-  releaseFetch({ ok: true, status: 200, headers: new Map([["content-type", "image/png"], ["content-length", "4"]]), arrayBuffer: async () => new Uint8Array(4).buffer });
-  await assert.rejects(() => pendingLoad, /Media load cancelled/);
+    let capturedSignal = null;
+    let releaseFetch = null;
+    cancelLoader = createMediaLoader({
+      apiFetch: (_url, opts) => { capturedSignal = opts.signal; return new Promise((resolve) => { releaseFetch = resolve; }); },
+      buildMediaSrc: (u) => u
+    });
+    const pendingLoad = cancelLoader.resolveMediaObjectUrl("/api/media?path=slow.png");
+    cancelLoader.invalidateCache();
+    assert.equal(capturedSignal.aborted, true);
+    releaseFetch({ ok: true, status: 200, headers: new Map([["content-type", "image/png"], ["content-length", "4"]]), arrayBuffer: async () => new Uint8Array(4).buffer });
+    await assert.rejects(() => pendingLoad, /Media load cancelled/);
 
-  lruLoader.destroy();
-  assert.equal(createdUrls.has(firstUrl), false);
-  await assert.rejects(() => lruLoader.resolveMediaObjectUrl("/api/media?path=after.png"), /Media loader destroyed/);
+    lruLoader.destroy();
+    assert.equal(createdUrls.has(firstUrl), false);
+    await assert.rejects(() => lruLoader.resolveMediaObjectUrl("/api/media?path=after.png"), /Media loader destroyed/);
+  } finally {
+    for (const instance of [directLoader, loader, truncLoader, cancelLoader, lruLoader]) {
+      instance?.destroy();
+    }
+  }
 });
 
 test("handlers.mjs - serves read-only state without creating .vct/ on non-locked workspace", async () => {
@@ -360,7 +386,13 @@ test("handlers.mjs - serves read-only state without creating .vct/ on non-locked
   try {
     fs.mkdirSync(defaultWs, { recursive: true });
     fs.mkdirSync(cleanWs, { recursive: true });
-    const env = { VCT_GLOBAL_DB_PATH: path.join(tmpRoot, "global.db"), VCT_CONFIG_PATH: path.join(tmpRoot, "vct.json"), VCT_ACTIVE_WORKSPACE_FILE: path.join(tmpRoot, "active-workspace.json") };
+    const env = {
+      VCT_GLOBAL_DB_PATH: path.join(tmpRoot, "global.db"),
+      VCT_CONFIG_PATH: path.join(tmpRoot, "vct.json"),
+      VCT_ACTIVE_WORKSPACE_FILE: path.join(tmpRoot, "active-workspace.json"),
+      VCT_AUDIOCPP_DIR: path.join(tmpRoot, "audiocpp"),
+      VCT_TTS_CACHE_DIR: path.join(tmpRoot, "tts-cache")
+    };
     store = new VctStore({ cwd: defaultWs, dbPath: path.join(tmpRoot, "default.db"), globalDbPath: env.VCT_GLOBAL_DB_PATH, env });
     store.addLearnedRule({ scope: "global", category: "audio", ruleText: "Normalize voiceover to -16 LUFS" });
     store.setRuntimeCache(DOCTOR_CACHE_KEY, summarizeDoctorReport(stubReport), { ttlMs: DOCTOR_CACHE_TTL_MS });

@@ -124,6 +124,26 @@
     mediaEl.src = buildMediaSrc(mediaUrl);
   }
 
+  function releaseMediaSource(mediaEl) {
+    const loader = ensureMediaLoader();
+    if (loader?.releaseMediaSource) { loader.releaseMediaSource(mediaEl); return; }
+    if (!mediaEl) return;
+    if (mediaEl.dataset) delete mediaEl.dataset.vctMediaSrc;
+    mediaEl.removeAttribute?.("src");
+    mediaEl.load?.();
+  }
+
+  async function openWorkspaceTarget({ path: targetPath, kind = "media" } = {}) {
+    const body = activeWorkspaceUri ? { path: targetPath, kind, workspace: activeWorkspaceUri } : { path: targetPath, kind };
+    const res = await apiFetch(buildUrl("/api/open"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    if (!res.ok) throw await buildHttpError(res);
+    return res.json();
+  }
+
   function hasSectionChanged(key, payload) {
     const nextSig = JSON.stringify(payload ?? null);
     if (sectionSnapshots.get(key) === nextSig) return false;
@@ -208,24 +228,18 @@
       }
     }
 
+    const actionDeps = {
+      el, buildMediaSrc, bindMediaSource, releaseMediaSource, resolveMediaObjectUrl,
+      openLightbox, openWorkspaceTarget, setStatusText, apiFetch, buildUrl
+    };
     if (window.VctStudioMediaReview?.renderMediaReview && hasSectionChanged("mediaReview", state.mediaReview)) {
-      window.VctStudioMediaReview.renderMediaReview(state.mediaReview, {
-        el,
-        buildMediaSrc,
-        bindMediaSource,
-        openLightbox,
-        apiFetch
-      });
+      window.VctStudioMediaReview.renderMediaReview(state.mediaReview, actionDeps);
     }
 
     if (window.VctStudioJobs?.renderJobs && hasSectionChanged("jobs", [state.featuredVideo, state.jobs])) {
       window.VctStudioJobs.renderJobs(state.jobs, {
-        el,
+        ...actionDeps,
         formatDuration,
-        buildMediaSrc,
-        bindMediaSource,
-        resolveMediaObjectUrl,
-        openLightbox,
         featuredVideo: state.featuredVideo ?? null,
         onSelectVideo: () => sectionManager?.openSection("latest-video")
       });
@@ -257,6 +271,19 @@
     syncActionButtons();
   }
 
+  async function buildHttpError(res) {
+    let detail = "";
+    try {
+      const body = await res.json();
+      if (body && typeof body.error === "string" && body.error.trim()) {
+        detail = body.error.trim();
+      }
+    } catch {
+      // Ignore non-JSON error body
+    }
+    return new Error(detail ? `HTTP ${res.status}: ${detail}` : `HTTP ${res.status}`);
+  }
+
   async function refreshState(forceDoctor = false, { queueIfBusy = false, manual = false } = {}) {
     if (!initialized) return;
     if (isRunningDoctor || isRefreshing) {
@@ -280,7 +307,7 @@
     }
     try {
       const res = await apiFetch(buildUrl("/api/state", forceDoctor ? { refresh: "1" } : {}), { method: "GET" });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) throw await buildHttpError(res);
       const state = await res.json();
       if (!initialized || reqGen !== stateGeneration) return;
       const healthIsFresh = !isRunningDoctor && reqHealthGen === healthGeneration;
@@ -314,7 +341,7 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(activeWorkspaceUri ? { workspace: activeWorkspaceUri } : {})
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) throw await buildHttpError(res);
       const data = await res.json();
       if (!initialized || doctorWorkspaceGen !== stateGeneration || doctorHealthGen !== healthGeneration) return;
       if (data.runtimeHealth) {
@@ -348,8 +375,10 @@
 
   function handleWorkspaceChange(uris) {
     if (!initialized) return;
+    const isClearedList = Array.isArray(uris) && uris.length === 0;
     const nextUri = extractWorkspaceUri(uris);
-    if (!nextUri || nextUri === activeWorkspaceUri) return;
+    if (!nextUri && !isClearedList) return;
+    if (nextUri === activeWorkspaceUri) return;
 
     activeWorkspaceUri = nextUri;
     stateGeneration += 1;

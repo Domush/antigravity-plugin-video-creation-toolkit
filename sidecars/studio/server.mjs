@@ -120,6 +120,9 @@ function handleSidecarMediaRequest(req, res, url, handlers, expectedToken) {
     streamSafeMediaResponse(req, res, resolved, BASE_SECURITY_HEADERS, url.searchParams.get("range"));
   } catch (err) {
     const status = err instanceof MediaSecurityError ? err.statusCode : 500;
+    if (status >= 500) {
+      console.error(`[vct studio sidecar] GET /api/media failed (${status}): ${err?.stack || err?.message || err}`);
+    }
     sendJson(res, status, { error: err?.message || "Internal Server Error" });
   }
 }
@@ -130,12 +133,18 @@ function handleSidecarMediaRequest(req, res, url, handlers, expectedToken) {
  */
 export async function startStudioServer({
   cwd = null, store = null, doctorRunner = runDoctor, port = null, host = "127.0.0.1",
-  lockWorkspace = Boolean(cwd), forceStandalone = false, env = process.env
+  lockWorkspace = Boolean(cwd), forceStandalone = false, openLauncher = null, env = process.env
 } = {}) {
   const storeRegistry = new VctStoreRegistry(store || null, { env });
   let globalStore = null;
   const getGlobalStore = () => {
-    if (store) return store;
+    if (store) {
+      return typeof store.listGlobalRules === "function"
+        ? store
+        : typeof store.getGlobalStore === "function"
+          ? store.getGlobalStore()
+          : null;
+    }
     if (!globalStore || globalStore._closed) {
       globalStore = new VctGlobalStore({ env });
     }
@@ -150,6 +159,8 @@ export async function startStudioServer({
     }
   };
 
+  let boundServerPort = null;
+
   try {
     const handlers = createStudioHandlers({
       getStoreForWorkspace: (ws) => storeRegistry.getStore(ws),
@@ -158,6 +169,8 @@ export async function startStudioServer({
       resolveFallbackWorkspace: () => resolveDefaultWorkspace(cwd, store, env),
       lockWorkspace,
       doctorRunner,
+      openLauncher,
+      getServerPort: () => boundServerPort,
       env
     });
 
@@ -180,7 +193,7 @@ export async function startStudioServer({
         }));
       }
 
-      const wrapSidecarJson = (handler) => async (data) => {
+      const wrapSidecarJson = (routeLabel, handler) => async (data) => {
         try {
           const payload = await handler(data);
           return new ResponseClass(JSON.stringify(payload), {
@@ -190,6 +203,9 @@ export async function startStudioServer({
           });
         } catch (err) {
           const status = err instanceof MediaSecurityError ? err.statusCode : 500;
+          if (status >= 500) {
+            console.error(`[vct studio sidecar] ${routeLabel} failed (${status}): ${err?.stack || err?.message || err}`);
+          }
           return new ResponseClass(JSON.stringify({ error: err?.message || "Internal Server Error" }), {
             contentType: "application/json; charset=utf-8",
             status,
@@ -198,8 +214,9 @@ export async function startStudioServer({
         }
       };
 
-      app.api("/api/state", wrapSidecarJson((data) => handlers.getPublicState(data)), "GET");
-      app.api("/api/doctor/refresh", wrapSidecarJson((data) => handlers.postDoctorRefresh(data)), "POST");
+      app.api("/api/state", wrapSidecarJson("GET /api/state", (data) => handlers.getPublicState(data)), "GET");
+      app.api("/api/doctor/refresh", wrapSidecarJson("POST /api/doctor/refresh", (data) => handlers.postDoctorRefresh(data)), "POST");
+      app.api("/api/open", wrapSidecarJson("POST /api/open", (data) => handlers.postOpenTarget(data)), "POST");
       app.api("/api/preview", (data) => {
         try {
           const preview = handlers.getPreviewHtmlAsset(data);
@@ -210,6 +227,9 @@ export async function startStudioServer({
           });
         } catch (err) {
           const status = err instanceof MediaSecurityError ? err.statusCode : 500;
+          if (status >= 500) {
+            console.error(`[vct studio sidecar] GET /api/preview failed (${status}): ${err?.stack || err?.message || err}`);
+          }
           return new ResponseClass(JSON.stringify({ error: err?.message || "Internal Server Error" }), {
             contentType: "application/json; charset=utf-8",
             status,
@@ -227,6 +247,9 @@ export async function startStudioServer({
           });
         } catch (err) {
           const status = err instanceof MediaSecurityError ? err.statusCode : 500;
+          if (status >= 500) {
+            console.error(`[vct studio sidecar] GET /api/media failed (${status}): ${err?.stack || err?.message || err}`);
+          }
           return new ResponseClass(JSON.stringify({ error: err?.message || "Internal Server Error" }), {
             contentType: "application/json; charset=utf-8",
             status,
@@ -257,11 +280,12 @@ export async function startStudioServer({
         });
       }
       const addr = server?.address();
+      boundServerPort = addr?.port ?? Number(env.ANTIGRAVITY_SIDECAR_WEB_PORT);
       return {
         mode: "sidecar",
         host: "127.0.0.1",
-        port: addr?.port ?? Number(env.ANTIGRAVITY_SIDECAR_WEB_PORT),
-        url: `http://127.0.0.1:${addr?.port ?? env.ANTIGRAVITY_SIDECAR_WEB_PORT}`,
+        port: boundServerPort,
+        url: `http://127.0.0.1:${boundServerPort}`,
         app,
         server,
         store: store || null,
@@ -314,6 +338,19 @@ export async function startStudioServer({
           return;
         }
 
+        if (url.pathname === "/api/open") {
+          if (req.method !== "POST") {
+            sendJson(res, 405, { error: "Method Not Allowed" });
+            return;
+          }
+          assertLocalStandaloneRequest(req);
+          const queryParams = Object.fromEntries(url.searchParams.entries());
+          const bodyParams = await readJsonBody(req);
+          const payload = await handlers.postOpenTarget({ ...queryParams, ...bodyParams });
+          sendJson(res, 200, payload);
+          return;
+        }
+
         if (url.pathname === "/api/preview") {
           if (req.method !== "GET" && req.method !== "HEAD") {
             sendJson(res, 405, { error: "Method Not Allowed" });
@@ -340,6 +377,9 @@ export async function startStudioServer({
         sendJson(res, 404, { error: "Not Found" });
       } catch (err) {
         const status = err instanceof MediaSecurityError ? err.statusCode : 500;
+        if (status >= 500) {
+          console.error(`[vct studio sidecar] ${req.method} ${req.url} failed (${status}): ${err?.stack || err?.message || err}`);
+        }
         sendJson(res, status, { error: err?.message || "Internal Server Error" });
       }
     });
@@ -354,6 +394,7 @@ export async function startStudioServer({
 
     const addr = server.address();
     const boundPort = typeof addr === "object" && addr ? addr.port : parsedPort;
+    boundServerPort = boundPort;
 
     return {
       mode: "standalone",
