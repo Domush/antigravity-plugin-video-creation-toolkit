@@ -9,201 +9,253 @@
 </head>
 <body>
   <div class="studio-shell">
-    <header class="studio-header card">
-      <div class="header-top">
-        <div class="brand-lockup">
-          <img class="brand-logo" src="/icon.svg" alt="Video Creation Toolkit" width="32" height="32">
-          <div class="brand-titles">
-            <div class="title-row">
-              <h1>Video Creation Studio</h1>
-              <span id="studio-version" class="pill pill-mono">v--</span>
-            </div>
-            <p id="workspace-label" class="subtitle">Loading workspace...</p>
+    <!-- Sticky Compact Top Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <img class="brand-logo" src="/icon.svg" alt="VCT" width="22" height="22">
+        <div class="workspace-meta">
+          <div class="workspace-row">
+            <span id="workspace-label" class="workspace-name">Waiting for workspace...</span>
+            <span id="studio-version" class="mono-dim">v--</span>
+          </div>
+          <div class="workspace-sub">
+            <span id="engine-badge" class="engine-tag">Engine: --</span>
+            <span class="sep">&middot;</span>
+            <span id="status-message" class="mono-dim">Connecting...</span>
           </div>
         </div>
-        <div class="header-actions">
-          <button id="refresh-btn" type="button" class="btn btn-secondary">Refresh</button>
-          <button id="doctor-btn" type="button" class="btn btn-primary">Run Doctor</button>
-        </div>
       </div>
-      <div class="header-meta">
-        <span id="engine-badge" class="pill pill-accent">Engine: --</span>
-        <span id="status-message" class="meta-text">Connecting...</span>
+      <div class="topbar-actions">
+        <button id="health-btn" type="button" class="icon-chip" aria-expanded="false" aria-controls="health-drawer" title="Runtime Health &amp; Doctor">
+          <span id="health-dot" class="dot dot-muted"></span>
+          <span id="health-btn-label" class="mono-num">--/--</span>
+        </button>
+        <button id="refresh-btn" type="button" class="btn btn-ghost btn-sm" title="Refresh workspace state">Sync</button>
       </div>
     </header>
 
-    <section class="card is-collapsed" data-section-id="runtime-health" aria-labelledby="health-heading">
-      <div class="section-head">
-        <button type="button" class="section-toggle" aria-expanded="false" aria-controls="section-body-runtime-health">
-          <span class="chevron" aria-hidden="true"></span>
-          <h2 id="health-heading">Runtime Health</h2>
-          <span id="health-summary-pill" class="pill pill-mono">-- / -- ready</span>
-        </button>
-        <button id="toggle-hints-btn" type="button" class="btn-link">Install Hints</button>
+    <!-- On-Demand Runtime Health Drawer -->
+    <section id="health-drawer" class="drawer hidden" aria-label="Runtime Health">
+      <div class="drawer-head">
+        <div class="drawer-title-group">
+          <h2>Runtime Health</h2>
+          <span id="health-summary-pill" class="badge badge-muted">-- / -- ready</span>
+        </div>
+        <div class="drawer-actions">
+          <button id="toggle-hints-btn" type="button" class="btn-link">Install Hints</button>
+          <button id="doctor-btn" type="button" class="btn btn-primary btn-xs">Run Doctor</button>
+          <button id="health-close-btn" type="button" class="btn btn-ghost btn-xs" aria-label="Close Runtime Health">&times;</button>
+        </div>
       </div>
-      <div id="section-body-runtime-health" class="section-body hidden">
-        <div id="runtime-pills" class="runtime-grid"></div>
-        <div id="runtime-hints" class="hints-drawer hidden"></div>
+      <div id="runtime-pills" class="runtime-grid"></div>
+      <div id="runtime-hints" class="hints-drawer hidden"></div>
+    </section>
+
+    <!-- Pinned QC Stage Monitor -->
+    <section id="monitor-panel" class="monitor-panel" aria-label="Stage Monitor">
+      <div class="monitor-head">
+        <div class="monitor-title-group">
+          <button id="monitor-collapse-btn" type="button" class="monitor-collapse-btn" aria-expanded="true" aria-controls="monitor-body" title="Collapse or expand monitor">
+            <span class="chevron" aria-hidden="true"></span>
+            <span id="monitor-title" class="monitor-title">Stage Monitor</span>
+          </button>
+          <span id="monitor-mode-badge" class="badge badge-muted hidden"></span>
+          <span id="monitor-specs" class="mono-dim"></span>
+        </div>
+        <div id="monitor-actions" class="monitor-head-actions"></div>
+      </div>
+      <div id="monitor-body" class="monitor-body">
+        <div id="monitor-stage" class="monitor-stage">
+          <div id="monitor-placeholder" class="monitor-empty">
+            <div class="monitor-empty-title">No rendered video yet</div>
+            <div class="monitor-empty-sub">Run <code>vct_render</code> or generate a storyboard contact sheet to preview here.</div>
+          </div>
+          <div id="monitor-media-host" class="monitor-media-host hidden">
+            <div id="monitor-frame-wrap" class="monitor-frame-wrap">
+              <svg id="monitor-safe-overlay" class="safe-overlay hidden" aria-hidden="true"></svg>
+            </div>
+          </div>
+        </div>
+        <!-- QC Transport Toolbar -->
+        <div id="monitor-toolbar" class="monitor-toolbar hidden">
+          <div class="qc-group">
+            <span id="monitor-tc" class="tc-readout" title="Current timecode (MM:SS:FF)">00:00:00</span>
+            <button id="monitor-step-back" type="button" class="btn btn-ghost btn-xs" title="Previous frame (,)">-1f</button>
+            <button id="monitor-step-fwd" type="button" class="btn btn-ghost btn-xs" title="Next frame (.)">+1f</button>
+            <button id="monitor-speed-btn" type="button" class="btn btn-ghost btn-xs mono-num" title="Cycle playback speed">1x</button>
+          </div>
+          <div class="qc-group">
+            <button id="monitor-safe-btn" type="button" class="btn btn-ghost btn-xs" title="Toggle Safe-Zone overlay">Safe: Off</button>
+            <button id="monitor-ab-btn" type="button" class="btn btn-ghost btn-xs hidden" title="Compare Latest (A) vs Previous (B) at same timestamp">A/B</button>
+            <button id="monitor-note-btn" type="button" class="btn btn-accent btn-xs" title="Pin a revision note at current timecode">+ Note</button>
+          </div>
+        </div>
+        <!-- Inline Timestamped Note Composer -->
+        <form id="monitor-note-bar" class="note-composer hidden">
+          <span id="monitor-note-tc" class="tc-chip">0:00</span>
+          <select id="monitor-note-cat" class="note-select" aria-label="Note category">
+            <option value="layout">layout</option>
+            <option value="pacing">pacing</option>
+            <option value="audio">audio</option>
+            <option value="copy">copy</option>
+            <option value="style">style</option>
+          </select>
+          <input id="monitor-note-input" class="note-input" type="text" placeholder="Describe change at this timestamp..." autocomplete="off">
+          <button id="monitor-note-save" type="submit" class="btn btn-primary btn-xs">Pin</button>
+          <button id="monitor-note-cancel" type="button" class="btn btn-ghost btn-xs">&times;</button>
+        </form>
+        <div id="monitor-path-bar" class="monitor-path-bar hidden">
+          <span id="latest-video-path" class="mono-dim path-ellipsis"></span>
+          <span id="monitor-engine-meta" class="mono-dim"></span>
+        </div>
       </div>
     </section>
 
-    <section class="card is-collapsed" data-section-id="brand-system" aria-labelledby="brand-heading">
-      <div class="section-head">
-        <button type="button" class="section-toggle" aria-expanded="false" aria-controls="section-body-brand-system">
-          <span class="chevron" aria-hidden="true"></span>
-          <h2 id="brand-heading">Brand Design System</h2>
-          <span id="brand-status-pill" class="pill pill-muted">Unconfigured</span>
-          <span id="brand-specs-pill" class="pill pill-mono hidden"></span>
-        </button>
-        <span id="brand-source-label" class="meta-text"></span>
-      </div>
-      <div id="section-body-brand-system" class="section-body hidden">
-        <div id="brand-content" class="stack-sm"></div>
-      </div>
-    </section>
+    <!-- 4-Tab Navigation -->
+    <nav class="tabbar" role="tablist" aria-label="Studio Sections">
+      <button type="button" class="tab-btn is-active" role="tab" aria-selected="true" data-tab-target="timeline">
+        <span>Timeline</span>
+        <span id="tab-badge-timeline" class="tab-count hidden">0</span>
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab-target="review">
+        <span>Review</span>
+        <span id="tab-badge-review" class="tab-count tab-count-warn hidden">0</span>
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab-target="brand">
+        <span>Brand</span>
+        <span id="tab-badge-brand" class="tab-count hidden"></span>
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab-target="activity">
+        <span>Activity</span>
+        <span id="tab-badge-activity" class="tab-count hidden">0</span>
+      </button>
+    </nav>
 
-    <section class="card is-collapsed" data-section-id="learned-rules" aria-labelledby="rules-heading">
-      <div class="section-head">
-        <button type="button" class="section-toggle" aria-expanded="false" aria-controls="section-body-learned-rules">
-          <span class="chevron" aria-hidden="true"></span>
-          <h2 id="rules-heading">Learned Editing Rules</h2>
-          <span id="rules-count-pill" class="pill pill-mono">0</span>
-        </button>
-      </div>
-      <div id="section-body-learned-rules" class="section-body hidden">
-        <div id="learned-rules-list" class="rules-list"></div>
-      </div>
-    </section>
+    <!-- TAB 1: UNIFIED TIMELINE -->
+    <main class="tab-panels">
+      <section class="tab-panel" role="tabpanel" data-tab-panel="timeline">
+        <div class="panel-block">
+          <div class="block-head">
+            <h2>Timeline &amp; Pacing</h2>
+            <span id="pacing-summary" class="mono-dim">0 scenes &middot; 0.0s</span>
+          </div>
+          <div id="pacing-bar" class="pacing-bar"></div>
+          <div id="beat-sync-strip" class="inline-meta-row hidden"></div>
+        </div>
+        <div class="panel-block">
+          <div class="block-head">
+            <div class="block-title-row">
+              <h2>Master Voiceover</h2>
+              <span id="voiceover-summary-pill" class="mono-dim">No audio</span>
+            </div>
+            <span id="voiceover-model-pill" class="mono-dim">auto</span>
+          </div>
+          <div id="voiceover-brand-specs" class="inline-meta-row"></div>
+          <div id="voiceover-master-box" class="vo-master hidden"></div>
+        </div>
+        <div id="storyboard-gallery-block" class="panel-block hidden">
+          <div class="block-head">
+            <h2>Contact Sheets &amp; Stills</h2>
+            <span id="storyboard-count-pill" class="mono-dim">0 shots</span>
+          </div>
+          <div id="media-gallery" class="gallery-wrap"></div>
+        </div>
+        <div class="panel-block">
+          <div class="block-head">
+            <div class="block-title-row">
+              <h2>Scene Strip</h2>
+              <span id="script-summary-pill" class="mono-dim">No script</span>
+            </div>
+            <span id="script-stale-pill" class="badge badge-warn hidden">0 stale</span>
+          </div>
+          <div id="script-brand-instructions" class="stack-xs"></div>
+          <div id="timeline-scene-list" class="scene-strip"></div>
+        </div>
+      </section>
 
-    <section id="script-section" class="card is-collapsed" data-section-id="script" aria-labelledby="script-heading">
-      <div class="section-head">
-        <button type="button" class="section-toggle" aria-expanded="false" aria-controls="section-body-script">
-          <span class="chevron" aria-hidden="true"></span>
-          <h2 id="script-heading">Script</h2>
-          <span id="script-summary-pill" class="pill pill-mono">No script</span>
-          <span id="script-stale-pill" class="pill pill-muted hidden">0 stale</span>
-        </button>
-      </div>
-      <div id="section-body-script" class="section-body hidden">
-        <div id="script-brand-instructions" class="stack-sm"></div>
-        <div id="script-segments-list" class="script-segments-grid"></div>
-      </div>
-    </section>
+      <!-- TAB 2: REVIEW -->
+      <section class="tab-panel hidden" role="tabpanel" data-tab-panel="review">
+        <div class="panel-block">
+          <div class="block-head">
+            <div class="block-title-row">
+              <h2>Timestamped Notes</h2>
+              <span id="review-notes-count" class="mono-dim">0</span>
+            </div>
+            <button id="review-notes-copy-btn" type="button" class="btn btn-ghost btn-xs hidden" title="Copy notes as structured revision prompt">Copy Patch Prompt</button>
+          </div>
+          <div id="review-notes-list" class="notes-list"></div>
+        </div>
+        <div class="panel-block">
+          <div class="block-head">
+            <h2>Media &amp; Asset Approval</h2>
+            <span id="media-review-summary-pill" class="badge badge-muted">0 candidates</span>
+          </div>
+          <div id="media-review-list" class="review-grid"></div>
+        </div>
+        <div class="panel-block">
+          <div class="block-head">
+            <div class="block-title-row">
+              <h2>QA Audit &amp; Frames</h2>
+              <span id="qa-status-pill" class="badge badge-muted">QA: none</span>
+            </div>
+            <span id="qa-frames-pill" class="mono-dim hidden">0 frames</span>
+          </div>
+          <div id="qa-summary" class="qa-summary"></div>
+          <div id="qa-gallery" class="gallery-wrap"></div>
+        </div>
+      </section>
 
-    <section id="voiceover-section" class="card is-collapsed" data-section-id="voiceover" aria-labelledby="voiceover-heading">
-      <div class="section-head">
-        <button type="button" class="section-toggle" aria-expanded="false" aria-controls="section-body-voiceover">
-          <span class="chevron" aria-hidden="true"></span>
-          <h2 id="voiceover-heading">Voiceover</h2>
-          <span id="voiceover-summary-pill" class="pill pill-mono">No audio</span>
-          <span id="voiceover-model-pill" class="pill pill-muted pill-mono">auto</span>
-        </button>
-      </div>
-      <div id="section-body-voiceover" class="section-body hidden">
-        <div id="voiceover-brand-specs" class="stack-sm"></div>
-        <div id="voiceover-master-box" class="voiceover-master hidden"></div>
-        <div id="voiceover-segments-list" class="script-segments-grid"></div>
-      </div>
-    </section>
+      <!-- TAB 3: BRAND & LEARNED RULES -->
+      <section class="tab-panel hidden" role="tabpanel" data-tab-panel="brand">
+        <div class="panel-block">
+          <div class="block-head">
+            <div class="block-title-row">
+              <h2>Design System</h2>
+              <span id="brand-status-pill" class="badge badge-muted">Unconfigured</span>
+            </div>
+            <span id="brand-source-label" class="mono-dim"></span>
+          </div>
+          <span id="brand-specs-pill" class="mono-dim hidden"></span>
+          <div id="brand-content" class="stack-sm"></div>
+        </div>
+        <div class="panel-block">
+          <div class="block-head">
+            <h2>Learned Editing Rules</h2>
+            <span id="rules-count-pill" class="mono-dim">0 rules</span>
+          </div>
+          <div id="learned-rules-list" class="rules-list"></div>
+        </div>
+      </section>
 
-    <section class="card is-collapsed" data-section-id="beat-sync" aria-labelledby="beat-sync-heading">
-      <div class="section-head">
-        <button type="button" class="section-toggle" aria-expanded="false" aria-controls="section-body-beat-sync">
-          <span class="chevron" aria-hidden="true"></span>
-          <h2 id="beat-sync-heading">Beat Sync</h2>
-          <span id="beat-sync-summary-pill" class="pill pill-mono">none</span>
-        </button>
-      </div>
-      <div id="section-body-beat-sync" class="section-body hidden">
-        <div id="beat-sync-strip" class="beat-strip"></div>
-      </div>
-    </section>
-
-    <section class="card is-collapsed" data-section-id="storyboard" aria-labelledby="storyboard-heading">
-      <div class="section-head">
-        <button type="button" class="section-toggle" aria-expanded="false" aria-controls="section-body-storyboard">
-          <span class="chevron" aria-hidden="true"></span>
-          <h2 id="storyboard-heading">Storyboard</h2>
-          <span id="storyboard-count-pill" class="pill pill-mono">0 shots</span>
-        </button>
-      </div>
-      <div id="section-body-storyboard" class="section-body hidden">
-        <div id="media-gallery" class="gallery-wrap"></div>
-        <div id="storyboard-shots" class="shots-grid"></div>
-      </div>
-    </section>
-
-    <section class="card is-collapsed" data-section-id="qa" aria-labelledby="qa-heading">
-      <div class="section-head">
-        <button type="button" class="section-toggle" aria-expanded="false" aria-controls="section-body-qa">
-          <span class="chevron" aria-hidden="true"></span>
-          <h2 id="qa-heading">QA</h2>
-          <span id="qa-status-pill" class="pill pill-muted">QA: none</span>
-          <span id="qa-frames-pill" class="pill pill-mono hidden">0 frames</span>
-        </button>
-      </div>
-      <div id="section-body-qa" class="section-body hidden">
-        <div id="qa-gallery" class="gallery-wrap"></div>
-        <div id="qa-summary" class="qa-summary"></div>
-      </div>
-    </section>
-
-    <section id="media-review-section" class="card is-collapsed" data-section-id="media-review" aria-labelledby="media-review-heading">
-      <div class="section-head">
-        <button type="button" class="section-toggle" aria-expanded="false" aria-controls="section-body-media-review">
-          <span class="chevron" aria-hidden="true"></span>
-          <h2 id="media-review-heading">Media &amp; Asset Approval</h2>
-          <span id="media-review-summary-pill" class="pill pill-mono">0 candidates</span>
-        </button>
-      </div>
-      <div id="section-body-media-review" class="section-body hidden">
-        <div id="media-review-list" class="review-grid"></div>
-      </div>
-    </section>
-
-    <section id="latest-video-section" class="card featured-video-card is-empty is-collapsed" data-section-id="latest-video" aria-labelledby="latest-video-heading">
-      <div class="section-head">
-        <button type="button" class="section-toggle" aria-expanded="false" aria-controls="section-body-latest-video">
-          <span class="chevron" aria-hidden="true"></span>
-          <h2 id="latest-video-heading">Latest Rendered Video</h2>
-          <span id="latest-video-duration-pill" class="pill pill-mono hidden"></span>
-          <span id="latest-video-mode-pill" class="pill pill-muted hidden"></span>
-          <span id="latest-video-specs-pill" class="pill pill-mono hidden"></span>
-        </button>
-        <div id="latest-video-actions" class="output-actions"></div>
-      </div>
-      <div id="section-body-latest-video" class="section-body hidden">
-        <div id="latest-video-body" class="featured-video-body"></div>
-      </div>
-    </section>
-
-    <section class="card is-collapsed" data-section-id="pipeline-jobs" aria-labelledby="jobs-heading">
-      <div class="section-head">
-        <button type="button" class="section-toggle" aria-expanded="false" aria-controls="section-body-pipeline-jobs">
-          <span class="chevron" aria-hidden="true"></span>
-          <h2 id="jobs-heading">Pipeline Jobs</h2>
-          <span id="jobs-count-pill" class="pill pill-mono">0 jobs</span>
-        </button>
-        <span id="jobs-smoke-pill" class="meta-text"></span>
-      </div>
-      <div id="section-body-pipeline-jobs" class="section-body hidden">
-        <div id="jobs-container" class="jobs-table-wrap"></div>
-      </div>
-    </section>
+      <!-- TAB 4: ACTIVITY -->
+      <section class="tab-panel hidden" role="tabpanel" data-tab-panel="activity">
+        <div class="panel-block">
+          <div class="block-head">
+            <div class="block-title-row">
+              <h2>Pipeline Activity</h2>
+              <span id="jobs-count-pill" class="mono-dim">0 jobs</span>
+            </div>
+            <span id="jobs-smoke-pill" class="mono-dim"></span>
+          </div>
+          <div id="jobs-container" class="job-cards-list"></div>
+        </div>
+      </section>
+    </main>
   </div>
 
+  <!-- Lightbox Modal -->
   <div id="lightbox-modal" class="lightbox hidden" role="dialog" aria-modal="true" aria-labelledby="lightbox-title">
     <div class="lightbox-card">
       <div class="lightbox-head">
-        <span id="lightbox-title" class="meta-text">Preview</span>
+        <span id="lightbox-title" class="mono-dim">Preview</span>
         <div class="lightbox-controls">
-          <button id="lightbox-prev-btn" type="button" class="btn btn-secondary btn-xs" aria-label="Previous image" title="Previous (ArrowLeft)">&larr;</button>
-          <button id="lightbox-next-btn" type="button" class="btn btn-secondary btn-xs" aria-label="Next image" title="Next (ArrowRight)">&rarr;</button>
-          <button id="lightbox-close-btn" type="button" class="btn btn-secondary">Close</button>
+          <button id="lightbox-prev-btn" type="button" class="btn btn-ghost btn-xs" aria-label="Previous image" title="Previous (ArrowLeft)">&larr;</button>
+          <button id="lightbox-next-btn" type="button" class="btn btn-ghost btn-xs" aria-label="Next image" title="Next (ArrowRight)">&rarr;</button>
+          <button id="lightbox-close-btn" type="button" class="btn btn-ghost btn-xs">Close</button>
         </div>
       </div>
       <img id="lightbox-img" alt="Studio preview frame">
-      <div id="lightbox-caption" class="lightbox-caption meta-text hidden"></div>
+      <div id="lightbox-caption" class="lightbox-caption mono-dim hidden"></div>
     </div>
   </div>
 
@@ -212,6 +264,7 @@
   <script defer src="/lightbox.js"></script>
   <script defer src="/overview-view.js"></script>
   <script defer src="/media-review-view.js"></script>
+  <script defer src="/monitor-view.js"></script>
   <script defer src="/jobs-view.js"></script>
   <script defer src="/script-view.js"></script>
   <script defer src="/app.js"></script>

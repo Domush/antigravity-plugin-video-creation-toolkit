@@ -12,7 +12,7 @@
   "parameters": {
     "particleCount": 2400,
     "coalesceTimeSec": 1.8,
-    "bloomIntensity": 0.85,
+    "bloomIntensity": 0.25,
     "deterministicSeed": 42
   },
   "inputs": ["targetMaskOrMesh", "brandTokens"],

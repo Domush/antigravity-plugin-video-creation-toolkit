@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { runDoctor } from "../../lib/doctor.js";
 import { VctGlobalStore, VctStoreRegistry } from "../../lib/store.js";
 import { MediaSecurityError, streamSafeMediaResponse } from "../../lib/studio-state.js";
+import { handleStandaloneActionRequest, registerSidecarActionRoutes } from "../../lib/studio-events.js";
 import {
   BASE_SECURITY_HEADERS,
   createStudioHandlers,
@@ -217,6 +218,7 @@ export async function startStudioServer({
       app.api("/api/state", wrapSidecarJson("GET /api/state", (data) => handlers.getPublicState(data)), "GET");
       app.api("/api/doctor/refresh", wrapSidecarJson("POST /api/doctor/refresh", (data) => handlers.postDoctorRefresh(data)), "POST");
       app.api("/api/open", wrapSidecarJson("POST /api/open", (data) => handlers.postOpenTarget(data)), "POST");
+      registerSidecarActionRoutes(app, wrapSidecarJson, handlers);
       app.api("/api/preview", (data) => {
         try {
           const preview = handlers.getPreviewHtmlAsset(data);
@@ -348,6 +350,21 @@ export async function startStudioServer({
           const bodyParams = await readJsonBody(req);
           const payload = await handlers.postOpenTarget({ ...queryParams, ...bodyParams });
           sendJson(res, 200, payload);
+          return;
+        }
+
+        if (
+          await handleStandaloneActionRequest({
+            req,
+            res,
+            url,
+            handlers,
+            securityHeaders: BASE_SECURITY_HEADERS,
+            sendJson,
+            assertLocalStandaloneRequest,
+            readJsonBody
+          })
+        ) {
           return;
         }
 

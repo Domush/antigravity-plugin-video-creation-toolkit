@@ -1,9 +1,6 @@
 (function () {
   let activeMasterSrc = null;
   let activeMasterAudio = null;
-  let activeMasterMetaSpan = null;
-  let activeMasterCapWrap = null;
-  let activeMasterCapPre = null;
   const activeSegmentAudios = new Map();
 
   function defaultEl(tag, className, text) {
@@ -13,34 +10,31 @@
     return node;
   }
 
+  function formatTs(sec) {
+    const clean = Math.max(0, Number(sec) || 0);
+    const m = Math.floor(clean / 60);
+    const s = Math.floor(clean % 60);
+    const tenths = Math.floor((clean % 1) * 10);
+    return `${m}:${String(s).padStart(2, "0")}.${tenths}`;
+  }
+
   function disposeAudioElement(audioEl) {
     if (!audioEl) return;
-    try {
-      audioEl.pause();
-    } catch {
-      // Ignore media pause errors
-    }
+    try { audioEl.pause(); } catch { /* ignore */ }
     if (audioEl.dataset) delete audioEl.dataset.vctMediaSrc;
     audioEl.removeAttribute("src");
-    if (typeof audioEl.load === "function") {
-      audioEl.load();
-    }
+    audioEl.load?.();
   }
 
   function createOrReuseAudio(src, className, id, existingSrc, existingEl, el, bindMediaSource, rawMediaUrl) {
-    if (existingEl && existingSrc === src) {
-      return existingEl;
-    }
+    if (existingEl && existingSrc === src) return existingEl;
     disposeAudioElement(existingEl);
     const audio = el("audio", className);
     if (id) audio.id = id;
     audio.setAttribute("controls", "");
     audio.setAttribute("preload", "metadata");
-    if (typeof bindMediaSource === "function" && rawMediaUrl) {
-      bindMediaSource(audio, rawMediaUrl);
-    } else {
-      audio.src = src;
-    }
+    if (typeof bindMediaSource === "function" && rawMediaUrl) bindMediaSource(audio, rawMediaUrl);
+    else audio.src = src;
     return audio;
   }
 
@@ -48,257 +42,271 @@
     disposeAudioElement(activeMasterAudio);
     activeMasterAudio = null;
     activeMasterSrc = null;
-    activeMasterMetaSpan = null;
-    activeMasterCapWrap = null;
-    activeMasterCapPre = null;
-    for (const entry of activeSegmentAudios.values()) {
-      disposeAudioElement(entry.el);
-    }
+    for (const entry of activeSegmentAudios.values()) disposeAudioElement(entry.el);
     activeSegmentAudios.clear();
   }
 
-  function renderScriptBrandInstructions(container, brandScript, el) {
-    if (!container) return;
-    const nodes = [];
-    const bs = brandScript && typeof brandScript === "object" ? brandScript : {};
-    const specs = [
-      ["Tone", bs.tone],
-      ["Style", bs.style],
-      ["Detail", bs.detailLevel],
-      ["Target WPM", bs.targetWpm !== undefined && bs.targetWpm !== null ? `${bs.targetWpm} wpm` : null],
-      ["Hook Style", bs.hookStyle],
-      ["Audience", bs.targetAudience]
-    ].filter(([, val]) => val !== undefined && val !== null && String(val).trim() !== "");
+  function mergeTimelineScenes(storyboard, script, voiceover) {
+    const shots = Array.isArray(storyboard?.shots) ? storyboard.shots : [];
+    const scriptSegs = Array.isArray(script?.segments) ? script.segments : [];
+    const voSegs = Array.isArray(voiceover?.segments) ? voiceover.segments : [];
+    const scriptById = new Map(scriptSegs.map((s) => [s.id, s]));
+    const voById = new Map(voSegs.map((v) => [v.segmentId || v.id, v]));
+    const baseList = shots.length > 0 ? shots : scriptSegs.length > 0 ? scriptSegs : voSegs;
 
-    if (specs.length > 0) {
-      const grid = el("div", "specs-grid");
-      for (const [label, value] of specs) {
-        const box = el("div", "spec-box");
-        box.append(el("div", "spec-label", label), el("div", "spec-val", String(value)));
-        grid.append(box);
-      }
-      nodes.push(grid);
-    }
-
-    if (typeof bs.instructions === "string" && bs.instructions.trim()) {
-      const box = el("div", "brand-instructions-box");
-      box.append(el("div", "spec-label", "Script Instructions"), el("div", "segment-text", bs.instructions.trim()));
-      nodes.push(box);
-    }
-
-    if (Array.isArray(bs.forbiddenPhrases) && bs.forbiddenPhrases.length > 0) {
-      const row = el("div", "rule-meta");
-      row.append(el("span", "spec-label", "Forbidden:"));
-      for (const phrase of bs.forbiddenPhrases.slice(0, 12)) {
-        row.append(el("span", "pill pill-warn", phrase));
-      }
-      nodes.push(row);
-    }
-
-    container.replaceChildren(...nodes);
+    let cursor = 0;
+    return baseList.map((item, idx) => {
+      const segId = item.segmentId || item.id || `seg_${String(idx + 1).padStart(2, "0")}`;
+      const s = scriptById.get(segId) || scriptSegs[idx] || null;
+      const v = voById.get(segId) || voSegs[idx] || null;
+      const shot = shots[idx] || null;
+      const durationSec = Number(
+        v?.durationSec ?? shot?.durationSec ?? s?.actualDurationSec ?? s?.estimatedDurationSec ?? item.durationSec ?? 3
+      );
+      const startSec = Number.isFinite(Number(item.startSec)) ? Number(item.startSec) : cursor;
+      const endSec = Number.isFinite(Number(item.endSec)) ? Number(item.endSec) : startSec + (Number.isFinite(durationSec) ? durationSec : 3);
+      cursor = endSec;
+      return {
+        index: item.index ?? idx + 1,
+        id: segId,
+        title: shot?.title || s?.title || v?.title || `Scene ${idx + 1}`,
+        kind: shot?.kind || s?.shotKind || item.template || "scene",
+        startSec,
+        endSec,
+        durationSec: Math.max(0.1, endSec - startSec),
+        text: s?.text || item.narration || "",
+        visualCue: s?.visualCue || shot?.notes || "",
+        stale: Boolean(s?.stale),
+        cached: Boolean(v?.cached),
+        mediaUrl: shot?.mediaUrl || null,
+        audioUrl: v?.audioUrl || s?.audioUrl || null
+      };
+    });
   }
 
-  function renderVoiceoverSpecs(container, voiceover, el) {
-    if (!container) return;
-    const voBadges = el("div", "rule-meta");
-    const quantization = voiceover?.quantization || "auto";
-    const backend = voiceover?.backend || "auto";
-    voBadges.append(
-      el("span", "pill pill-accent pill-mono", `Quant: ${quantization}`),
-      el("span", "pill pill-mono", `Backend: ${backend}`)
-    );
-    if (voiceover?.speed !== undefined && voiceover?.speed !== null) {
-      voBadges.append(el("span", "pill pill-mono", `${voiceover.speed}x`));
+  function renderPacingBar(scenes, brandSystem, deps) {
+    const { el, onSeekMonitor } = deps;
+    const barEl = document.getElementById("pacing-bar");
+    const summaryEl = document.getElementById("pacing-summary");
+    if (!barEl) return;
+    const totalSec = scenes.reduce((acc, s) => acc + s.durationSec, 0);
+    const isVertical = brandSystem?.brand?.aspectRatio === "9:16";
+    const overShorts = isVertical && totalSec > 59;
+    if (summaryEl) {
+      summaryEl.textContent = `${scenes.length} scene${scenes.length === 1 ? "" : "s"} · ${totalSec.toFixed(1)}s${overShorts ? " (>59s!)" : ""}`;
+      summaryEl.style.color = overShorts ? "var(--err)" : "";
     }
-    if (voiceover?.targetLufs !== undefined && voiceover?.targetLufs !== null) {
-      voBadges.append(el("span", "pill pill-mono", `${voiceover.targetLufs} LUFS`));
-    }
-    if (voiceover?.cloning?.enabled) {
-      const cloneLabel = voiceover.cloning.voiceName
-        ? `Voice Clone: ${voiceover.cloning.voiceName}`
-        : `Voice Clone: ${voiceover.cloning.referenceAudio}`;
-      const clonePill = el("span", "pill pill-ok", cloneLabel);
-      if (voiceover.cloning.referenceAudio) {
-        clonePill.title = `${voiceover.cloning.referenceAudio}`;
-      }
-      voBadges.append(clonePill);
-    } else if (voiceover?.cloning?.voiceName) {
-      voBadges.append(el("span", "pill pill-muted", `Voice: ${voiceover.cloning.voiceName}`));
-    }
-    container.replaceChildren(voBadges);
-  }
-
-  function renderMasterVoiceover(container, voiceover, buildMediaSrc, bindMediaSource, el) {
-    if (!container) return;
-    const masterSrc = voiceover?.masterAudioUrl ? buildMediaSrc(voiceover.masterAudioUrl) : "";
-    const durText =
-      voiceover?.totalDurationSec !== null && voiceover?.totalDurationSec !== undefined
-        ? `${voiceover.totalDurationSec}s`
-        : "--";
-    const srText = voiceover?.sampleRate ? `${voiceover.sampleRate} Hz` : "--";
-    const metaLabel = `${durText} · ${srText} · ${voiceover?.targetLufs ?? -16} LUFS`;
-
-    if (
-      masterSrc &&
-      activeMasterAudio &&
-      activeMasterSrc === masterSrc &&
-      activeMasterAudio.parentNode === container
-    ) {
-      if (activeMasterMetaSpan) {
-        activeMasterMetaSpan.textContent = metaLabel;
-      }
-      if (voiceover?.captionsPreview) {
-        if (!activeMasterCapWrap || activeMasterCapWrap.parentNode !== container) {
-          activeMasterCapWrap = el("div", "stack-sm");
-          activeMasterCapPre = el("pre", "captions-preview", voiceover.captionsPreview);
-          activeMasterCapWrap.append(
-            el("div", "spec-label", "Captions Preview (captions.srt)"),
-            activeMasterCapPre
-          );
-          container.append(activeMasterCapWrap);
-        } else if (activeMasterCapPre) {
-          activeMasterCapPre.textContent = voiceover.captionsPreview;
-        }
-      } else if (activeMasterCapWrap) {
-        if (activeMasterCapWrap.parentNode === container) {
-          container.removeChild(activeMasterCapWrap);
-        }
-        activeMasterCapWrap = null;
-        activeMasterCapPre = null;
-      }
-      container.classList.remove("hidden");
+    if (scenes.length === 0 || totalSec <= 0) {
+      barEl.replaceChildren();
       return;
     }
+    const segBtns = scenes.map((scene, idx) => {
+      const pct = Math.max(4, (scene.durationSec / totalSec) * 100);
+      const btn = el("button", `pacing-seg pacing-seg-${idx % 6}${overShorts ? " pacing-seg-over" : ""}`, `#${scene.index}`);
+      btn.type = "button";
+      btn.style.flex = `0 0 ${pct.toFixed(2)}%`;
+      btn.title = `#${scene.index} ${scene.title} (${formatTs(scene.startSec)} – ${formatTs(scene.endSec)} · ${scene.durationSec.toFixed(1)}s)`;
+      btn.addEventListener("click", () => onSeekMonitor?.(scene.startSec));
+      return btn;
+    });
+    barEl.replaceChildren(...segBtns);
+  }
 
-    const nodes = [];
-    if (masterSrc) {
-      activeMasterAudio = createOrReuseAudio(
-        masterSrc,
-        "audio-player",
-        "voiceover-master-player",
-        activeMasterSrc,
-        activeMasterAudio,
-        el,
-        bindMediaSource,
-        voiceover.masterAudioUrl
-      );
-      activeMasterSrc = masterSrc;
+  function buildWaveformSvg(wf) {
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", `0 0 ${wf.bars.length * 4} 36`);
+    svg.setAttribute("preserveAspectRatio", "none");
+    svg.style.cssText = "width:100%;height:34px;display:block;cursor:pointer;background:var(--well);border:1px solid var(--border);border-radius:5px;padding:3px 2px;";
+    svg.title = `Peak ${wf.peakDb} dBFS · Lead silence ${wf.leadingSilenceMs}ms · Click to seek`;
+    wf.bars.forEach((amp, i) => {
+      const h = Math.max(2, Math.round(amp * 30));
+      const rect = document.createElementNS(NS, "rect");
+      rect.setAttribute("x", String(i * 4 + 0.6));
+      rect.setAttribute("y", String((36 - h) / 2));
+      rect.setAttribute("width", "2.6");
+      rect.setAttribute("height", String(h));
+      rect.setAttribute("rx", "1");
+      rect.setAttribute("fill", amp >= 0.98 ? "#f87171" : "#38bdf8");
+      svg.appendChild(rect);
+    });
+    svg.addEventListener("click", (e) => {
+      const rect = svg.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
+      if (activeMasterAudio && Number.isFinite(activeMasterAudio.duration)) {
+        activeMasterAudio.currentTime = ratio * activeMasterAudio.duration;
+      }
+    });
+    return svg;
+  }
 
-      const metaRow = el("div", "featured-video-meta");
-      activeMasterMetaSpan = el("span", "meta-text", metaLabel);
-      metaRow.append(el("strong", null, "Master Voiceover (voiceover.wav)"), activeMasterMetaSpan);
-      nodes.push(metaRow, activeMasterAudio);
-    } else {
+  function renderMasterVoiceover(brandSystem, voiceover, deps) {
+    const { el, buildMediaSrc, bindMediaSource } = deps;
+    const summaryPill = document.getElementById("voiceover-summary-pill");
+    const modelPill = document.getElementById("voiceover-model-pill");
+    const specsEl = document.getElementById("voiceover-brand-specs");
+    const masterEl = document.getElementById("voiceover-master-box");
+    const voSegs = Array.isArray(voiceover?.segments) ? voiceover.segments : [];
+    if (summaryPill) {
+      summaryPill.textContent = voiceover?.exists
+        ? `${voiceover.totalDurationSec ?? "--"}s · ${voSegs.length} segs`
+        : voiceover?.error ? "Error" : "No audio";
+    }
+    if (modelPill) {
+      const q = voiceover?.quantization || brandSystem?.brand?.voiceover?.quantization || "auto";
+      const b = voiceover?.backend || brandSystem?.brand?.voiceover?.backend || "auto";
+      modelPill.textContent = `${q} · ${b}`;
+    }
+    if (specsEl) {
+      const bits = [];
+      if (voiceover?.targetLufs !== undefined) bits.push(`${voiceover.targetLufs} LUFS`);
+      if (voiceover?.sampleRate) bits.push(`${voiceover.sampleRate} Hz`);
+      if (voiceover?.cloning?.enabled) bits.push(`Clone: ${voiceover.cloning.voiceName || "custom"}`);
+      else if (voiceover?.cloning?.voiceName) bits.push(`Voice: ${voiceover.cloning.voiceName}`);
+      specsEl.textContent = bits.join(" · ");
+    }
+    if (!masterEl) return;
+    const masterSrc = voiceover?.masterAudioUrl ? buildMediaSrc(voiceover.masterAudioUrl) : "";
+    if (!masterSrc) {
       disposeAudioElement(activeMasterAudio);
       activeMasterAudio = null;
       activeMasterSrc = null;
-      activeMasterMetaSpan = null;
-      if (voiceover?.error) {
-        nodes.push(el("div", "empty-note", `Voiceover manifest error: ${voiceover.error}`));
-      }
+      masterEl.classList.add("hidden");
+      masterEl.replaceChildren();
+      return;
     }
-
+    activeMasterAudio = createOrReuseAudio(
+      masterSrc,
+      "audio-player",
+      "voiceover-master-player",
+      activeMasterSrc,
+      activeMasterAudio,
+      el,
+      bindMediaSource,
+      voiceover.masterAudioUrl
+    );
+    activeMasterSrc = masterSrc;
+    const nodes = [activeMasterAudio];
+    if (Array.isArray(voiceover?.waveform?.bars) && voiceover.waveform.bars.length > 0) {
+      nodes.unshift(buildWaveformSvg(voiceover.waveform));
+    }
     if (voiceover?.captionsPreview) {
-      activeMasterCapWrap = el("div", "stack-sm");
-      activeMasterCapPre = el("pre", "captions-preview", voiceover.captionsPreview);
-      activeMasterCapWrap.append(
-        el("div", "spec-label", "Captions Preview (captions.srt)"),
-        activeMasterCapPre
-      );
-      nodes.push(activeMasterCapWrap);
-    } else {
-      activeMasterCapWrap = null;
-      activeMasterCapPre = null;
+      nodes.push(el("pre", "captions-preview", voiceover.captionsPreview));
     }
-
-    container.classList.toggle("hidden", nodes.length === 0);
-    container.replaceChildren(...nodes);
+    masterEl.replaceChildren(...nodes);
+    masterEl.classList.remove("hidden");
   }
 
-  function resolveMergedSegments(script, voiceover) {
-    const scriptSegs = Array.isArray(script?.segments) ? script.segments : [];
-    const voSegs = Array.isArray(voiceover?.segments) ? voiceover.segments : [];
-    if (scriptSegs.length > 0) {
-      return scriptSegs;
-    }
-    return voSegs.map((v, idx) => ({
-      index: v.index ?? idx + 1,
-      id: v.id || `seg_${String(idx + 1).padStart(2, "0")}`,
-      title: v.title || `Segment ${idx + 1}`,
-      text: "",
-      visualCue: "",
-      shotKind: "voiceover",
-      durationSec: v.durationSec,
-      estimatedDurationSec: v.durationSec,
-      actualDurationSec: v.durationSec,
-      stale: false,
-      cached: v.cached,
-      audioUrl: v.audioUrl || null
-    }));
-  }
+  function renderUnifiedTimeline({ brandSystem, storyboard, script, voiceover } = {}, deps = {}) {
+    const el = deps.el || defaultEl;
+    const buildMediaSrc = deps.buildMediaSrc || ((u) => u || "");
+    const bindMediaSource = deps.bindMediaSource || null;
+    const openLightbox = deps.openLightbox || (() => {});
+    const onSeekMonitor = deps.onSeekMonitor || (() => {});
 
-  function getSegmentStatus(seg) {
-    if (seg.stale) return { label: "stale", cls: "pill-warn" };
-    if (seg.audioUrl) {
-      return seg.cached ? { label: "cached", cls: "pill-muted" } : { label: "synthesized", cls: "pill-ok" };
-    }
-    return { label: "pending", cls: "pill-muted" };
-  }
+    const scenes = mergeTimelineScenes(storyboard, script, voiceover);
+    renderPacingBar(scenes, brandSystem, { el, onSeekMonitor });
+    renderMasterVoiceover(brandSystem, voiceover, { el, buildMediaSrc, bindMediaSource });
 
-  function renderSegmentAudioList(container, segs, buildMediaSrc, bindMediaSource, el, emptyNote) {
-    if (!container) return;
+    const scriptSummary = document.getElementById("script-summary-pill");
+    const stalePill = document.getElementById("script-stale-pill");
+    if (scriptSummary) {
+      scriptSummary.textContent = script?.exists
+        ? `${script.totalWordCount ?? 0} words @ ${script.targetWpm ?? 150} WPM`
+        : "No script";
+    }
+    const staleCount = Number(script?.staleCount || 0);
+    if (stalePill) {
+      stalePill.textContent = `${staleCount} stale`;
+      stalePill.classList.toggle("hidden", staleCount <= 0);
+    }
+
+    const listEl = document.getElementById("timeline-scene-list");
+    if (!listEl) return;
     const activeKeys = new Set();
-    if (segs.length === 0) {
-      for (const entry of activeSegmentAudios.values()) {
-        disposeAudioElement(entry.el);
-      }
+    if (scenes.length === 0) {
+      for (const entry of activeSegmentAudios.values()) disposeAudioElement(entry.el);
       activeSegmentAudios.clear();
-      container.replaceChildren(el("div", "empty-note", emptyNote));
+      listEl.replaceChildren(el("div", "empty-note", "No scenes yet. Save a script or storyboard to populate the timeline."));
       return;
     }
 
-    const syncBodySlot = (bodySlot, seg) => {
-      const bodyNodes = [];
-      if (seg.text) bodyNodes.push(el("div", "segment-text", seg.text));
-      if (seg.visualCue) bodyNodes.push(el("div", "segment-cue", `Visual cue: ${seg.visualCue}`));
-      bodySlot.replaceChildren(...bodyNodes);
-    };
-
-    const cards = segs.map((seg, idx) => {
-      const segKey = seg.id || `seg_${idx + 1}`;
-      activeKeys.add(segKey);
-      const segSrc = seg.audioUrl ? buildMediaSrc(seg.audioUrl) : "";
-      const prev = activeSegmentAudios.get(segKey);
-      const status = getSegmentStatus(seg);
-
-      if (prev && prev.src === segSrc && prev.card && prev.card.parentNode === container && segSrc) {
-        if (prev.titleEl) prev.titleEl.textContent = `#${seg.index ?? idx + 1} ${seg.title || segKey}`;
-        if (prev.durEl) prev.durEl.textContent = `${seg.actualDurationSec ?? seg.estimatedDurationSec ?? "--"}s`;
-        if (prev.statusPill) {
-          prev.statusPill.textContent = status.label;
-          prev.statusPill.className = `pill ${status.cls}`;
-        }
-        if (prev.kindPill) prev.kindPill.textContent = seg.shotKind || "scene";
-        if (prev.bodySlot) syncBodySlot(prev.bodySlot, seg);
-        return prev.card;
+    const rows = scenes.map((scene) => {
+      activeKeys.add(scene.id);
+      const row = el("div", `scene-row${scene.mediaUrl ? "" : " no-thumb"}${scene.stale ? " is-stale" : ""}`);
+      if (scene.mediaUrl) {
+        const thumbCol = el("div", "scene-thumb-col");
+        const btn = el("button", "shot-thumb-btn");
+        btn.type = "button";
+        btn.setAttribute("aria-label", `Preview scene ${scene.index}`);
+        const img = el("img", "thumb-img");
+        if (typeof bindMediaSource === "function") bindMediaSource(img, scene.mediaUrl);
+        else img.src = buildMediaSrc(scene.mediaUrl);
+        img.alt = scene.title;
+        btn.append(img);
+        btn.addEventListener("click", () => openLightbox(`#${scene.index} ${scene.title}`, buildMediaSrc(scene.mediaUrl)));
+        thumbCol.append(btn);
+        row.append(thumbCol);
       }
 
-      const card = el("div", "segment-card");
-      const head = el("div", "shot-head");
-      const titleEl = el("span", "shot-title", `#${seg.index ?? idx + 1} ${seg.title || segKey}`);
-      const durEl = el("span", "pill pill-mono", `${seg.actualDurationSec ?? seg.estimatedDurationSec ?? "--"}s`);
-      head.append(titleEl, durEl);
+      const main = el("div", "scene-main");
+      const head = el("div", "scene-head");
+      const left = el("div", "block-title-row");
+      left.append(el("span", "scene-title", `#${scene.index} ${scene.title}`), el("span", "mono-dim", scene.kind));
+      if (scene.stale) left.append(el("span", "badge badge-warn", "stale"));
+      const tcBtn = el("button", "scene-tc-btn", `${formatTs(scene.startSec)} · ${scene.durationSec.toFixed(1)}s`);
+      tcBtn.type = "button";
+      tcBtn.title = "Seek monitor to scene start";
+      tcBtn.addEventListener("click", () => onSeekMonitor(scene.startSec));
+      head.append(left, tcBtn);
+      main.append(head);
 
-      const badgeRow = el("div", "rule-meta");
-      const statusPill = el("span", `pill ${status.cls}`, status.label);
-      const kindPill = el("span", "pill pill-mono", seg.shotKind || "scene");
-      badgeRow.append(statusPill, kindPill);
+      if (scene.text) main.append(el("div", "scene-narration", scene.text));
+      if (scene.visualCue) main.append(el("div", "scene-cue", scene.visualCue));
+      if (scene.text && typeof deps.apiFetch === "function") {
+        const editBtn = el("button", "btn btn-ghost btn-xs", "Edit");
+        editBtn.type = "button";
+        editBtn.style.alignSelf = "flex-start";
+        editBtn.addEventListener("click", () => {
+          const form = el("form", "stack-xs");
+          const ta = document.createElement("textarea");
+          ta.className = "note-input";
+          ta.rows = 3;
+          ta.value = scene.text;
+          const bar = el("div", "review-actions");
+          const saveBtn = el("button", "btn btn-primary btn-xs", "Save (mark stale)");
+          saveBtn.type = "submit";
+          const cancelBtn = el("button", "btn btn-ghost btn-xs", "Cancel");
+          cancelBtn.type = "button";
+          cancelBtn.addEventListener("click", () => form.replaceWith(editBtn));
+          form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            saveBtn.disabled = true;
+            try {
+              const res = await deps.apiFetch(deps.buildUrl("/api/script/segment"), {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ segmentId: scene.id, text: ta.value })
+              });
+              if (!res.ok) throw new Error(`HTTP ${res.status}`);
+              deps.setStatusText?.(`Patched ${scene.id} (marked stale)`);
+              deps.onRefreshRequested?.();
+            } catch (err) {
+              deps.setStatusText?.(`Edit failed: ${err?.message || "error"}`);
+              saveBtn.disabled = false;
+            }
+          });
+          bar.append(saveBtn, cancelBtn);
+          form.append(ta, bar);
+          editBtn.replaceWith(form);
+          ta.focus();
+        });
+        main.append(editBtn);
+      }
 
-      const bodySlot = el("div", "stack-sm");
-      syncBodySlot(bodySlot, seg);
-      card.append(head, badgeRow, bodySlot);
-
-      if (segSrc) {
+      if (scene.audioUrl) {
+        const segSrc = buildMediaSrc(scene.audioUrl);
+        const prev = activeSegmentAudios.get(scene.id);
         const audioEl = createOrReuseAudio(
           segSrc,
           "audio-player segment-audio-player",
@@ -307,174 +315,26 @@
           prev?.el || null,
           el,
           bindMediaSource,
-          seg.audioUrl
+          scene.audioUrl
         );
-        activeSegmentAudios.set(segKey, {
-          src: segSrc,
-          el: audioEl,
-          card,
-          titleEl,
-          durEl,
-          statusPill,
-          kindPill,
-          bodySlot
-        });
-        card.append(audioEl);
-      } else if (prev) {
-        disposeAudioElement(prev.el);
-        activeSegmentAudios.delete(segKey);
+        activeSegmentAudios.set(scene.id, { src: segSrc, el: audioEl });
+        main.append(audioEl);
       }
-
-      return card;
+      row.append(main);
+      return row;
     });
 
-    for (const [key, entry] of activeSegmentAudios.entries()) {
-      if (!activeKeys.has(key)) {
+    for (const [k, entry] of activeSegmentAudios.entries()) {
+      if (!activeKeys.has(k)) {
         disposeAudioElement(entry.el);
-        activeSegmentAudios.delete(key);
+        activeSegmentAudios.delete(k);
       }
     }
-
-    const canReuseExactOrder =
-      container.children.length === cards.length &&
-      cards.every((c, i) => container.children[i] === c);
-    if (!canReuseExactOrder) {
-      container.replaceChildren(...cards);
-    }
-  }
-
-  function renderScript({ brandSystem, script } = {}, deps = {}) {
-    const el = deps.el || defaultEl;
-    const summaryPill = document.getElementById("script-summary-pill");
-    const stalePill = document.getElementById("script-stale-pill");
-    const instructionsEl = document.getElementById("script-brand-instructions");
-    const segmentsEl = document.getElementById("script-segments-list");
-    if (!summaryPill || !stalePill || !instructionsEl || !segmentsEl) return;
-
-    const segs = Array.isArray(script?.segments) ? script.segments : [];
-    if (script?.exists) {
-      const durText = `${script.totalDurationSec ?? 0}s`;
-      const countText = `${script.segmentCount ?? segs.length} segs`;
-      const wpmText = script.targetWpm ? ` @ ${script.targetWpm} WPM` : "";
-      summaryPill.textContent = `${durText} · ${countText} · ${script.totalWordCount ?? 0} words${wpmText}`;
-      summaryPill.className = "pill pill-mono pill-ok";
-    } else {
-      summaryPill.textContent = script?.error ? "Script Error" : "No script";
-      summaryPill.className = `pill pill-mono ${script?.error ? "pill-err" : "pill-muted"}`;
-    }
-
-    const staleCount = Number(script?.staleCount || 0);
-    stalePill.textContent = `${staleCount} stale`;
-    stalePill.classList.toggle("hidden", staleCount <= 0);
-    if (staleCount > 0) stalePill.className = "pill pill-warn";
-
-    renderScriptBrandInstructions(instructionsEl, brandSystem?.brand?.script, el);
-
-    const hasSeparateVoiceoverList = Boolean(document.getElementById("voiceover-segments-list"));
-    if (hasSeparateVoiceoverList) {
-      if (segs.length === 0) {
-        segmentsEl.replaceChildren(
-          el(
-            "div",
-            "empty-note",
-            script?.error
-              ? `Script error: ${script.error}`
-              : "No .vct/script.json segments yet. Run vct_script to populate."
-          )
-        );
-      } else {
-        const cards = segs.map((seg, idx) => {
-          const card = el("div", "segment-card");
-          const head = el("div", "shot-head");
-          head.append(
-            el("span", "shot-title", `#${seg.index ?? idx + 1} ${seg.title || seg.id || `Segment ${idx + 1}`}`),
-            el("span", "pill pill-mono", `${seg.actualDurationSec ?? seg.estimatedDurationSec ?? "--"}s`)
-          );
-          const badgeRow = el("div", "rule-meta");
-          const status = getSegmentStatus(seg);
-          badgeRow.append(
-            el("span", `pill ${status.cls}`, status.label),
-            el("span", "pill pill-mono", seg.shotKind || "scene")
-          );
-          card.append(head, badgeRow);
-          if (seg.text) card.append(el("div", "segment-text", seg.text));
-          if (seg.visualCue) card.append(el("div", "segment-cue", `Visual cue: ${seg.visualCue}`));
-          return card;
-        });
-        segmentsEl.replaceChildren(...cards);
-      }
-    }
-  }
-
-  function renderVoiceover({ brandSystem, script, voiceover } = {}, deps = {}) {
-    const el = deps.el || defaultEl;
-    const buildMediaSrc = deps.buildMediaSrc || ((u) => u || "");
-    const bindMediaSource = deps.bindMediaSource || null;
-
-    const voSummaryPill = document.getElementById("voiceover-summary-pill");
-    const modelPill = document.getElementById("voiceover-model-pill");
-    const voSpecsEl = document.getElementById("voiceover-brand-specs");
-    const masterEl = document.getElementById("voiceover-master-box");
-    const voSegsEl = document.getElementById("voiceover-segments-list");
-
-    const voSegs = Array.isArray(voiceover?.segments) ? voiceover.segments : [];
-    if (voSummaryPill) {
-      if (voiceover?.exists) {
-        const dur = voiceover.totalDurationSec !== null && voiceover.totalDurationSec !== undefined
-          ? `${voiceover.totalDurationSec}s`
-          : "--";
-        voSummaryPill.textContent = `${dur} · ${voSegs.length} segs`;
-        voSummaryPill.className = "pill pill-mono pill-ok";
-      } else {
-        voSummaryPill.textContent = voiceover?.error ? "Voiceover Error" : "No audio";
-        voSummaryPill.className = `pill pill-mono ${voiceover?.error ? "pill-err" : "pill-muted"}`;
-      }
-    }
-
-    if (modelPill) {
-      const voQuant = voiceover?.quantization || brandSystem?.brand?.voiceover?.quantization || "auto";
-      const voBackend = voiceover?.backend || brandSystem?.brand?.voiceover?.backend || "auto";
-      modelPill.textContent = `${voQuant} · ${voBackend}`;
-      modelPill.className = voiceover?.exists ? "pill pill-accent pill-mono" : "pill pill-muted pill-mono";
-    }
-
-    renderVoiceoverSpecs(voSpecsEl, voiceover, el);
-    renderMasterVoiceover(masterEl, voiceover, buildMediaSrc, bindMediaSource, el);
-
-    const segs = resolveMergedSegments(script, voiceover);
-    if (voSegsEl) {
-      renderSegmentAudioList(
-        voSegsEl,
-        segs,
-        buildMediaSrc,
-        bindMediaSource,
-        el,
-        "No synthesized voiceover segments yet. Run vct_voiceover to generate audio."
-      );
-    } else {
-      const fallbackEl = document.getElementById("script-segments-list");
-      renderSegmentAudioList(
-        fallbackEl,
-        segs,
-        buildMediaSrc,
-        bindMediaSource,
-        el,
-        script?.error
-          ? `Script error: ${script.error}`
-          : "No .vct/script.json or voiceover segments yet. Run vct_script and vct_voiceover to populate."
-      );
-    }
-  }
-
-  function renderScriptAndVoiceover({ brandSystem, script, voiceover } = {}, deps = {}) {
-    renderScript({ brandSystem, script }, deps);
-    renderVoiceover({ brandSystem, script, voiceover }, deps);
+    listEl.replaceChildren(...rows);
   }
 
   window.VctStudioScript = {
-    renderScript,
-    renderVoiceover,
-    renderScriptAndVoiceover,
+    renderUnifiedTimeline,
     resetAudioState
   };
 })();

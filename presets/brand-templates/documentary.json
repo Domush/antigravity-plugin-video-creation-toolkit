@@ -40,7 +40,15 @@
     "targetWpm": 135,
     "hookStyle": "visual-question",
     "instructions": "Use measured, evocative prose with clear scene transitions and concrete historical or technical evidence.",
-    "forbiddenPhrases": []
+    "forbiddenPhrases": [
+      "game-changer",
+      "delve into",
+      "in today's fast-paced",
+      "without further ado",
+      "let's dive in",
+      "revolutionize",
+      "tapestry of"
+    ]
   },
   "voiceover": {
     "quantization": "auto",
@@ -48,7 +56,7 @@
     "voiceName": "documentary-calm",
     "referenceAudio": null,
     "referenceText": null,
-    "speed": 0.96,
+    "speed": 1.0,
     "pauseBetweenSegmentsMs": 400,
     "targetLufs": -16,
     "autoTranscribe": true

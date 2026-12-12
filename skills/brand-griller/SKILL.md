@@ -32,12 +32,12 @@ Lock a deterministic visual and audio design system before choosing colors, font
      - Target aspect ratio & frame rate (`16:9 @ 30fps`, `16:9 @ 60fps`, `9:16 @ 30/60fps`, `1:1` / `4:5`).
      - Base template & tone (`creator`, `tech-promo`, `documentary`, `shorts-vertical`, `neutral`).
      - Primary visual medium (talking-head + overlays, SaaS UI promo, hand-painted 2D, 3D/CGI, or retro pixel VFX).
-     - Script direction (`script`): `tone` (`conversational`, `authoritative`, `energetic`, `documentary`), `style` (`storytelling`, `direct-tutorial`, `listicle`, `problem-agitate-solve`), `detailLevel` (`concise`, `balanced`, `deep-dive`), `targetAudience`, `targetWpm` (`60–300`, default `150`), `hookStyle`, custom `instructions`, and `forbiddenPhrases`.
+     - Script direction (`script`): `tone` (`conversational`, `authoritative`, `energetic`, `documentary`), `style` (`storytelling`, `direct-tutorial`, `listicle`, `problem-agitate-solve`), `detailLevel` (`concise`, `balanced`, `deep-dive`), `targetAudience`, `targetWpm` (`60–300`, default `150`), `hookStyle`, custom `instructions`, and `forbiddenPhrases` (keep anti-slop buzzword bans active unless the user overrides them).
    - **Round 2 — Typography, Palette, Captions, Pacing & Voiceover:**
-     - Color mood & hex overrides (dark/high-contrast, warm editorial, neon telemetry, clean light SaaS) or keep template defaults.
-     - Caption treatment (bold bottom-third highlight, minimal clean subtitles, kinetic word-by-word, or none).
-     - Editing pace & audio target (tight fast cuts `<= 3s`, measured documentary `5–8s`, emphasis zoom on/off, target dialogue loudness `-16 dB` / `-14 dB`).
-     - Voiceover profile (`voiceover`): GGUF quantization (`auto` selects `bf16` or `q8_0` from VRAM/RAM, or explicit `q8_0` / `bf16`), backend (`auto`, `vulkan`, `cpu`, `metal`), target loudness (`targetLufs`, default `-16`), automatic Whisper caption alignment (`autoTranscribe`), and optional zero-shot voice cloning (paired workspace `.wav` `referenceAudio` + verbatim `referenceText` transcript).
+     - Color mood & hex overrides (matte dark editorial, warm 35mm documentary, high-contrast studio light, or technical telemetry—avoid generic neon gradients) or keep template defaults.
+     - Caption treatment & safe zones (clean safe-zone editorial pills, minimal subtitles, or none—avoid bouncing rainbow captions; always lock `safeZones` for `9:16` Shorts/Reels).
+     - Editing pace & audio target (tight cuts `2.5–3.5s`, measured documentary `5–9s`, emphasis zoom on/off, target loudness `-16 LUFS` long-form / `-14 LUFS` Shorts).
+     - Voiceover profile (`voiceover`): keep `speed: 1.0` to avoid time-stretch artifacts, set GGUF quantization (`auto` / `q8_0` / `bf16`), backend (`auto` / `vulkan` / `cpu` / `metal`), `targetLufs`, `autoTranscribe`, and optional zero-shot voice cloning (Higgs Audio v3 derives voice identity from paired `.wav` `referenceAudio` + verbatim `referenceText`; `voiceName` is a descriptive label only).
 
 4. **Persist Brand Artifacts:**
    - Save via `vct_brand(action: "init", templateId: "...", config: { ... }, activeEngine: "...")` (or `action: "set"` for incremental updates).

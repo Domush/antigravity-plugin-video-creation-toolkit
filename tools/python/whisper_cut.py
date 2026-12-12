@@ -58,15 +58,15 @@ def probe_media_info(input_path: Path, ffprobe_bin: str) -> tuple[float | None, 
     return dur, has_video
 
 
-def transcribe_with_faster_whisper(
-    input_path: Path, model_name: str, language: str | None
-) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
+def transcribe_with_faster_whisper(input_path: Path, model_name: str, language: str | None, initial_prompt: str | None = None, use_vad: bool = True) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
     from faster_whisper import WhisperModel  # type: ignore
 
     model = WhisperModel(model_name, device="auto", compute_type="int8")
-    kwargs: dict[str, Any] = {"word_timestamps": True, "vad_filter": True}
+    kwargs: dict[str, Any] = {"word_timestamps": True, "vad_filter": use_vad}
     if language:
         kwargs["language"] = language
+    if initial_prompt:
+        kwargs["initial_prompt"] = initial_prompt
     seg_iter, info = model.transcribe(str(input_path), **kwargs)
 
     words: list[dict[str, Any]] = []
@@ -103,15 +103,15 @@ def transcribe_with_faster_whisper(
     return meta, words, segments
 
 
-def transcribe_with_openai_whisper(
-    input_path: Path, model_name: str, language: str | None
-) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
+def transcribe_with_openai_whisper(input_path: Path, model_name: str, language: str | None, initial_prompt: str | None = None) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
     import whisper  # type: ignore
 
     model = whisper.load_model(model_name)
     kwargs: dict[str, Any] = {"word_timestamps": True}
     if language:
         kwargs["language"] = language
+    if initial_prompt:
+        kwargs["initial_prompt"] = initial_prompt
     result = model.transcribe(str(input_path), **kwargs)
 
     words: list[dict[str, Any]] = []
@@ -149,16 +149,16 @@ def transcribe_with_openai_whisper(
     return meta, words, segments
 
 
-def run_transcription(input_path: Path, model_name: str, language: str | None) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
+def run_transcription(input_path: Path, model_name: str, language: str | None, initial_prompt: str | None = None, use_vad: bool = True) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
     try:
-        return transcribe_with_faster_whisper(input_path, model_name, language)
+        return transcribe_with_faster_whisper(input_path, model_name, language, initial_prompt=initial_prompt, use_vad=use_vad)
     except ImportError as fw_exc:
         if fw_exc.name and fw_exc.name != "faster_whisper":
             fail(f"Failed to load 'faster-whisper' dependency '{fw_exc.name}': {fw_exc}")
         fw_msg = str(fw_exc)
 
     try:
-        return transcribe_with_openai_whisper(input_path, model_name, language)
+        return transcribe_with_openai_whisper(input_path, model_name, language, initial_prompt=initial_prompt)
     except ImportError as ow_exc:
         if ow_exc.name and ow_exc.name != "whisper":
             fail(f"Failed to load 'openai-whisper' dependency '{ow_exc.name}': {ow_exc}")
@@ -398,6 +398,8 @@ def main() -> None:
     parser.add_argument("--detect-silences", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--min-silence-ms", type=int, default=450)
     parser.add_argument("--detect-retakes", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--vad", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--initial-prompt", default="", help="Optional vocabulary/script prompt to improve technical alignment")
     parser.add_argument("--ffprobe-path", default="ffprobe")
     args = parser.parse_args()
 
@@ -417,7 +419,7 @@ def main() -> None:
 
     probed_dur, has_video = probe_media_info(input_path, args.ffprobe_path)
     lang = args.language.strip().lower() or None
-    meta, words, segments = run_transcription(input_path, model_name, lang)
+    meta, words, segments = run_transcription(input_path, model_name, lang, initial_prompt=(args.initial_prompt or "").strip() or None, use_vad=bool(args.vad))
 
     total_duration = probed_dur or meta.get("durationSec") or (words[-1]["endSec"] if words else 0.0)
     raw_cuts: list[dict[str, Any]] = []

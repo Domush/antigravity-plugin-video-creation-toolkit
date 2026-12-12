@@ -4,19 +4,20 @@
   "name": "Lemo Cyber Telemetry HUD",
   "sourceFamily": "lemo-opuscar",
   "engine": "hyperframes",
-  "compatibleEngines": ["hyperframes", "remotion", "threejs"],
+  "compatibleEngines": ["hyperframes", "remotion", "threejs", "template"],
   "brandTemplate": "tech-promo",
   "tags": ["hud", "telemetry", "sci-fi", "terminal", "technical"],
-  "summary": "Precision monospace telemetry overlays, hairline grids, and electric amber status callouts.",
+  "summary": "Precision monospace instrumentation with hairline data grids, tabular numerals, and disciplined semantic status accents.",
   "tokens": {
-    "palette": ["#070A0F", "#0F172A", "#22D3EE", "#F59E0B", "#E2E8F0"],
+    "palette": ["#0A0E17", "#131A26", "#38BDF8", "#FBBF24", "#E2E8F0"],
     "typography": { "heading": "Space Grotesk", "body": "Inter", "mono": "JetBrains Mono" },
-    "lighting": "Emissive HUD rim glow on deep matte obsidian",
+    "lighting": "Crisp matte dark surfaces with hairline border hierarchy and zero fake glow",
     "camera": "Snap pan and orthographic UI zoom",
-    "postFx": ["micro-scanlines", "bloom-highlights", "corner-reticles"]
+    "postFx": ["hairline-grid", "tabular-numerals", "subtle-vignette"]
   },
   "promptHints": [
-    "Use 1px hairline borders at 18% opacity for data panels.",
-    "Animate numeric counters with tabular-nums to prevent horizontal jitter."
+    "Use 1px hairline borders at 16-20% opacity and limit each beat to one semantic accent color.",
+    "Animate numeric counters with font-variant-numeric: tabular-nums to prevent horizontal jitter.",
+    "Skip decorative targeting reticles, fake code rain, and heavy CRT scanlines over readable metrics."
   ]
 }

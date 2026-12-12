@@ -1,0 +1,301 @@
+#!/usr/bin/env node
+import fs from "node:fs";
+import path from "node:path";
+import { parseArgs } from "node:util";
+import { resolveTimeline } from "../../lib/timeline-resolver.js";
+import { masterAudioMix } from "../../lib/media-audio.js";
+import { runMediaQa } from "../../lib/qa-media.js";
+import { lintScriptQuality } from "../../lib/script.js";
+import { buildRenderPlan, executeRenderPlan } from "../../lib/render-adapters.js";
+import { generateTactileSfxPack } from "../../lib/sfx-synth.js";
+import { auditionVoiceProfile, listVoiceProfiles, saveVoiceProfile } from "../../lib/voice-library.js";
+import { ttsDaemon } from "../../lib/tts-daemon.js";
+import { extractWavWaveform } from "../../lib/waveform.js";
+import { runPreflight } from "../../lib/preflight.js";
+import { extractSmartThumbnail } from "../../lib/thumbnail.js";
+
+function readJson(filePath) {
+  return JSON.parse(fs.readFileSync(path.resolve(filePath), "utf8"));
+}
+
+function writeJson(filePath, data) {
+  const abs = path.resolve(filePath);
+  fs.mkdirSync(path.dirname(abs), { recursive: true });
+  fs.writeFileSync(abs, JSON.stringify(data, null, 2) + "\n", "utf8");
+  return abs;
+}
+
+function printUsage() {
+  process.stdout.write(
+    [
+      "VCT Headless Pipeline CLI",
+      "Commands:",
+      "  lint-script      --script <json> [--brand <json>]",
+      "  resolve-timeline --storyboard <json> [--manifest <json>] [--words <json>] --out <json> [--fps 30]",
+      "  master-audio     --voice <wav> --out <wav> [--music <audio>] [--cues <json>] [--lufs -14] [--bgm-db -14] [--fade-start <sec>]",
+      "  render-template  --entry <html> --data <json> --out <mp4> [--audio <wav>] [--resolution 1080x1920] [--fps 30] [--duration <sec>]",
+      "  qa               --video <mp4> [--resolution 1080x1920] [--min-duration 10] [--max-duration 59] [--lufs -14] [--tolerance 1.5] [--max-tp -1.0]",
+      "  generate-sfx     --out-dir <dir>",
+      "  voices           list | save --id <id> --ref <wav> --text <transcript> | audition --id <id> [--lock] [--text <sample>]",
+      "  preflight        [--entry <html>] [--storyboard <json>] [--audio <wav>] [--max-duration 59]",
+      "  waveform         --input <wav> [--bars 96]",
+      "  thumbnail        --video <mp4> --out <cover.png> [--samples 8]"
+    ].join("\n") + "\n"
+  );
+}
+
+async function handleVoices(rest) {
+  const [sub, ...subRest] = rest;
+  if (!sub || sub === "list") {
+    process.stdout.write(JSON.stringify({ ok: true, items: listVoiceProfiles() }, null, 2) + "\n");
+    return;
+  }
+  if (sub === "save") {
+    const { values } = parseArgs({
+      args: subRest,
+      options: {
+        id: { type: "string" },
+        name: { type: "string" },
+        ref: { type: "string" },
+        text: { type: "string" },
+        tone: { type: "string" }
+      },
+      strict: true
+    });
+    const saved = saveVoiceProfile({
+      id: values.id,
+      name: values.name || null,
+      referenceAudio: values.ref,
+      referenceText: values.text,
+      tone: values.tone || ""
+    });
+    process.stdout.write(JSON.stringify({ ok: true, profile: saved }, null, 2) + "\n");
+    return;
+  }
+  if (sub === "audition") {
+    const { values } = parseArgs({
+      args: subRest,
+      options: {
+        id: { type: "string" },
+        text: { type: "string" },
+        lock: { type: "boolean", default: false }
+      },
+      strict: true
+    });
+    const res = await auditionVoiceProfile({
+      id: values.id,
+      text: values.text || null,
+      ttsDaemon,
+      lockAsReference: Boolean(values.lock)
+    });
+    process.stdout.write(JSON.stringify(res, null, 2) + "\n");
+    return;
+  }
+  throw new Error(`Unknown voices subcommand "${sub}". Expected list, save, or audition.`);
+}
+
+async function main() {
+  const [cmd, ...rest] = process.argv.slice(2);
+  if (!cmd || cmd === "--help" || cmd === "-h") {
+    printUsage();
+    return;
+  }
+
+  if (cmd === "lint-script") {
+    const { values } = parseArgs({ args: rest, options: { script: { type: "string" }, brand: { type: "string" } }, strict: true });
+    const script = readJson(values.script);
+    const brand = values.brand ? readJson(values.brand) : null;
+    const res = lintScriptQuality(script, {
+      ...(Array.isArray(brand?.script?.forbiddenPhrases) && brand.script.forbiddenPhrases.length > 0
+        ? { forbiddenPhrases: brand.script.forbiddenPhrases }
+        : {})
+    });
+    process.stdout.write(JSON.stringify(res, null, 2) + "\n");
+    if (!res.ok) process.exitCode = 1;
+    return;
+  }
+
+  if (cmd === "resolve-timeline") {
+    const { values } = parseArgs({
+      args: rest,
+      options: {
+        storyboard: { type: "string" },
+        script: { type: "string" },
+        manifest: { type: "string" },
+        words: { type: "string" },
+        out: { type: "string" },
+        fps: { type: "string", default: "30" },
+        "tail-pad": { type: "string", default: "0.25" },
+        "max-caption-words": { type: "string", default: "3" }
+      },
+      strict: true
+    });
+    const resolved = resolveTimeline({
+      storyboard: values.storyboard ? readJson(values.storyboard) : null,
+      script: values.script ? readJson(values.script) : null,
+      voiceoverManifest: values.manifest ? readJson(values.manifest) : null,
+      wordsData: values.words ? readJson(values.words) : null,
+      fps: Number(values.fps),
+      tailPadSec: Number(values["tail-pad"]),
+      maxWordsPerCaption: Number(values["max-caption-words"])
+    });
+    const outPath = writeJson(values.out, resolved);
+    process.stdout.write(JSON.stringify({ ok: true, outPath, totalDurationSec: resolved.totalDurationSec, totalFrames: resolved.totalFrames }) + "\n");
+    return;
+  }
+
+  if (cmd === "master-audio") {
+    const { values } = parseArgs({
+      args: rest,
+      options: {
+        voice: { type: "string" },
+        music: { type: "string" },
+        cues: { type: "string" },
+        out: { type: "string" },
+        lufs: { type: "string", default: "-14" },
+        "bgm-db": { type: "string", default: "-14" },
+        "fade-start": { type: "string" }
+      },
+      strict: true
+    });
+    const cuesRaw = values.cues ? readJson(values.cues) : [];
+    const sfxCues = Array.isArray(cuesRaw) ? cuesRaw : Array.isArray(cuesRaw?.cues) ? cuesRaw.cues : [];
+    const res = await masterAudioMix({
+      voicePath: values.voice,
+      musicPath: values.music || null,
+      sfxCues,
+      outputPath: values.out,
+      targetLufs: Number(values.lufs),
+      bgmGainDb: Number(values["bgm-db"]),
+      fadeOutStartSec: values["fade-start"] !== undefined ? Number(values["fade-start"]) : null
+    });
+    process.stdout.write(JSON.stringify({ ok: true, ...res }, null, 2) + "\n");
+    return;
+  }
+
+  if (cmd === "render-template") {
+    const { values } = parseArgs({
+      args: rest,
+      options: {
+        entry: { type: "string" },
+        data: { type: "string" },
+        audio: { type: "string" },
+        out: { type: "string" },
+        resolution: { type: "string", default: "1080x1920" },
+        fps: { type: "string", default: "30" },
+        duration: { type: "string" }
+      },
+      strict: true
+    });
+    const dataObj = values.data ? readJson(values.data) : null;
+    const durationSec =
+      values.duration !== undefined
+        ? Number(values.duration)
+        : Number(dataObj?.timeline?.totalDurationSec ?? dataObj?.totalDurationSec ?? 5);
+    const plan = buildRenderPlan({
+      engine: "template",
+      entry: values.entry,
+      dataPath: values.data || null,
+      audioPath: values.audio || null,
+      outPath: values.out,
+      resolution: values.resolution,
+      fps: Number(values.fps),
+      durationSec
+    });
+    const execRes = await executeRenderPlan(plan);
+    process.stdout.write(JSON.stringify({ ok: true, outPath: plan.outPath, result: execRes.result }, null, 2) + "\n");
+    return;
+  }
+
+  if (cmd === "qa") {
+    const { values } = parseArgs({
+      args: rest,
+      options: {
+        video: { type: "string" },
+        resolution: { type: "string" },
+        "min-duration": { type: "string" },
+        "max-duration": { type: "string" },
+        lufs: { type: "string", default: "-14" },
+        tolerance: { type: "string", default: "1.5" },
+        "max-tp": { type: "string", default: "-1.0" }
+      },
+      strict: true
+    });
+    const report = await runMediaQa({
+      videoPath: values.video,
+      expectedResolution: values.resolution || null,
+      minDurationSec: values["min-duration"] !== undefined ? Number(values["min-duration"]) : null,
+      maxDurationSec: values["max-duration"] !== undefined ? Number(values["max-duration"]) : null,
+      targetLufs: Number(values.lufs),
+      lufsTolerance: Number(values.tolerance),
+      maxTruePeakDb: Number(values["max-tp"])
+    });
+    process.stdout.write(JSON.stringify(report, null, 2) + "\n");
+    if (!report.passed) process.exitCode = 1;
+    return;
+  }
+
+  if (cmd === "generate-sfx") {
+    const { values } = parseArgs({ args: rest, options: { "out-dir": { type: "string" } }, strict: true });
+    const res = generateTactileSfxPack(values["out-dir"]);
+    process.stdout.write(JSON.stringify({ ok: true, ...res }, null, 2) + "\n");
+    return;
+  }
+
+  if (cmd === "voices") {
+    await handleVoices(rest);
+    return;
+  }
+
+  if (cmd === "preflight") {
+    const { values } = parseArgs({
+      args: rest,
+      options: {
+        entry: { type: "string" },
+        brand: { type: "string" },
+        script: { type: "string" },
+        storyboard: { type: "string" },
+        audio: { type: "string" },
+        "max-duration": { type: "string" }
+      },
+      strict: true
+    });
+    const report = runPreflight({
+      entry: values.entry || null,
+      brandPath: values.brand || null,
+      scriptPath: values.script || null,
+      storyboardPath: values.storyboard || null,
+      audioPath: values.audio || null,
+      maxDurationSec: values["max-duration"] !== undefined ? Number(values["max-duration"]) : null
+    });
+    process.stdout.write(JSON.stringify(report, null, 2) + "\n");
+    if (!report.passed) process.exitCode = 1;
+    return;
+  }
+
+  if (cmd === "waveform") {
+    const { values } = parseArgs({ args: rest, options: { input: { type: "string" }, bars: { type: "string", default: "96" } }, strict: true });
+    const wf = extractWavWaveform(path.resolve(values.input), { barCount: Number(values.bars) });
+    if (!wf) throw new Error(`Unable to read WAV waveform from ${values.input}`);
+    process.stdout.write(JSON.stringify({ ok: true, ...wf }, null, 2) + "\n");
+    return;
+  }
+
+  if (cmd === "thumbnail") {
+    const { values } = parseArgs({
+      args: rest,
+      options: { video: { type: "string" }, out: { type: "string" }, samples: { type: "string", default: "8" } },
+      strict: true
+    });
+    const res = await extractSmartThumbnail({ videoPath: values.video, outPath: values.out, sampleCount: Number(values.samples) });
+    process.stdout.write(JSON.stringify(res, null, 2) + "\n");
+    return;
+  }
+
+  throw new Error(`Unknown vct command "${cmd}". Run with --help for usage.`);
+}
+
+main().catch((err) => {
+  process.stderr.write(`Error: ${err?.message || String(err)}\n`);
+  process.exit(1);
+});

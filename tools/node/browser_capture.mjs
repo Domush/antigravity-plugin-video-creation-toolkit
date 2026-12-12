@@ -15,6 +15,8 @@ import {
   launchHeadlessCdpBrowser,
   terminateBrowserProcess
 } from "./cdp_client.mjs";
+import { buildVctInitScript } from "../../lib/vct-runtime-script.js";
+import { inspectLayoutInPage } from "./safe_zone_probe.mjs";
 
 const DEFAULT_VIEWPORT = Object.freeze({ width: 1920, height: 1080 });
 
@@ -85,6 +87,18 @@ async function seekAndAwaitPaintInPage({ timestampSec, defaultFps }) {
     const attrFps = compEl ? Number.parseFloat(compEl.getAttribute("data-fps") || "") : Number.NaN;
     const fps = Number.isFinite(attrFps) && attrFps > 0 && attrFps <= 240 ? attrFps : defaultFps;
     const frame = Math.max(0, Math.round(timestampSec * fps));
+
+    if (typeof document.getAnimations === "function") {
+      const targetMs = timestampSec * 1000;
+      for (const anim of document.getAnimations()) {
+        try {
+          if (anim.playState === "running") anim.pause();
+          anim.currentTime = targetMs;
+        } catch {
+          // Ignore read-only or scroll-linked animations
+        }
+      }
+    }
 
     if (typeof window.__VCT_ADVANCE_FRAME === "function") {
       await window.__VCT_ADVANCE_FRAME(frame, timestampSec, fps);
@@ -213,14 +227,30 @@ export function createBrowserCaptureSession({ browserBin = "", playwrightModule 
     }
   }
 
-  async function captureWithPlaywrightSession({ browser, targetUrl, outPng, initialWidth, initialHeight, timestampSec, defaultFps, allowBlank }) {
+  async function captureWithPlaywrightSession({
+    browser,
+    targetUrl,
+    outPng,
+    initialWidth,
+    initialHeight,
+    timestampSec,
+    defaultFps,
+    allowBlank,
+    dataPayload = null,
+    inspectLayout = false,
+    safeZone = null
+  }) {
     const page = await browser.newPage({
       viewport: { width: initialWidth, height: initialHeight },
       deviceScaleFactor: 1
     });
     const browserErrors = [];
     attachPlaywrightErrorListeners(page, browserErrors);
+    let layoutReport = null;
     try {
+      if ((timestampSec !== null || dataPayload !== null) && typeof page.addInitScript === "function") {
+        await page.addInitScript(buildVctInitScript(dataPayload));
+      }
       await page.goto(targetUrl, { waitUntil: "networkidle", timeout: 30000 });
       assertNoBrowserErrors(browserErrors, "Browser page JS error");
 
@@ -233,12 +263,16 @@ export function createBrowserCaptureSession({ browserBin = "", playwrightModule 
         }
         await page.evaluate(seekAndAwaitPaintInPage, { timestampSec, defaultFps });
         assertNoBrowserErrors(browserErrors, "Browser page JS error");
+        if (inspectLayout) {
+          layoutReport = await page.evaluate(inspectLayoutInPage, { safeZone });
+        }
       }
 
       fs.mkdirSync(path.dirname(path.resolve(outPng)), { recursive: true });
       await page.screenshot({ path: outPng });
       assertNoBrowserErrors(browserErrors, "Browser page JS error");
       assertNonBlankPng(outPng, { allowBlank, label: "Browser screenshot" });
+      return layoutReport;
     } finally {
       if (typeof page.close === "function") {
         await page.close();
@@ -246,11 +280,24 @@ export function createBrowserCaptureSession({ browserBin = "", playwrightModule 
     }
   }
 
-  async function captureWithCdpSession({ targetUrl, outPng, initialWidth, initialHeight, timestampSec, defaultFps, allowBlank }) {
+  async function captureWithCdpSession({
+    targetUrl,
+    outPng,
+    initialWidth,
+    initialHeight,
+    timestampSec,
+    defaultFps,
+    allowBlank,
+    dataPayload = null,
+    inspectLayout = false,
+    safeZone = null
+  }) {
     const state = await ensureCdpSession(initialWidth, initialHeight);
     const { cdp } = state;
     const browserErrors = [];
     const detachListeners = attachCdpErrorListeners(cdp, browserErrors);
+    let scriptIdentifier = null;
+    let layoutReport = null;
     try {
       await cdp.send("Emulation.setDeviceMetricsOverride", {
         width: initialWidth,
@@ -258,6 +305,13 @@ export function createBrowserCaptureSession({ browserBin = "", playwrightModule 
         deviceScaleFactor: 1,
         mobile: false
       });
+
+      if (timestampSec !== null || dataPayload !== null) {
+        const added = await cdp.send("Page.addScriptToEvaluateOnNewDocument", {
+          source: buildVctInitScript(dataPayload)
+        });
+        scriptIdentifier = added?.identifier || null;
+      }
 
       const loaded = cdp.waitForEvent("Page.loadEventFired", 30000);
       loaded.catch(() => {});
@@ -280,6 +334,9 @@ export function createBrowserCaptureSession({ browserBin = "", playwrightModule 
       const seekPayload = JSON.stringify({ timestampSec, defaultFps });
       await evaluateCdpValue(cdp, `(${seekAndAwaitPaintInPage.toString()})(${seekPayload})`);
       assertNoBrowserErrors(browserErrors, "Browser page error");
+      if (inspectLayout) {
+        layoutReport = await evaluateCdpValue(cdp, `(${inspectLayoutInPage.toString()})(${JSON.stringify({ safeZone })})`);
+      }
 
       const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
       assertNoBrowserErrors(browserErrors, "Browser page error");
@@ -287,7 +344,15 @@ export function createBrowserCaptureSession({ browserBin = "", playwrightModule 
       assertNonBlankPng(pngBuf, { allowBlank, label: "Browser screenshot" });
       fs.mkdirSync(path.dirname(path.resolve(outPng)), { recursive: true });
       fs.writeFileSync(outPng, pngBuf);
+      return layoutReport;
     } finally {
+      if (scriptIdentifier) {
+        try {
+          await cdp.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: scriptIdentifier });
+        } catch {
+          // Ignore cleanup errors on closing CDP session
+        }
+      }
       detachListeners();
     }
   }
@@ -299,7 +364,10 @@ export function createBrowserCaptureSession({ browserBin = "", playwrightModule 
     height = DEFAULT_VIEWPORT.height,
     timestampSec = null,
     defaultFps = 30,
-    allowBlank = false
+    allowBlank = false,
+    dataPayload = null,
+    inspectLayout = false,
+    safeZone = null
   }) {
     const classified = classifyTarget(target);
     const initialWidth = Number.isFinite(width) && width >= 64 ? width : DEFAULT_VIEWPORT.width;
@@ -317,8 +385,9 @@ export function createBrowserCaptureSession({ browserBin = "", playwrightModule 
     const targetUrl =
       classified.kind === "local" ? await getHttpUrlForLocalFile(classified.localPath) : classified.url;
 
+    let layoutReport = null;
     if (browser) {
-      await captureWithPlaywrightSession({
+      layoutReport = await captureWithPlaywrightSession({
         browser,
         targetUrl,
         outPng,
@@ -326,23 +395,30 @@ export function createBrowserCaptureSession({ browserBin = "", playwrightModule 
         initialHeight,
         timestampSec: cleanTimestamp,
         defaultFps,
-        allowBlank
+        allowBlank,
+        dataPayload,
+        inspectLayout,
+        safeZone
       });
     } else {
-      await captureWithCdpSession({
+      layoutReport = await captureWithCdpSession({
         targetUrl,
         outPng,
         initialWidth,
         initialHeight,
         timestampSec: cleanTimestamp,
         defaultFps,
-        allowBlank
+        allowBlank,
+        dataPayload,
+        inspectLayout,
+        safeZone
       });
     }
 
     if (!fs.existsSync(outPng)) {
       throw new Error(`Browser screenshot did not produce output file: ${outPng}`);
     }
+    return layoutReport;
   }
 
   async function close() {

@@ -1,0 +1,84 @@
+{
+  "id": "dev-technical",
+  "name": "Developer Review & Technical Changelog",
+  "aspectRatio": "9:16",
+  "resolution": "1080x1920",
+  "fps": 30,
+  "colors": {
+    "background": "#0A0E17",
+    "surface": "#111827",
+    "primary": "#38BDF8",
+    "accent": "#34D399",
+    "caution": "#FBBF24",
+    "danger": "#F87171",
+    "text": "#F8FAFC"
+  },
+  "fonts": {
+    "heading": "Space Grotesk",
+    "body": "Inter",
+    "mono": "JetBrains Mono"
+  },
+  "captions": {
+    "enabled": true,
+    "position": "safe-lower",
+    "highlightColor": "#38BDF8",
+    "maxWordsPerLine": 3
+  },
+  "safeZones": {
+    "top": 180,
+    "right": 140,
+    "bottom": 520,
+    "left": 60
+  },
+  "motion": {
+    "enterEase": "outExpo",
+    "staggerMs": 65,
+    "banLinear": true
+  },
+  "pacing": {
+    "maxShotSeconds": 8,
+    "cutOnSilenceMs": 280,
+    "zoomOnEmphasis": false
+  },
+  "sfx": {
+    "pack": "tactile-ui",
+    "uiSnapDb": -18,
+    "confirmDb": -16,
+    "bgmDuckDb": -20
+  },
+  "script": {
+    "tone": "candid-engineer",
+    "style": "evidence-first-review",
+    "detailLevel": "concise",
+    "targetAudience": "Software engineers and technical builders",
+    "targetWpm": 165,
+    "hookStyle": "concrete-problem",
+    "pronunciationPreset": "pronunciation-tech",
+    "instructions": "Sound like a candid senior engineer. Open on frame 1 with a concrete developer pain point or release delta, state honest trade-offs, use natural contractions, and keep dense tokens in on-screen cards.",
+    "forbiddenPhrases": [
+      "game-changer",
+      "supercharge",
+      "unlock the power",
+      "delve into",
+      "in today's fast-paced",
+      "without further ado",
+      "let's dive in",
+      "let's break it down",
+      "revolutionize",
+      "seamless experience",
+      "next-level",
+      "elevate your"
+    ]
+  },
+  "voiceover": {
+    "quantization": "auto",
+    "backend": "auto",
+    "voiceName": "engineer-dry",
+    "referenceAudio": null,
+    "referenceText": null,
+    "speed": 1.0,
+    "pauseBetweenSegmentsMs": 140,
+    "targetLufs": -14,
+    "autoTranscribe": true
+  }
+}

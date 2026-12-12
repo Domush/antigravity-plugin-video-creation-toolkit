@@ -1,7 +1,6 @@
 (function () {
   const HEX_COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
-  const GALLERY_PAGE_SIZE = 16;
-
+  const GALLERY_PAGE_SIZE = 12;
   let storyboardGalleryExpanded = false;
   let qaGalleryExpanded = false;
   let storyboardCarouselItems = [];
@@ -22,64 +21,45 @@
 
   function syncLightboxGallery() {
     const merged = [];
-    const seenSrc = new Set();
+    const seen = new Set();
     for (const item of [...storyboardCarouselItems, ...qaCarouselItems]) {
-      if (!item?.src || seenSrc.has(item.src)) continue;
-      seenSrc.add(item.src);
+      if (!item?.src || seen.has(item.src)) continue;
+      seen.add(item.src);
       merged.push(item);
     }
     window.VctStudioLightbox?.setGallery(merged);
     return merged;
   }
 
-  function buildCarouselCollector(buildMediaSrc, targetList) {
-    const srcToIndex = new Map();
+  function buildCollector(buildMediaSrc, targetList) {
+    const seen = new Map();
     return (label, mediaUrl, caption = "") => {
       const src = buildMediaSrc(mediaUrl);
       if (!src) return { src: "", mediaUrl: "", index: -1 };
-      if (srcToIndex.has(src)) {
-        const existingIdx = srcToIndex.get(src);
-        if (caption && !targetList[existingIdx].caption) {
-          targetList[existingIdx].caption = caption;
-        }
-        return { src, mediaUrl, index: existingIdx };
-      }
+      if (seen.has(src)) return { src, mediaUrl, index: seen.get(src) };
       const index = targetList.length;
       targetList.push({ label, src, mediaUrl, caption });
-      srcToIndex.set(src, index);
+      seen.set(src, index);
       return { src, mediaUrl, index };
     };
   }
 
-  function renderGalleryGrid({
-    container,
-    thumbs,
-    expanded,
-    onToggleExpanded,
-    el,
-    bindMediaSource,
-    openCarouselEntry,
-    emptyText = ""
-  }) {
+  function renderGalleryGrid({ container, thumbs, expanded, onToggleExpanded, el, bindMediaSource, openCarouselEntry }) {
     if (!container) return;
     if (thumbs.length === 0) {
-      container.replaceChildren(...(emptyText ? [el("div", "empty-note", emptyText)] : []));
+      container.replaceChildren();
       return;
     }
-
-    const visibleThumbs = expanded ? thumbs : thumbs.slice(0, GALLERY_PAGE_SIZE);
+    const visible = expanded ? thumbs : thumbs.slice(0, GALLERY_PAGE_SIZE);
     const grid = el("div", "gallery-block");
-    for (const item of visibleThumbs) {
+    for (const item of visible) {
       const card = el("div", "thumb-card");
       const btn = el("button", "shot-thumb-btn");
       btn.type = "button";
       btn.setAttribute("aria-label", `Preview ${item.label}`);
       const img = el("img", "thumb-img");
-      if (typeof bindMediaSource === "function" && item.mediaUrl) {
-        bindMediaSource(img, item.mediaUrl);
-      } else {
-        img.src = item.src;
-      }
+      if (typeof bindMediaSource === "function" && item.mediaUrl) bindMediaSource(img, item.mediaUrl);
+      else img.src = item.src;
       img.alt = item.label;
       img.loading = "lazy";
       btn.append(img);
@@ -91,18 +71,11 @@
       card.append(btn, el("span", "thumb-caption", item.label));
       grid.append(card);
     }
-
     const nodes = [grid];
     if (thumbs.length > GALLERY_PAGE_SIZE) {
       const footer = el("div", "gallery-footer");
-      footer.append(
-        el("span", "meta-text", `Showing ${visibleThumbs.length} of ${thumbs.length} items`)
-      );
-      const toggleBtn = el(
-        "button",
-        "btn btn-xs",
-        expanded ? "Show fewer" : `Show all (${thumbs.length})`
-      );
+      footer.append(el("span", "mono-dim", `${visible.length} / ${thumbs.length}`));
+      const toggleBtn = el("button", "btn btn-ghost btn-xs", expanded ? "Show fewer" : `Show all (${thumbs.length})`);
       toggleBtn.type = "button";
       toggleBtn.addEventListener("click", onToggleExpanded);
       footer.append(toggleBtn);
@@ -117,36 +90,43 @@
     const grid = document.getElementById("runtime-pills");
     const summaryPill = document.getElementById("health-summary-pill");
     const hintsEl = document.getElementById("runtime-hints");
+    const headerDot = document.getElementById("health-dot");
+    const headerLabel = document.getElementById("health-btn-label");
     if (!grid || !summaryPill || !hintsEl) return;
 
     const items = Array.isArray(health?.items) ? health.items : [];
-    summaryPill.textContent = `${health?.readyCount ?? 0} / ${health?.totalCount ?? items.length} ready`;
-    summaryPill.className = `pill pill-mono ${health?.readyCount === health?.totalCount ? "pill-ok" : "pill-warn"}`;
+    const ready = health?.readyCount ?? 0;
+    const total = health?.totalCount ?? items.length;
+    const allOk = total > 0 && ready === total;
 
-    const pills = items.map((item) => {
-      const pill = el("div", "runtime-pill");
-      pill.title = item.ok
-        ? `${item.label}: ${item.detail || "Ready"}`
-        : `${item.label}: ${item.detail || "Missing"}${item.installCommand ? ` — ${item.installCommand}` : ""}`;
-      const dotClass = item.severity === "ok" ? "dot-ok" : item.severity === "warn" ? "dot-warn" : "dot-muted";
-      pill.append(el("span", `dot ${dotClass}`), el("span", null, item.label));
-      return pill;
-    });
-    grid.replaceChildren(...pills);
+    if (headerDot) headerDot.className = `dot ${allOk ? "dot-ok" : total > 0 ? "dot-warn" : "dot-muted"}`;
+    if (headerLabel) headerLabel.textContent = `${ready}/${total}`;
+    summaryPill.textContent = `${ready} / ${total} ready`;
+    summaryPill.className = `badge ${allOk ? "badge-ok" : "badge-warn"}`;
+
+    grid.replaceChildren(
+      ...items.map((item) => {
+        const pill = el("div", "runtime-pill");
+        pill.title = item.ok
+          ? `${item.label}: ${item.detail || "Ready"}`
+          : `${item.label}: ${item.detail || "Missing"}${item.installCommand ? ` — ${item.installCommand}` : ""}`;
+        const dotCls = item.severity === "ok" ? "dot-ok" : item.severity === "warn" ? "dot-warn" : "dot-muted";
+        pill.append(el("span", `dot ${dotCls}`), el("span", null, item.label));
+        return pill;
+      })
+    );
 
     const missing = items.filter((i) => !i.ok && i.installCommand);
     if (missing.length === 0) {
       hintsEl.replaceChildren(el("div", "empty-note", "All probed runtimes and packages are ready."));
     } else {
-      const hintRows = missing.map((m) => {
-        const row = el("div", "hint-row");
-        row.append(
-          el("strong", null, `${m.label} (${m.core ? "core" : "optional"})`),
-          el("code", "hint-cmd", m.installCommand)
-        );
-        return row;
-      });
-      hintsEl.replaceChildren(...hintRows);
+      hintsEl.replaceChildren(
+        ...missing.map((m) => {
+          const row = el("div", "hint-row");
+          row.append(el("strong", null, `${m.label} (${m.core ? "core" : "optional"})`), el("code", "hint-cmd", m.installCommand));
+          return row;
+        })
+      );
     }
     hintsEl.classList.toggle("hidden", !hintsExpanded);
   }
@@ -157,232 +137,196 @@
     const specsPill = document.getElementById("brand-specs-pill");
     const sourceLabel = document.getElementById("brand-source-label");
     const contentEl = document.getElementById("brand-content");
-    if (!statusPill || !sourceLabel || !contentEl) return;
+    if (!statusPill || !contentEl) return;
 
     const brand = brandSystem?.brand;
     if (!brandSystem?.configured || !brand) {
       statusPill.textContent = brandSystem?.error ? "Invalid JSON" : "Unconfigured";
-      statusPill.className = `pill ${brandSystem?.error ? "pill-err" : "pill-muted"}`;
-      if (specsPill) {
-        specsPill.textContent = "";
-        specsPill.classList.add("hidden");
-      }
-      sourceLabel.textContent = "";
+      statusPill.className = `badge ${brandSystem?.error ? "badge-err" : "badge-muted"}`;
+      specsPill?.classList.add("hidden");
+      if (sourceLabel) sourceLabel.textContent = "";
       contentEl.replaceChildren(
-        el(
-          "div",
-          "empty-note",
-          brandSystem?.error
-            ? `Brand config error: ${brandSystem.error}`
-            : "No .vct/brand-design-system.json configured yet. Run vct_brand to initialize."
-        )
+        el("div", "empty-note", brandSystem?.error ? `Brand error: ${brandSystem.error}` : "Run vct_brand to initialize your design system.")
       );
       return;
     }
 
     statusPill.textContent = brand.name || brand.id || "Active";
-    statusPill.className = "pill pill-ok";
+    statusPill.className = "badge badge-ok";
     if (specsPill) {
       specsPill.textContent = `${brand.aspectRatio || "--"} · ${brand.resolution || "--"} @ ${brand.fps || "--"}fps`;
-      specsPill.className = "pill pill-mono";
+      specsPill.classList.remove("hidden");
     }
-    sourceLabel.textContent = brandSystem.source || "";
+    if (sourceLabel) sourceLabel.textContent = brandSystem.source || "";
 
     const nodes = [];
     const colorEntries = Object.entries(brand.colors || {});
     if (colorEntries.length > 0) {
-      const swatchGrid = el("div", "swatches-grid");
+      const strip = el("div", "palette-strip");
+      const legend = el("div", "palette-legend");
       for (const [role, rawColor] of colorEntries) {
-        const safeHex = validateHexColor(rawColor);
-        const chip = el("div", "swatch-chip");
+        const hex = validateHexColor(rawColor) || "#334155";
+        const barSeg = el("button", "palette-bar-seg");
+        barSeg.type = "button";
+        barSeg.style.backgroundColor = hex;
+        barSeg.title = `${role}: ${hex} (click to copy)`;
+        barSeg.addEventListener("click", () => {
+          navigator.clipboard?.writeText?.(hex).catch(() => {});
+          deps.setStatusText?.(`Copied ${role} ${hex}`);
+        });
+        strip.append(barSeg);
+        const chip = el("span", "swatch-chip");
         const dot = el("span", "swatch-dot");
-        dot.style.backgroundColor = safeHex || "#334155";
-        const meta = el("div", "swatch-meta");
-        meta.append(
-          el("span", "swatch-role", role),
-          el("span", "swatch-hex", safeHex ? safeHex : `${String(rawColor)} (invalid)`)
-        );
-        chip.append(dot, meta);
-        swatchGrid.append(chip);
+        dot.style.backgroundColor = hex;
+        chip.append(dot, el("span", "mono-dim", `${role} ${hex}`));
+        legend.append(chip);
       }
-      nodes.push(swatchGrid);
+      nodes.push(strip, legend);
     }
 
+    const specimen = el("div", "type-specimen");
+    const hSample = el("div", "spec-heading-sample", `${brand.fonts?.heading || "Inter"} — Heading Specimen`);
+    if (brand.fonts?.heading) hSample.style.fontFamily = `"${brand.fonts.heading}", var(--font-sans)`;
+    const bSample = el("div", "spec-body-sample", `${brand.fonts?.body || "Inter"} · Clean body copy for captions and callouts.`);
+    if (brand.fonts?.body) bSample.style.fontFamily = `"${brand.fonts.body}", var(--font-sans)`;
+    const mSample = el("div", "spec-mono-sample", `${brand.fonts?.mono || "JetBrains Mono"} · 00:54:12 · -14.0 LUFS · 9.3/10`);
+    specimen.append(hSample, bSample, mSample);
+    nodes.push(specimen);
+
+    const safe = brand.safeZones
+      ? `T${brand.safeZones.top} R${brand.safeZones.right} B${brand.safeZones.bottom} L${brand.safeZones.left}`
+      : "Default";
     const specs = [
-      ["Aspect / Res", `${brand.aspectRatio || "--"} · ${brand.resolution || "--"}`],
-      ["Frame Rate", `${brand.fps || "--"} fps`],
-      ["Heading Font", brand.fonts?.heading || "--"],
-      ["Body Font", brand.fonts?.body || "--"],
-      ["Captions", brand.captions?.enabled ? `${brand.captions?.position || "bottom-center"}` : "SRT sidecar"],
-      ["Pacing", `max ${brand.pacing?.maxShotSeconds ?? "--"}s${brand.pacing?.cutsPerMinute ? ` · ${brand.pacing.cutsPerMinute} cpm` : ""}`],
-      [
-        "Audio Target",
-        brand.voiceover?.targetLufs !== undefined
-          ? `${brand.voiceover.targetLufs} LUFS`
-          : brand.sfx?.targetDialogueDb !== undefined
-            ? `${brand.sfx.targetDialogueDb} dB`
-            : "--"
-      ]
+      ["Format", `${brand.aspectRatio || "--"} · ${brand.resolution || "--"}`],
+      ["FPS", `${brand.fps || "--"} fps`],
+      ["Safe Zones", safe],
+      ["Captions", brand.captions?.enabled ? (brand.captions.position || "on") : "off"],
+      ["Target WPM", brand.script?.targetWpm ? `${brand.script.targetWpm} wpm` : "--"],
+      ["Loudness", brand.voiceover?.targetLufs !== undefined ? `${brand.voiceover.targetLufs} LUFS` : "--"]
     ];
-    const specsGrid = el("div", "specs-grid");
-    for (const [label, value] of specs) {
+    const grid = el("div", "specs-grid");
+    for (const [k, v] of specs) {
       const box = el("div", "spec-box");
-      box.append(el("div", "spec-label", label), el("div", "spec-val", value));
-      specsGrid.append(box);
+      box.append(el("div", "spec-label", k), el("div", "spec-val", v));
+      grid.append(box);
     }
-    nodes.push(specsGrid);
+    nodes.push(grid);
+
+    const voices = Array.isArray(deps.voices) ? deps.voices : [];
+    if (voices.length > 0) {
+      const activeVoice = brand.voiceover?.voiceProfile || brand.voiceover?.voiceName || "";
+      const voiceWrap = el("div", "stack-xs");
+      voiceWrap.append(el("div", "spec-label", "Voice Library"));
+      const vList = el("div", "rules-list");
+      for (const v of voices) {
+        const isSelected = activeVoice && activeVoice.toLowerCase() === v.id.toLowerCase();
+        const row = el("div", "note-row");
+        const info = el("div", "note-row-main");
+        const meta = el("div", "note-row-meta");
+        meta.append(
+          el("span", "shot-title", v.name),
+          el("span", `badge ${v.ready ? "badge-ok" : "badge-muted"}`, v.ready ? "locked ref" : "preset")
+        );
+        info.append(meta, el("div", "mono-dim", v.tone || v.archetype));
+        const useBtn = el("button", `btn btn-xs ${isSelected ? "btn-ok-soft" : "btn-ghost"}`, isSelected ? "Active" : "Use");
+        useBtn.type = "button";
+        useBtn.disabled = isSelected;
+        useBtn.addEventListener("click", async () => {
+          if (typeof deps.apiFetch !== "function") return;
+          useBtn.disabled = true;
+          try {
+            const res = await deps.apiFetch(deps.buildUrl("/api/voices/select"), {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ voiceId: v.id })
+            });
+            if (res.ok) {
+              deps.setStatusText?.(`Voice set to ${v.name}`);
+              deps.onRefreshRequested?.();
+            }
+          } finally {
+            useBtn.disabled = false;
+          }
+        });
+        row.append(info, useBtn);
+        vList.append(row);
+      }
+      voiceWrap.append(vList);
+      nodes.push(voiceWrap);
+    }
+
     contentEl.replaceChildren(...nodes);
   }
 
   function renderLearnedRules(learnedRules, deps = {}) {
     const el = deps.el || defaultEl;
-    const rulesPill = document.getElementById("rules-count-pill");
-    const rulesList = document.getElementById("learned-rules-list");
-    if (!rulesPill || !rulesList) return;
-
+    const pill = document.getElementById("rules-count-pill");
+    const list = document.getElementById("learned-rules-list");
+    if (!pill || !list) return;
     const rules = Array.isArray(learnedRules?.items) ? learnedRules.items : [];
-    rulesPill.textContent = `${rules.length} rule${rules.length === 1 ? "" : "s"}`;
+    pill.textContent = `${rules.length} rule${rules.length === 1 ? "" : "s"}`;
     if (rules.length === 0) {
-      rulesList.replaceChildren(el("div", "empty-note", "No learned editing rules recorded yet."));
+      list.replaceChildren(el("div", "empty-note", "No learned editing rules recorded yet."));
       return;
     }
-
-    const ruleNodes = rules.map((r) => {
-      const row = el("div", "rule-row");
-      const meta = el("div", "rule-meta");
-      meta.append(
-        el("span", `pill ${r.scope === "global" ? "pill-accent" : "pill-ok"}`, r.scope),
-        el("span", "pill pill-mono", r.category || "general")
-      );
-      if (r.timestampRef) meta.append(el("span", "pill pill-mono", r.timestampRef));
-      if (r.createdAt) meta.append(el("span", "meta-text", String(r.createdAt).slice(0, 10)));
-      row.append(meta, el("div", "rule-text", r.ruleText));
-      return row;
-    });
-    rulesList.replaceChildren(...ruleNodes);
-  }
-
-  function renderBrandAndRules(brandSystem, learnedRules, deps = {}) {
-    renderBrandSystem(brandSystem, deps);
-    renderLearnedRules(learnedRules, deps);
+    list.replaceChildren(
+      ...rules.map((r) => {
+        const row = el("div", "rule-row");
+        const meta = el("div", "rule-meta");
+        meta.append(
+          el("span", `badge ${r.scope === "global" ? "badge-accent" : "badge-ok"}`, r.scope),
+          el("span", "mono-dim", r.category || "general")
+        );
+        if (r.timestampRef) meta.append(el("span", "mono-dim", `@ ${r.timestampRef}`));
+        row.append(meta, el("div", "rule-text", r.ruleText));
+        return row;
+      })
+    );
   }
 
   function renderBeatSync(beatSync, deps = {}) {
     const el = deps.el || defaultEl;
-    const summaryPill = document.getElementById("beat-sync-summary-pill");
-    const beatEl = document.getElementById("beat-sync-strip");
-    if (!beatEl) return;
-
-    const beatItems = Array.isArray(beatSync?.items) ? beatSync.items : [];
-    if (summaryPill) {
-      if (beatItems.length === 0) {
-        summaryPill.textContent = "none";
-        summaryPill.className = "pill pill-muted";
-      } else {
-        const primary = beatItems[0];
-        const bpmText = primary.bpm !== null && primary.bpm !== undefined ? `${primary.bpm} BPM` : `${beatItems.length} track(s)`;
-        summaryPill.textContent = beatItems.length > 1 ? `${bpmText} (+${beatItems.length - 1})` : bpmText;
-        summaryPill.className = "pill pill-accent pill-mono";
-      }
-    }
-
-    if (beatItems.length === 0) {
-      beatEl.replaceChildren(el("div", "empty-note", "No .vct/beat_sync/*.json analysis saved yet."));
-      return;
-    }
-    beatEl.replaceChildren(
-      ...beatItems.map((b) =>
-        el(
-          "span",
-          "pill pill-accent pill-mono",
-          `${b.inputName}: ${b.bpm ?? "--"} BPM · ${b.beatCount} beats · ${b.onsetCount} onsets`
-        )
-      )
+    const strip = document.getElementById("beat-sync-strip");
+    if (!strip) return;
+    const items = Array.isArray(beatSync?.items) ? beatSync.items : [];
+    strip.classList.toggle("hidden", items.length === 0);
+    if (items.length === 0) { strip.replaceChildren(); return; }
+    strip.replaceChildren(
+      ...items.map((b) => el("span", "badge badge-accent", `${b.inputName}: ${b.bpm ?? "--"} BPM · ${b.beatCount} beats`))
     );
   }
 
-  function renderStoryboard(storyboard, deps = {}) {
+  function renderStoryboardGallery(storyboard, deps = {}) {
     const el = deps.el || defaultEl;
     const buildMediaSrc = deps.buildMediaSrc || ((u) => u || "");
     const bindMediaSource = deps.bindMediaSource || null;
     const openCarouselEntry = deps.openCarouselEntry || (() => {});
-
+    const block = document.getElementById("storyboard-gallery-block");
     const countPill = document.getElementById("storyboard-count-pill");
     const galleryEl = document.getElementById("media-gallery");
-    const shotsEl = document.getElementById("storyboard-shots");
-    if (!countPill || !galleryEl || !shotsEl) return;
-
-    const shotCount = storyboard?.shotCount || 0;
-    const durText = Number.isFinite(Number(storyboard?.totalDurationSec)) ? ` · ${storyboard.totalDurationSec}s` : "";
-    countPill.textContent = `${shotCount} shot${shotCount === 1 ? "" : "s"}${durText}`;
-    countPill.className = shotCount > 0 ? "pill pill-mono pill-ok" : "pill pill-mono";
+    if (!galleryEl) return;
 
     storyboardCarouselItems = [];
-    const collectItem = buildCarouselCollector(buildMediaSrc, storyboardCarouselItems);
-    const galleryThumbs = [];
+    const collect = buildCollector(buildMediaSrc, storyboardCarouselItems);
+    const thumbs = [];
     for (const [prefix, list] of [["Sheet", storyboard?.contactSheets], ["Still", storyboard?.stills]]) {
       for (const entry of list || []) {
         const label = `${prefix}: ${entry.name}`;
-        const { src, mediaUrl, index } = collectItem(label, entry.mediaUrl);
-        if (src) galleryThumbs.push({ label, src, mediaUrl, index });
+        const { src, mediaUrl, index } = collect(label, entry.mediaUrl);
+        if (src) thumbs.push({ label, src, mediaUrl, index });
       }
     }
-
+    if (countPill) countPill.textContent = `${thumbs.length} asset${thumbs.length === 1 ? "" : "s"}`;
+    block?.classList.toggle("hidden", thumbs.length === 0);
     renderGalleryGrid({
       container: galleryEl,
-      thumbs: galleryThumbs,
+      thumbs,
       expanded: storyboardGalleryExpanded,
-      onToggleExpanded: () => {
-        storyboardGalleryExpanded = !storyboardGalleryExpanded;
-        renderStoryboard(storyboard, deps);
-      },
+      onToggleExpanded: () => { storyboardGalleryExpanded = !storyboardGalleryExpanded; renderStoryboardGallery(storyboard, deps); },
       el,
       bindMediaSource,
       openCarouselEntry
     });
-
-    const shots = Array.isArray(storyboard?.shots) ? storyboard.shots : [];
-    if (shots.length === 0) {
-      shotsEl.replaceChildren(
-        el(
-          "div",
-          "empty-note",
-          storyboard?.error ? `Storyboard error: ${storyboard.error}` : "No .vct/storyboard.json shots saved yet."
-        )
-      );
-    } else {
-      const shotNodes = shots.map((s) => {
-        const card = el("div", "shot-card");
-        const head = el("div", "shot-head");
-        head.append(el("span", "shot-title", `#${s.index} ${s.title}`), el("span", "pill pill-mono", `${s.durationSec ?? "--"}s`));
-        card.append(head, el("span", "pill pill-muted", s.kind || "scene"));
-        if (s.mediaUrl) {
-          const shotLabel = `Shot #${s.index}: ${s.title}`;
-          const shotCaption = s.notes ? `${shotLabel} — ${s.notes}` : shotLabel;
-          const { src, index } = collectItem(shotLabel, s.mediaUrl, shotCaption);
-          const thumbBtn = el("button", "shot-thumb-btn");
-          thumbBtn.type = "button";
-          thumbBtn.setAttribute("aria-label", `Preview ${shotLabel}`);
-          const img = el("img", "thumb-img");
-          if (typeof bindMediaSource === "function") {
-            bindMediaSource(img, s.mediaUrl);
-          } else {
-            img.src = src;
-          }
-          img.alt = s.title;
-          thumbBtn.append(img);
-          thumbBtn.addEventListener("click", () => {
-            const merged = syncLightboxGallery();
-            const globalIdx = merged.findIndex((entry) => entry.src === src);
-            openCarouselEntry(globalIdx >= 0 ? globalIdx : index, shotLabel, src);
-          });
-          card.append(thumbBtn);
-        }
-        if (s.notes) card.append(el("div", "shot-notes", s.notes));
-        return card;
-      });
-      shotsEl.replaceChildren(...shotNodes);
-    }
     syncLightboxGallery();
   }
 
@@ -391,7 +335,6 @@
     const buildMediaSrc = deps.buildMediaSrc || ((u) => u || "");
     const bindMediaSource = deps.bindMediaSource || null;
     const openCarouselEntry = deps.openCarouselEntry || (() => {});
-
     const qaPill = document.getElementById("qa-status-pill");
     const framesPill = document.getElementById("qa-frames-pill");
     const qaGalleryEl = document.getElementById("qa-gallery");
@@ -399,91 +342,56 @@
     if (!qaPill || !qaEl) return;
 
     qaCarouselItems = [];
-    const collectItem = buildCarouselCollector(buildMediaSrc, qaCarouselItems);
-    const qaThumbs = [];
+    const collect = buildCollector(buildMediaSrc, qaCarouselItems);
+    const thumbs = [];
     for (const entry of qa?.images || []) {
       const label = `QA: ${entry.name}`;
-      const { src, mediaUrl, index } = collectItem(label, entry.mediaUrl);
-      if (src) qaThumbs.push({ label, src, mediaUrl, index });
+      const { src, mediaUrl, index } = collect(label, entry.mediaUrl);
+      if (src) thumbs.push({ label, src, mediaUrl, index });
     }
-
     if (framesPill) {
-      framesPill.textContent = `${qaThumbs.length} frame${qaThumbs.length === 1 ? "" : "s"}`;
-      framesPill.classList.toggle("hidden", qaThumbs.length === 0);
+      framesPill.textContent = `${thumbs.length} frame${thumbs.length === 1 ? "" : "s"}`;
+      framesPill.classList.toggle("hidden", thumbs.length === 0);
     }
-
-    if (qaGalleryEl) {
-      renderGalleryGrid({
-        container: qaGalleryEl,
-        thumbs: qaThumbs,
-        expanded: qaGalleryExpanded,
-        onToggleExpanded: () => {
-          qaGalleryExpanded = !qaGalleryExpanded;
-          renderQa(qa, deps);
-        },
-        el,
-        bindMediaSource,
-        openCarouselEntry
-      });
-    }
+    renderGalleryGrid({
+      container: qaGalleryEl,
+      thumbs,
+      expanded: qaGalleryExpanded,
+      onToggleExpanded: () => { qaGalleryExpanded = !qaGalleryExpanded; renderQa(qa, deps); },
+      el,
+      bindMediaSource,
+      openCarouselEntry
+    });
 
     const latestQa = qa?.latestJob;
     const reports = Array.isArray(qa?.reports) ? qa.reports : [];
     if (!latestQa && reports.length === 0) {
       qaPill.textContent = "QA: none";
-      qaPill.className = "pill pill-muted";
-      qaEl.replaceChildren(
-        el("div", "empty-note", qaThumbs.length > 0 ? "QA frame captures loaded above." : "No QA reports or frames recorded yet.")
-      );
+      qaPill.className = "badge badge-muted";
+      qaEl.replaceChildren(el("div", "empty-note", thumbs.length > 0 ? "QA frame captures loaded below." : "No QA reports recorded yet."));
       syncLightboxGallery();
       return;
     }
 
-    if (latestQa) {
-      qaPill.textContent = latestQa.passed ? "QA: passed" : `QA: ${latestQa.warnings.length} warning(s)`;
-      qaPill.className = `pill ${latestQa.passed ? "pill-ok" : "pill-warn"}`;
-    } else {
-      const allPassed = reports.every((r) => r.passed !== false);
-      qaPill.textContent = allPassed ? "QA: passed" : "QA: warnings";
-      qaPill.className = `pill ${allPassed ? "pill-ok" : "pill-warn"}`;
-    }
-
-    const qaNodes = [];
+    const passed = latestQa ? latestQa.passed : reports.every((r) => r.passed !== false);
+    qaPill.textContent = passed ? "QA: passed" : `QA: ${(latestQa?.warnings || []).length || 1} issue(s)`;
+    qaPill.className = `badge ${passed ? "badge-ok" : "badge-warn"}`;
+    const nodes = [];
     if (latestQa?.audioVolume) {
-      qaNodes.push(
-        el(
-          "div",
-          "meta-text",
-          `Audio loudness: mean ${latestQa.audioVolume.meanDb ?? "--"} dB · max ${latestQa.audioVolume.maxDb ?? "--"} dB`
-        )
-      );
+      nodes.push(el("div", "mono-dim", `Audio: mean ${latestQa.audioVolume.meanDb ?? "--"} dB · max ${latestQa.audioVolume.maxDb ?? "--"} dB`));
     }
-    for (const warn of latestQa?.warnings || []) {
-      qaNodes.push(el("span", "pill pill-warn", warn));
-    }
-    for (const report of reports) {
-      if (report.notes) {
-        qaNodes.push(el("div", "meta-text", `${report.fileName || "QA"}: ${report.notes}`));
-      }
-    }
-    qaEl.replaceChildren(...qaNodes);
+    for (const w of latestQa?.warnings || []) nodes.push(el("span", "badge badge-warn", w));
+    for (const r of reports) if (r.notes) nodes.push(el("div", "mono-dim", `${r.fileName || "QA"}: ${r.notes}`));
+    qaEl.replaceChildren(...nodes);
     syncLightboxGallery();
-  }
-
-  function renderStoryboardAndQa(storyboard, beatSync, qa, deps = {}) {
-    renderBeatSync(beatSync, deps);
-    renderStoryboard(storyboard, deps);
-    renderQa(qa, deps);
   }
 
   window.VctStudioOverview = {
     renderRuntimeHealth,
     renderBrandSystem,
     renderLearnedRules,
-    renderBrandAndRules,
     renderBeatSync,
-    renderStoryboard,
-    renderQa,
-    renderStoryboardAndQa
+    renderStoryboardGallery,
+    renderQa
   };
 })();

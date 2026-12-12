@@ -4,7 +4,7 @@
   "name": "Split-Screen Versus Comparison",
   "sourceFamily": "video-shotcraft",
   "engine": "remotion",
-  "compatibleEngines": ["remotion", "hyperframes", "ffmpeg"],
+  "compatibleEngines": ["remotion", "hyperframes", "ffmpeg", "template"],
   "tags": ["comparison", "before-after", "saas", "promo", "split"],
   "defaultDurationSec": 4.5,
   "aspectRatios": ["16:9", "9:16"],

@@ -424,7 +424,9 @@ function createClientDomHarness() {
     VctStudioLightbox: { init() {}, destroy() {}, close() {} },
     sidecar: { onWorkspaceChange(cb) { workspaceListener = cb; return () => { if (workspaceListener === cb) workspaceListener = null; }; } },
     setInterval(fn, ms) { const id = nextTimerId++; intervals.push({ id, fn, ms, cleared: false }); return id; },
-    clearInterval(id) { const e = intervals.find((x) => x.id === id); if (e) e.cleared = true; }
+    clearInterval(id) { const e = intervals.find((x) => x.id === id); if (e) e.cleared = true; },
+    setTimeout(fn, ms) { const id = nextTimerId++; intervals.push({ id, fn, ms, cleared: false }); return id; },
+    clearTimeout(id) { const e = intervals.find((x) => x.id === id); if (e) e.cleared = true; }
   };
   sandbox.window = sandbox;
   const ctx = vm.createContext(sandbox);
@@ -448,7 +450,7 @@ test("VctStudioApp - handleWorkspaceChange([]) clears activeWorkspaceUri and HTT
     assert.match(pendingFetches[0].url, /workspace=%2Fws%2Falpha/);
     pendingFetches.shift().resolve({ ok: true, status: 200, async json() { return { version: "0.2.0", workspaceMissing: false, workspace: { path: "/ws/alpha", activeEngine: "remotion" } }; } });
     await flushAsync();
-    assert.equal(doc.getElementById("workspace-label").textContent, "/ws/alpha");
+    assert.equal(doc.getElementById("workspace-label").textContent, "alpha");
 
     // Empty array clears non-null activeWorkspaceUri back to null and resets UI to waiting state
     triggerWorkspaceChange([]);
@@ -456,9 +458,9 @@ test("VctStudioApp - handleWorkspaceChange([]) clears activeWorkspaceUri and HTT
     assert.equal(pendingFetches[0].url.includes("workspace="), false);
     pendingFetches.shift().resolve({ ok: true, status: 200, async json() { return { version: "0.2.0", workspaceMissing: true, workspace: { path: null } }; } });
     await flushAsync();
-    assert.equal(doc.getElementById("workspace-label").textContent, "Waiting for a project workspace...");
+    assert.equal(doc.getElementById("workspace-label").textContent, "Waiting for workspace...");
     assert.equal(doc.getElementById("engine-badge").textContent, "Engine: --");
-    assert.equal(statusEl.textContent, "Waiting for workspace");
+    assert.equal(statusEl.textContent, "Idle");
 
     // Repeated [] while activeWorkspaceUri is already null is a no-op
     triggerWorkspaceChange([]);

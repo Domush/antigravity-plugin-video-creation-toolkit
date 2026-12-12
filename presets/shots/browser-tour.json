@@ -4,17 +4,17 @@
   "name": "2.5D Browser & UI Spotlight Tour",
   "sourceFamily": "video-shotcraft",
   "engine": "remotion",
-  "compatibleEngines": ["remotion", "hyperframes"],
+  "compatibleEngines": ["remotion", "hyperframes", "template"],
   "tags": ["saas", "screen-share", "ui", "product-launch", "cursor"],
   "defaultDurationSec": 5.5,
   "aspectRatios": ["16:9", "9:16"],
-  "summary": "Perspective-tilted browser frame with smooth cursor travel, click ripples, and targeted zoom-ins.",
+  "summary": "Clean UI spotlight frame with crisp cursor travel, focused control highlights, and readable zoom-ins.",
   "parameters": {
-    "zoomScale": 1.65,
-    "tiltDeg": 6,
-    "cursorTrail": true,
-    "clickRippleColor": "brand.accent"
+    "zoomScale": 1.55,
+    "tiltDeg": 2,
+    "cursorTrail": false,
+    "focusOutlineColor": "brand.accent"
   },
   "inputs": ["screenCapture", "focusPoints", "brandTokens"],
-  "notes": "Hold each zoomed UI target for at least 1.2s so viewers can read controls."
+  "notes": "Hold each zoomed UI target for at least 1.2s so viewers can read controls; avoid exaggerated 3D perspective tilts or glowing cursor trails."
 }

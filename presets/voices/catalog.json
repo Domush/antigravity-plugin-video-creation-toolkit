@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "voices": [
+    {
+      "id": "engineer-dry",
+      "name": "Engineer Dry",
+      "archetype": "technical-review",
+      "tone": "Candid, grounded, crisp articulation, zero hype inflection",
+      "recommendedWpm": 165,
+      "recommendedLufs": -14,
+      "tags": ["dev", "shorts", "review", "changelog"],
+      "auditionText": "Build logs wrecking your context window? Local indexing cuts prompt bloat by ninety percent without leaving your machine."
+    },
+    {
+      "id": "shorts-punchy",
+      "name": "Shorts Punchy",
+      "archetype": "short-form-hook",
+      "tone": "Direct, energetic, tight consonant attack, fast forward momentum",
+      "recommendedWpm": 170,
+      "recommendedLufs": -14,
+      "tags": ["shorts", "reels", "promo"],
+      "auditionText": "Most people waste ten minutes setting this up. One flag cuts the entire build pipeline down to eight seconds."
+    },
+    {
+      "id": "creator-warm",
+      "name": "Creator Warm",
+      "archetype": "conversational-explainer",
+      "tone": "Approachable, conversational cadence, natural emphasis",
+      "recommendedWpm": 150,
+      "recommendedLufs": -16,
+      "tags": ["youtube", "tutorial", "devlog"],
+      "auditionText": "Here's the part nobody warns you about when you build a procedural level generator from scratch."
+    },
+    {
+      "id": "documentary-calm",
+      "name": "Documentary Calm",
+      "archetype": "narrative-essay",
+      "tone": "Measured, resonant, unhurried pauses between clauses",
+      "recommendedWpm": 135,
+      "recommendedLufs": -16,
+      "tags": ["documentary", "essay", "editorial"],
+      "auditionText": "For thirty years, the constraint wasn't raw compute. It was how quickly an interface could make complex state legible."
+    },
+    {
+      "id": "studio-neutral",
+      "name": "Studio Neutral",
+      "archetype": "clean-instructional",
+      "tone": "Balanced, clear broadcast neutral suited for walkthroughs and docs",
+      "recommendedWpm": 150,
+      "recommendedLufs": -16,
+      "tags": ["tutorial", "docs", "general"],
+      "auditionText": "Open the command palette, verify your runtime checks, and run a short eight-second smoke test before exporting."
+    },
+    {
+      "id": "trailer-grit",
+      "name": "Trailer Grit",
+      "archetype": "dramatic-launch",
+      "tone": "Low-register, deliberate weight, dramatic spacing on punchlines",
+      "recommendedWpm": 130,
+      "recommendedLufs": -14,
+      "tags": ["game", "launch", "cinematic"],
+      "auditionText": "Twelve sectors. One fractured fleet. Every jump you survive rewrites the map behind you."
+    }
+  ]
+}

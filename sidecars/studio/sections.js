@@ -1,108 +1,120 @@
 (function () {
-  const EXPANDED_STORAGE_KEY = "vct_studio_expanded_sections";
+  const TAB_STORAGE_KEY = "vct_studio_active_tab";
+  const VALID_TABS = new Set(["timeline", "review", "brand", "activity"]);
+  const LEGACY_SECTION_TO_TAB = {
+    script: "timeline",
+    voiceover: "timeline",
+    storyboard: "timeline",
+    "beat-sync": "timeline",
+    qa: "review",
+    "media-review": "review",
+    "brand-system": "brand",
+    "learned-rules": "brand",
+    "pipeline-jobs": "activity"
+  };
 
   function createSectionManager() {
-    const expandedSections = new Set();
-    const toggleListeners = [];
+    let activeTab = "timeline";
+    let healthOpen = false;
+    let monitorCollapsed = false;
+    const listeners = [];
+
+    function on(el, event, fn) {
+      if (!el) return;
+      el.addEventListener(event, fn);
+      listeners.push({ el, event, fn });
+    }
 
     function loadExpandedSections() {
-      expandedSections.clear();
       try {
-        const raw = window.sessionStorage?.getItem?.(EXPANDED_STORAGE_KEY);
-        if (!raw) return;
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          for (const id of parsed) {
-            if (typeof id === "string" && id) expandedSections.add(id);
-          }
-        }
+        const saved = window.sessionStorage?.getItem?.(TAB_STORAGE_KEY);
+        if (saved && VALID_TABS.has(saved)) activeTab = saved;
       } catch {
-        // sessionStorage unavailable in restricted sandboxes
+        // Ignore storage restrictions
       }
     }
 
-    function saveExpandedSections() {
-      try {
-        window.sessionStorage?.setItem?.(
-          EXPANDED_STORAGE_KEY,
-          JSON.stringify(Array.from(expandedSections))
-        );
-      } catch {
-        // Ignore storage persistence errors
-      }
+    function setActiveTab(tabId) {
+      if (!VALID_TABS.has(tabId)) return;
+      activeTab = tabId;
+      try { window.sessionStorage?.setItem?.(TAB_STORAGE_KEY, tabId); } catch { /* ignore */ }
+      syncAll();
     }
 
-    function syncSectionElement(sectionEl) {
-      if (!sectionEl) return;
-      const sectionId = sectionEl.getAttribute?.("data-section-id") || sectionEl.dataset?.sectionId;
-      if (!sectionId) return;
-      const isExpanded = expandedSections.has(sectionId);
-      sectionEl.classList?.toggle("is-collapsed", !isExpanded);
-      const toggleBtn = sectionEl.querySelector?.(".section-toggle");
-      if (toggleBtn) {
-        toggleBtn.setAttribute("aria-expanded", isExpanded ? "true" : "false");
-      }
-      const bodyEl = sectionEl.querySelector?.(".section-body");
-      if (bodyEl) {
-        bodyEl.classList?.toggle("hidden", !isExpanded);
-      }
+    function setHealthOpen(nextOpen) {
+      healthOpen = Boolean(nextOpen);
+      const drawer = document.getElementById("health-drawer");
+      const btn = document.getElementById("health-btn");
+      drawer?.classList.toggle("hidden", !healthOpen);
+      btn?.setAttribute("aria-expanded", healthOpen ? "true" : "false");
     }
 
-    function syncAll() {
-      if (typeof document.querySelectorAll !== "function") return;
-      for (const sec of document.querySelectorAll("[data-section-id]")) {
-        syncSectionElement(sec);
-      }
+    function setMonitorCollapsed(collapsed) {
+      monitorCollapsed = Boolean(collapsed);
+      const panel = document.getElementById("monitor-panel");
+      const body = document.getElementById("monitor-body");
+      const btn = document.getElementById("monitor-collapse-btn");
+      panel?.classList.toggle("is-collapsed", monitorCollapsed);
+      body?.classList.toggle("hidden", monitorCollapsed);
+      btn?.setAttribute("aria-expanded", monitorCollapsed ? "false" : "true");
     }
 
     function openSection(sectionId) {
-      if (!sectionId || expandedSections.has(sectionId)) return;
-      expandedSections.add(sectionId);
-      saveExpandedSections();
-      if (typeof document.querySelector === "function") {
-        syncSectionElement(document.querySelector(`[data-section-id="${sectionId}"]`));
+      if (sectionId === "runtime-health") {
+        setHealthOpen(true);
+        return;
       }
+      if (sectionId === "latest-video") {
+        setMonitorCollapsed(false);
+        return;
+      }
+      const mapped = VALID_TABS.has(sectionId) ? sectionId : LEGACY_SECTION_TO_TAB[sectionId];
+      if (mapped) setActiveTab(mapped);
+    }
+
+    function syncAll() {
+      for (const btn of document.querySelectorAll("[data-tab-target]")) {
+        const isCurrent = btn.getAttribute("data-tab-target") === activeTab;
+        btn.classList.toggle("is-active", isCurrent);
+        btn.setAttribute("aria-selected", isCurrent ? "true" : "false");
+      }
+      for (const panel of document.querySelectorAll("[data-tab-panel]")) {
+        const isCurrent = panel.getAttribute("data-tab-panel") === activeTab;
+        panel.classList.toggle("hidden", !isCurrent);
+      }
+      setHealthOpen(healthOpen);
+      setMonitorCollapsed(monitorCollapsed);
     }
 
     function unbind() {
-      while (toggleListeners.length > 0) {
-        const { btn, onClick } = toggleListeners.pop();
-        btn.removeEventListener("click", onClick);
+      while (listeners.length > 0) {
+        const { el, event, fn } = listeners.pop();
+        el.removeEventListener(event, fn);
       }
     }
 
     function bind() {
       unbind();
-      if (typeof document.querySelectorAll !== "function") return;
-      for (const sec of document.querySelectorAll("[data-section-id]")) {
-        const sectionId = sec.getAttribute("data-section-id");
-        const toggleBtn = sec.querySelector(".section-toggle");
-        if (!sectionId || !toggleBtn) continue;
-        const onClick = () => {
-          if (expandedSections.has(sectionId)) {
-            expandedSections.delete(sectionId);
-          } else {
-            expandedSections.add(sectionId);
-          }
-          saveExpandedSections();
-          syncSectionElement(sec);
-        };
-        toggleBtn.addEventListener("click", onClick);
-        toggleListeners.push({ btn: toggleBtn, onClick });
-        syncSectionElement(sec);
+      for (const btn of document.querySelectorAll("[data-tab-target]")) {
+        on(btn, "click", () => setActiveTab(btn.getAttribute("data-tab-target")));
       }
+      on(document.getElementById("health-btn"), "click", () => setHealthOpen(!healthOpen));
+      on(document.getElementById("health-close-btn"), "click", () => setHealthOpen(false));
+      on(document.getElementById("monitor-collapse-btn"), "click", () => setMonitorCollapsed(!monitorCollapsed));
+      syncAll();
     }
 
     return {
       loadExpandedSections,
       syncAll,
       openSection,
+      setActiveTab,
+      setHealthOpen,
+      setMonitorCollapsed,
       bind,
       unbind
     };
   }
 
-  window.VctStudioSections = {
-    createSectionManager
-  };
+  window.VctStudioSections = { createSectionManager };
 })();

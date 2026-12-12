@@ -268,20 +268,13 @@
     }
     wrap.append(badge);
   }
-
-  function statusPillClass(status) {
-    if (status === "approved") return "pill-ok";
-    if (status === "rejected") return "pill-err";
-    return "pill-warn";
-  }
-
+  function statusPillClass(status) { return status === "approved" ? "pill-ok" : status === "rejected" ? "pill-err" : "pill-warn"; }
   function buildSummaryText(review) {
     const parts = [];
     if (review.pendingCount > 0) parts.push(`${review.pendingCount} pending`);
     if (review.approvedCount > 0) parts.push(`${review.approvedCount} approved`);
     if (review.rejectedCount > 0) parts.push(`${review.rejectedCount} rejected`);
-    if (parts.length === 0) return `${review.totalCount || 0} candidate${review.totalCount === 1 ? "" : "s"}`;
-    return parts.join(" · ");
+    return parts.length ? parts.join(" · ") : `${review.totalCount || 0} candidate${review.totalCount === 1 ? "" : "s"}`;
   }
 
   function createHtmlPreviewControls(item, previewSrc, deps) {
@@ -325,20 +318,14 @@
 
     const cleanupMountedHost = () => {
       mountGen += 1;
-      if (releaseMountedMedia) {
-        activeReleaseCallbacks.delete(releaseMountedMedia);
-        releaseMountedMedia();
-        releaseMountedMedia = null;
-      }
+      if (releaseMountedMedia) { activeReleaseCallbacks.delete(releaseMountedMedia); releaseMountedMedia(); releaseMountedMedia = null; }
       if (hostEl && hostEl.parentNode === wrap) wrap.removeChild(hostEl);
       hostEl = null;
     };
-
     const cleanupStaleHost = (host) => {
       if (host && host.parentNode === wrap) wrap.removeChild(host);
       if (hostEl === host) cleanupMountedHost();
     };
-
     const mountPreview = () => {
       if (hostEl) return;
       const currentGen = ++mountGen;
@@ -346,10 +333,7 @@
       const host = el("div", "review-html-frame");
       hostEl = host;
       wrap.append(host);
-      const isStaleMount = () =>
-        currentGen !== mountGen || hostEl !== host || capturedRenderGen !== reviewRenderGen ||
-        wrap.isConnected === false || host.isConnected === false;
-
+      const isStaleMount = () => currentGen !== mountGen || hostEl !== host || capturedRenderGen !== reviewRenderGen || wrap.isConnected === false || host.isConnected === false;
       fetchPreviewHtml(previewSrc, apiFetch)
         .then((html) => {
           if (isStaleMount()) { cleanupStaleHost(host); return; }
@@ -362,31 +346,21 @@
           showPreviewError(wrap, err?.message || "Failed to load inline preview", mountPreview, el);
         });
     };
-
     if (isOpen) mountPreview();
-
     toggleBtn.addEventListener("click", () => {
       const nextOpen = !openInlinePreviewIds.has(item.id);
-      if (nextOpen) {
-        openInlinePreviewIds.add(item.id);
-        mountPreview();
-      } else {
-        openInlinePreviewIds.delete(item.id);
-        cleanupMountedHost();
-      }
+      if (nextOpen) { openInlinePreviewIds.add(item.id); mountPreview(); }
+      else { openInlinePreviewIds.delete(item.id); cleanupMountedHost(); }
       toggleBtn.textContent = nextOpen ? "Hide Preview" : "Inline Preview";
       toggleBtn.setAttribute("aria-expanded", nextOpen ? "true" : "false");
     });
-
     actions.append(openBtn, toggleBtn);
     wrap.prepend(actions);
     return wrap;
   }
 
   function releaseAllActivePreviewMedia() {
-    for (const releaseFn of activeReleaseCallbacks) {
-      try { releaseFn(); } catch { /* ignore */ }
-    }
+    for (const releaseFn of activeReleaseCallbacks) { try { releaseFn(); } catch { /* ignore */ } }
     activeReleaseCallbacks.clear();
   }
 
@@ -395,29 +369,16 @@
     const buildMediaSrc = deps.buildMediaSrc || ((u) => u || "");
     const bindMediaSource = deps.bindMediaSource || null;
     const openLightbox = deps.openLightbox || (() => {});
-    const normalizedDeps = {
-      ...deps, el, buildMediaSrc, bindMediaSource, openLightbox,
-      releaseMediaSource: deps.releaseMediaSource || null,
-      resolveMediaObjectUrl: deps.resolveMediaObjectUrl || null,
-      apiFetch: deps.apiFetch || null
-    };
-    const attachMediaSrc = (node, mediaUrl) => {
-      if (typeof bindMediaSource === "function") bindMediaSource(node, mediaUrl);
-      else node.src = buildMediaSrc(mediaUrl);
-    };
-
+    const normalizedDeps = { ...deps, el, buildMediaSrc, bindMediaSource, openLightbox, releaseMediaSource: deps.releaseMediaSource || null, resolveMediaObjectUrl: deps.resolveMediaObjectUrl || null, apiFetch: deps.apiFetch || null };
+    const attachMediaSrc = (node, mediaUrl) => { if (typeof bindMediaSource === "function") bindMediaSource(node, mediaUrl); else node.src = buildMediaSrc(mediaUrl); };
     const summaryPill = document.getElementById("media-review-summary-pill");
     const listEl = document.getElementById("media-review-list");
     if (!summaryPill || !listEl) return;
-
     releaseAllActivePreviewMedia();
     reviewRenderGen += 1;
-
     const items = Array.isArray(mediaReview?.items) ? mediaReview.items : [];
     const activeIds = new Set(items.map((i) => i.id));
-    for (const id of openInlinePreviewIds) {
-      if (!activeIds.has(id)) openInlinePreviewIds.delete(id);
-    }
+    for (const id of openInlinePreviewIds) { if (!activeIds.has(id)) openInlinePreviewIds.delete(id); }
 
     if (mediaReview?.error) {
       summaryPill.textContent = "Review Error";
@@ -431,11 +392,10 @@
     }
 
     if (items.length === 0) {
-      listEl.replaceChildren(
-        el("div", "empty-note", mediaReview?.error
-          ? `Media review error: ${mediaReview.error}`
-          : "No candidate media in .vct/media-review.json or .vct/previews/*.html yet.")
-      );
+      const msg = mediaReview?.error
+        ? `Media review error: ${mediaReview.error}`
+        : "No candidate media in .vct/media-review.json or .vct/previews/*.html yet.";
+      listEl.replaceChildren(el("div", "empty-note", msg));
       return;
     }
 
@@ -479,6 +439,38 @@
       }
 
       if (item.notes) card.append(el("div", "shot-notes", item.notes));
+      if (typeof deps.apiFetch === "function") {
+        const decisionBar = el("div", "review-actions");
+        const choices = [
+          ["approved", "btn-ok-soft", "Approved ✓", "Approve"],
+          ["rejected", "btn-danger-soft", "Rejected", "Reject"]
+        ];
+        for (const [targetStatus, activeCls, activeLabel, idleLabel] of choices) {
+          const isCurrent = item.status === targetStatus;
+          const btn = el("button", `btn btn-xs ${isCurrent ? activeCls : "btn-ghost"}`, isCurrent ? activeLabel : idleLabel);
+          btn.type = "button";
+          btn.addEventListener("click", async () => {
+            btn.disabled = true;
+            try {
+              const endpoint = typeof deps.buildUrl === "function" ? deps.buildUrl("/api/media-review/decision") : "/api/media-review/decision";
+              const res = await deps.apiFetch(endpoint, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ id: item.id, status: isCurrent ? "pending" : targetStatus })
+              });
+              if (!res.ok) throw new Error(`HTTP ${res.status}`);
+              deps.setStatusText?.(`Marked "${item.label || item.id}" as ${isCurrent ? "pending" : targetStatus}`);
+              deps.onRefreshRequested?.();
+            } catch (err) {
+              deps.setStatusText?.(`Decision failed: ${err?.message || "error"}`);
+            } finally {
+              btn.disabled = false;
+            }
+          });
+          decisionBar.append(btn);
+        }
+        card.append(decisionBar);
+      }
       return card;
     });
 

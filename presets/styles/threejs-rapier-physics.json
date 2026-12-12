@@ -7,16 +7,17 @@
   "compatibleEngines": ["threejs"],
   "brandTemplate": "tech-promo",
   "tags": ["3d", "threejs", "physics", "rapier", "postprocessing", "data"],
-  "summary": "Tactile 3D rigid-body simulations with soft contact shadows, bloom, and subtle depth of field.",
+  "summary": "Tactile matte-material 3D rigid-body simulations with crisp contact shadows and studio softbox lighting.",
   "tokens": {
-    "palette": ["#0B1020", "#162038", "#6366F1", "#34D399", "#F8FAFC"],
+    "palette": ["#111318", "#1E222B", "#E2E8F0", "#F97316", "#34D399"],
     "typography": { "heading": "Plus Jakarta Sans", "body": "Inter", "mono": "JetBrains Mono" },
     "lighting": "Three-point studio softbox with HDRI environment reflections",
     "camera": "35mm orbital sweep with gentle damping and shallow DOF",
-    "postFx": ["unreal-bloom", "smaa-antialias", "subtle-dof"]
+    "postFx": ["contact-shadows", "smaa-antialias", "subtle-dof"]
   },
   "promptHints": [
     "Step Rapier physics with a fixed dt = 1 / fps inside window.__VCT_RENDER_FRAME.",
-    "Keep metallic/roughness PBR values balanced (roughness 0.25-0.65) for crisp highlights."
+    "Favor matte anodized/ceramic PBR surfaces (roughness 0.4-0.75) over glowing neon blocks.",
+    "Avoid global bloom on solid data blocks; rely on grounded contact shadows for tactile weight."
   ]
 }

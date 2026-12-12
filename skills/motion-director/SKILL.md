@@ -11,8 +11,9 @@ Select the optimal local rendering engine and curated style/shot recipe—never 
 
 | Content & Aesthetic | Primary Engine | Curated Preset Families |
 | :--- | :--- | :--- |
+| Data-driven Shorts, plugin reviews, changelogs, print essays | `template` | `dev-editorial-telemetry`, `editorial-dark-ui`, `print-paper-essay`, `annotated-terminal`, `score-verdict-dial`, `changelog-diff` |
 | Talking-head, screen-share, editorial essays | `hyperframes` | `opus-kinetic-editorial`, `talking-head-callout`, `browser-tour`, `lower-third` |
-| SaaS / product launch promos & UI showcases | `remotion` | `opus-saas-glassmorphism`, `kinetic-chart`, `split-versus`, `word-screen` |
+| SaaS / product launch promos & UI showcases | `remotion` | `editorial-dark-ui`, `kinetic-chart`, `split-versus`, `word-screen` |
 | Stylized film aesthetic (noir, golden, telemetry) | `hyperframes` / `threejs` | `lemo-neo-noir`, `lemo-golden-editorial`, `lemo-cyber-telemetry` |
 | Hand-painted 2D character or chalk explainers | `p5` | `p5-brush-watercolor`, `p5-chalk-diagram`, `hand-drawn-diagram` |
 | Retro arcade, CRT, or pixel-art VFX overlays | `p5` / `hyperframes` | `pixelfx-arcade-crt`, `pixelfx-glitch-hud`, `particle-reveal` |
@@ -42,6 +43,7 @@ Select the optimal local rendering engine and curated style/shot recipe—never 
 3. **Sync Voiceover, Author Scenes & Pre-Render Storyboard (`Script -> Voiceover -> Storyboard -> Smoke Test -> Render`):**
    - When using narrated audio, convert `.vct/script.json` to shots via `vct_script(action: "to_storyboard")` and synthesize via `vct_voiceover` so shot `durationSec` values match actual spoken segment durations and `captions.srt` is ready.
    - Apply tokens from `.vct/brand-design-system.json` (never invent off-brand colors or fonts).
+   - For HTML/`template` scenes, rely on the auto-injected `window.__VCT__` runtime (`ease`, `stagger`, `sceneAt`, `wordAt`, `captionAt`, `cueProgress`, `rng`) and pass `--safe-zone shorts --check-layout` during capture/render to catch clipping or UI collisions early.
    - Register shots via `vct_storyboard(action: "save_shots", shots)` and generate stills/contact sheet via `vct_storyboard(action: "contact_sheet")` (supports video, image, and headless-browser `.html`/URL shots).
    - Visually inspect the contact sheet via `read_file`.
 

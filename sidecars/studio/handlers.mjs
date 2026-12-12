@@ -9,6 +9,9 @@ import { isPluginRootPath, normalizeWorktree } from "../../lib/store-schema.js";
 import { buildUnbufferedMediaResponse } from "../../lib/studio-http.js";
 import { launchSystemTarget, resolveOpenRequest } from "../../lib/studio-open.js";
 import { sanitizeAndRewritePreviewHtml } from "../../lib/studio-preview.js";
+import { createStudioActionHandlers, readReviewNotes } from "../../lib/studio-actions.js";
+import { listVoiceProfiles } from "../../lib/voice-library.js";
+import { extractWavWaveform } from "../../lib/waveform.js";
 import {
   MediaSecurityError,
   buildRuntimeHealthPayload,
@@ -250,7 +253,7 @@ export function createStudioHandlers({
         if (_fullDoctorReport) {
           setBoundedReportCache(key, _fullDoctorReport);
         }
-        return publicReadOnly;
+        return { ...publicReadOnly, voices: listVoiceProfiles({ env }), reviewNotes: readReviewNotes(workspaceRoot) };
       }
 
       if (refresh) {
@@ -274,7 +277,14 @@ export function createStudioHandlers({
       if (_fullDoctorReport) {
         setBoundedReportCache(key, _fullDoctorReport);
       }
-      return publicState;
+      const masterWavPath = path.join(workspaceRoot, ".vct", "voiceover", "voiceover.wav");
+      const waveform = fs.existsSync(masterWavPath) ? extractWavWaveform(masterWavPath, { barCount: 84 }) : null;
+      return {
+        ...publicState,
+        voiceover: publicState.voiceover ? { ...publicState.voiceover, waveform } : publicState.voiceover,
+        voices: listVoiceProfiles({ env }),
+        reviewNotes: readReviewNotes(workspaceRoot)
+      };
     } finally {
       releaseWorkspaceRef(refKey);
     }
@@ -402,11 +412,18 @@ export function createStudioHandlers({
     "/lightbox.js": { file: path.join(__dirname, "lightbox.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/overview-view.js": { file: path.join(__dirname, "overview-view.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/media-review-view.js": { file: path.join(__dirname, "media-review-view.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
+    "/monitor-view.js": { file: path.join(__dirname, "monitor-view.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/jobs-view.js": { file: path.join(__dirname, "jobs-view.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/script-view.js": { file: path.join(__dirname, "script-view.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/app.js": { file: path.join(__dirname, "app.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/icon.svg": { file: path.join(PLUGIN_ROOT, "assets", "icon.svg"), contentType: "image/svg+xml; charset=utf-8", headers: BASE_SECURITY_HEADERS }
   };
+
+  const actionHandlers = createStudioActionHandlers({
+    resolveWorkspace,
+    getStoreForWorkspace,
+    env
+  });
 
   return {
     staticPages,
@@ -415,6 +432,7 @@ export function createStudioHandlers({
     postOpenTarget,
     getMediaAsset,
     resolveMediaAsset,
-    getPreviewHtmlAsset
+    getPreviewHtmlAsset,
+    ...actionHandlers
   };
 }

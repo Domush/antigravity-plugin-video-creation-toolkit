@@ -4,7 +4,7 @@
   "name": "Kinetic Word-Screen",
   "sourceFamily": "video-shotcraft",
   "engine": "hyperframes",
-  "compatibleEngines": ["hyperframes", "remotion", "ffmpeg"],
+  "compatibleEngines": ["hyperframes", "remotion", "ffmpeg", "template"],
   "tags": ["typography", "hook", "talking-head", "captions", "kinetic"],
   "defaultDurationSec": 3.0,
   "aspectRatios": ["16:9", "9:16", "1:1"],
@@ -16,5 +16,5 @@
     "beatSnap": true
   },
   "inputs": ["transcriptWords", "brandTokens"],
-  "notes": "Pair emphasized keywords with a crisp pop SFX at -18 dB."
+  "notes": "Reserve subtle -18 dB foley accents for key structural pivots (max 1-2 per shot); avoid popping every word."
 }

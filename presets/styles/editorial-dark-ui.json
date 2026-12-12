@@ -1,0 +1,23 @@
+{
+  "id": "editorial-dark-ui",
+  "category": "style",
+  "name": "Editorial Dark Product UI",
+  "sourceFamily": "vct-craft",
+  "engine": "template",
+  "compatibleEngines": ["template", "remotion", "hyperframes"],
+  "brandTemplate": "tech-promo",
+  "tags": ["saas", "product-launch", "promo", "ui", "clean", "dark", "editorial"],
+  "summary": "Matte dark product showcase built on crisp 1px surface elevation, real zoomed UI captures, and disciplined single-accent framing.",
+  "tokens": {
+    "palette": ["#0B0D12", "#141923", "#E2E8F0", "#38BDF8", "#94A3B8"],
+    "typography": { "heading": "Plus Jakarta Sans", "body": "Inter", "mono": "JetBrains Mono" },
+    "lighting": "Matte dark surface contrast with hairline 1px borders and zero ambient neon blobs",
+    "camera": "Flat or subtle (<2 deg) editorial framing with crisp focus-zoom on real controls",
+    "motion": { "enter": "outExpo", "exit": "inCubic", "staggerMs": 55, "banLinear": true },
+    "postFx": ["crisp-1px-border", "subtle-elevation-shadow"]
+  },
+  "promptHints": [
+    "Show real interface crops zoomed >= 1.5x instead of abstract floating shapes or frosted glass blur.",
+    "Use one accent color per scene; keep background matte and high-contrast."
+  ]
+}

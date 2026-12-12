@@ -35,3 +35,8 @@ When `video-creation-toolkit` is active, agents MUST enforce these production ga
 
 9. **Visual/Audio-First Interactive Selection Gate:**
    - Creative questions and style/asset decisions (palettes, typography/caption treatments, reference styles, candidate B-roll/screenshots, voice samples, music cuts, storyboard compositions) MUST be paired with concrete **visual or audio previews** (Studio sidebar preview cards via `.vct/media-review.json`, temporary `.vct/previews/*.html` comparison sheets, or contact-sheet PNGs inspected/shown before selection) rather than guessing or asking abstract text-only `ask_question` prompts.
+
+10. **Anti-Slop Craft Standard:**
+   - **Audio:** Keep neural TTS `speed: 1.0` (control pacing via `targetWpm` and per-segment `pauseAfterMs`, never `atempo` shimmer). Trim dead air, master mixes with `sidechaincompress` music ducking + two-pass linear `loudnorm` (`-14 LUFS` Shorts / `-16 LUFS` long-form), and prefer subtle tactile foley (`lib/sfx-synth.js`) over loud stock whooshes.
+   - **Copy:** Lint narration with `lintScriptQuality()`—ban AI buzzword clichés, generic filler intros, and raw URLs/markdown in spoken text; require natural contractions and varied sentence rhythm.
+   - **Visuals & Motion:** Avoid purple-cyan radial glows, heavy glassmorphism blur, linear UI transitions, and bouncy rainbow captions. Use matte surface hierarchy or print-paper editorial palettes, `window.__VCT__.ease` physical curves, `tabular-nums` for counters, real domain artifacts, and `--safe-zone` / `--check-layout` QA before final render.

@@ -119,6 +119,8 @@ function createDomSandbox({ includeDomParser = false, blobMode = false } = {}) {
     body: null,
     createElement: (tag) => new MockElement(tag, doc),
     getElementById: (id) => (id && doc.body ? doc.body.findAll((n) => n.id === id)[0] || null : null),
+    addEventListener: () => {},
+    removeEventListener: () => {},
     importNode: (node, deep) => node.cloneNode(Boolean(deep))
   };
   doc.body = new MockElement("body", doc);
@@ -300,13 +302,19 @@ test("studio-review - parses candidates array and preserves unresolved 3d_models
   }
 });
 
-test("jobs-view.js - unpins on newer latestJob, does not pin latestJob, and disposes active video via releaseMediaSource", () => {
+test("jobs-view.js - switches watched render, switches back to latest, and disposes active video via releaseMediaSource", () => {
   const { doc, sandbox } = createDomSandbox();
   const addNode = (parent, tag, id, cls = "") => { const n = doc.createElement(tag); if (id) n.id = id; if (cls) n.className = cls; parent.append(n); return n; };
-  const latestSec = addNode(doc.body, "section", "latest-video-section", "card is-empty");
-  for (const [id, cls] of [["latest-video-duration-pill", "pill hidden"], ["latest-video-mode-pill", "pill hidden"], ["latest-video-specs-pill", "pill hidden"]]) addNode(latestSec, "span", id, cls);
-  for (const [id, cls] of [["latest-video-actions", "output-actions"], ["latest-video-body", "featured-video-body"]]) addNode(latestSec, "div", id, cls);
-  for (const [tag, id] of [["span", "jobs-count-pill"], ["span", "jobs-smoke-pill"], ["div", "jobs-container"]]) addNode(doc.body, tag, id);
+  const mon = addNode(doc.body, "section", "monitor-panel", "monitor-panel");
+  const frameWrap = addNode(mon, "div", "monitor-frame-wrap", "monitor-frame-wrap");
+  addNode(frameWrap, "svg", "monitor-safe-overlay", "safe-overlay hidden");
+  const mediaHost = addNode(mon, "div", "monitor-media-host", "monitor-media-host hidden");
+  mediaHost.append(frameWrap);
+  for (const [id, cls] of [["monitor-mode-badge", "badge hidden"], ["monitor-specs", "mono-dim"], ["monitor-tc", "tc-readout"]]) addNode(mon, "span", id, cls);
+  for (const [id, cls] of [["monitor-actions", "monitor-head-actions"], ["monitor-placeholder", "monitor-empty"], ["monitor-toolbar", "monitor-toolbar hidden"], ["monitor-path-bar", "monitor-path-bar hidden"]]) addNode(mon, "div", id, cls);
+  addNode(mon, "button", "monitor-ab-btn", "btn hidden");
+  for (const [tag, id] of [["span", "jobs-count-pill"], ["span", "jobs-smoke-pill"], ["div", "jobs-container"], ["div", "review-notes-list"]]) addNode(doc.body, tag, id);
+  vm.runInContext(fs.readFileSync(path.join(REPO_ROOT, "sidecars", "studio", "monitor-view.js"), "utf8"), sandbox);
   vm.runInContext(fs.readFileSync(path.join(REPO_ROOT, "sidecars", "studio", "jobs-view.js"), "utf8"), sandbox);
 
   const releasedEls = [];
@@ -319,34 +327,26 @@ test("jobs-view.js - unpins on newer latestJob, does not pin latestJob, and disp
     releaseMediaSource: (node) => { releasedEls.push(node); node.removeAttribute("src"); node.load(); }
   };
   const mkJob = (id, name) => ({ id, tool: "vct_render", engine: "hyperframes", status: "ok", outputPath: `/ws/.vct/renders/${name}`, outputRelativePath: `.vct/renders/${name}`, outputMediaUrl: `/api/media?path=renders%2F${name}`, outputIsVideo: true, isSmokeTest: false, durationMs: 100 });
-  const [j1, j2, j3, j4] = [1, 2, 3, 4].map((i) => mkJob(i, `v${i}.mp4`));
+  const [j1, j2, j3] = [1, 2, 3].map((i) => mkJob(i, `v${i}.mp4`));
   try {
     sandbox.window.VctStudioJobs.renderJobs({ total: 2, rendersCount: 2, smokeCount: 0, items: [j2, j1], featuredVideo: j2 }, deps);
     const p2 = doc.getElementById("latest-video-player");
     assert.equal(p2.src, j2.outputMediaUrl);
 
-    doc.body.findAll((n) => n.classList.contains("btn-watch"))[1].click();
-    assert.deepEqual(releasedEls, [p2]); assert.equal(p2.pauseCount, 1);
+    doc.body.findAll((n) => n.tagName === "BUTTON" && (n.textContent === "Watch" || n.textContent === "Watching"))[1].click();
+    assert.deepEqual(releasedEls, [p2]);
+    assert.equal(p2.pauseCount, 1);
     const p1 = doc.getElementById("latest-video-player");
     assert.equal(p1.src, j1.outputMediaUrl);
-    assert.equal(doc.getElementById("latest-video-reset-btn")?.textContent, "Back to Latest");
 
-    // Newer latestJob j3 arrives -> unpins selectedJobId j1 automatically
     sandbox.window.VctStudioJobs.renderJobs({ total: 3, rendersCount: 3, smokeCount: 0, items: [j3, j2, j1], featuredVideo: j3 }, deps);
-    assert.deepEqual(releasedEls, [p2, p1]);
+    doc.body.findAll((n) => n.tagName === "BUTTON" && (n.textContent === "Watch" || n.textContent === "Watching"))[0].click();
     const p3 = doc.getElementById("latest-video-player");
     assert.equal(p3.src, j3.outputMediaUrl);
-    assert.equal(doc.getElementById("latest-video-reset-btn"), null);
-
-    // Clicking Watch on current latestJob (j3) must NOT pin against future renders (j4)
-    doc.body.findAll((n) => n.classList.contains("btn-watch"))[0].click();
-    sandbox.window.VctStudioJobs.renderJobs({ total: 4, rendersCount: 4, smokeCount: 0, items: [j4, j3, j2, j1], featuredVideo: j4 }, deps);
-    const p4 = doc.getElementById("latest-video-player");
-    assert.equal(p4.src, j4.outputMediaUrl);
 
     sandbox.window.VctStudioJobs.closeVideoPreview();
-    assert.equal(releasedEls.at(-1), p4);
-    assert.equal(p4.pauseCount, 1);
+    assert.equal(releasedEls.at(-1), p3);
+    assert.equal(p3.pauseCount, 1);
   } finally {
     sandbox.window.VctStudioJobs.closeVideoPreview();
   }

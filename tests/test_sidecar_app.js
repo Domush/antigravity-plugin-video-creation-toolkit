@@ -139,6 +139,15 @@ function createStudioHarness({ fetchImpl, returnWorkspaceUnsubscribe = false } =
       const entry = intervals.find((x) => x.id === id);
       if (entry) entry.cleared = true;
     },
+    setTimeout(fn, ms) {
+      const id = nextTimerId++;
+      intervals.push({ id, fn, ms, cleared: false });
+      return id;
+    },
+    clearTimeout(id) {
+      const entry = intervals.find((x) => x.id === id);
+      if (entry) entry.cleared = true;
+    },
     Date,
     Promise,
     Map,
@@ -189,7 +198,7 @@ test("VctStudioApp - background polling does not toggle button disabled state wh
   try {
     // 1. Initial load should NOT disable Refresh or Run Doctor buttons
     assert.equal(intervals.length, 1);
-    assert.equal(intervals[0].ms, 5000);
+    assert.equal(intervals[0].ms, 8000);
     assert.equal(pendingFetches.length, 1);
     assert.equal(refreshBtn.disabled, false);
     assert.equal(doctorBtn.disabled, false);
@@ -221,7 +230,7 @@ test("VctStudioApp - background polling does not toggle button disabled state wh
     assert.equal(doctorBtn.disabled, true);
     assert.equal(doctorBtn.getAttribute("aria-busy"), "true");
     assert.equal(refreshBtn.disabled, false);
-    assert.equal(statusEl.textContent, "Probing local runtimes...");
+    assert.equal(statusEl.textContent, "Probing runtimes...");
 
     // Stale background poll finishes first: must NOT overwrite doctor status or re-enable doctorBtn
     pendingFetches.shift().resolve(okJsonResponse({
@@ -231,7 +240,7 @@ test("VctStudioApp - background polling does not toggle button disabled state wh
     }));
     await flushAsync();
     assert.equal(doctorBtn.disabled, true);
-    assert.equal(statusEl.textContent, "Probing local runtimes...");
+    assert.equal(statusEl.textContent, "Probing runtimes...");
 
     // Doctor finishes
     pendingFetches.shift().resolve(okJsonResponse({
@@ -241,7 +250,7 @@ test("VctStudioApp - background polling does not toggle button disabled state wh
     await flushAsync();
     assert.equal(doctorBtn.disabled, false);
     assert.equal(doctorBtn.getAttribute("aria-busy"), "false");
-    assert.equal(statusEl.textContent, "Doctor probe complete");
+    assert.equal(statusEl.textContent, "Doctor complete");
     // Background poll never flipped refreshBtn disabled
     assert.deepEqual(refreshBtn.disabledHistory, []);
 
@@ -260,7 +269,7 @@ test("VctStudioApp - background polling does not toggle button disabled state wh
     await flushAsync();
     assert.equal(pendingFetches.length, 1);
     assert.equal(refreshBtn.disabled, true);
-    assert.equal(statusEl.textContent, "Refreshing...");
+    assert.equal(statusEl.textContent, "Syncing...");
 
     pendingFetches.shift().resolve(okJsonResponse({ version: "0.2.0", workspace: { path: "/ws/alpha" } }));
     await flushAsync();
@@ -279,14 +288,15 @@ test("VctStudioApp - background polling does not toggle button disabled state wh
     assert.match(pendingFetches[0].url, /workspace=%2Fws%2Fbeta/);
     pendingFetches.shift().resolve(okJsonResponse({ version: "0.2.0", workspace: { path: "/ws/beta" } }));
     await flushAsync();
-    assert.equal(doc.getElementById("workspace-label").textContent, "/ws/beta");
+    assert.equal(doc.getElementById("workspace-label").textContent, "beta");
 
-    // 5. init() is idempotent and destroy() clears the polling timer
+    // 5. init() is idempotent and destroy() clears the active polling timer
+    const timerCountBeforeReinit = intervals.length;
     sandbox.VctStudioApp.init();
-    assert.equal(intervals.length, 1);
+    assert.equal(intervals.length, timerCountBeforeReinit);
   } finally {
     sandbox.VctStudioApp.destroy();
-    assert.equal(intervals[0].cleared, true);
+    assert.equal(intervals.at(-1).cleared, true);
   }
 });
 
@@ -364,7 +374,7 @@ test("VctStudioApp - concurrent runDoctorRefresh preserves non-health panels fro
     assert.equal(pendingFetches.length, 1);
     doctorBtn.click();
     assert.equal(pendingFetches.length, 2);
-    assert.equal(statusEl.textContent, "Probing local runtimes...");
+    assert.equal(statusEl.textContent, "Probing runtimes...");
 
     // In-flight refreshState resolves first: non-health panels must render while health & doctor status stay protected
     pendingFetches.shift().resolve(okJsonResponse({
@@ -374,12 +384,12 @@ test("VctStudioApp - concurrent runDoctorRefresh preserves non-health panels fro
       brandSystem: { configured: true, brand: { name: "Beta Brand" } }
     }));
     await flushAsync();
-    assert.equal(doc.getElementById("workspace-label").textContent, "/ws/beta");
+    assert.equal(doc.getElementById("workspace-label").textContent, "beta");
     assert.equal(doc.getElementById("studio-version").textContent, "v0.3.0");
     assert.equal(doc.getElementById("engine-badge").textContent, "Engine: remotion");
     assert.equal(doc.getElementById("brand-status-pill").textContent, "Beta Brand");
     assert.equal(healthPill.textContent, "1 / 1 ready");
-    assert.equal(statusEl.textContent, "Probing local runtimes...");
+    assert.equal(statusEl.textContent, "Probing runtimes...");
 
     // Doctor finishes and updates runtimeHealth + status
     pendingFetches.shift().resolve(okJsonResponse({
@@ -388,7 +398,7 @@ test("VctStudioApp - concurrent runDoctorRefresh preserves non-health panels fro
     }));
     await flushAsync();
     assert.equal(healthPill.textContent, "2 / 2 ready");
-    assert.equal(statusEl.textContent, "Doctor probe complete");
+    assert.equal(statusEl.textContent, "Doctor complete");
   } finally {
     sandbox.VctStudioApp.destroy();
   }
@@ -445,12 +455,12 @@ test("VctStudioApp - workspace no-op boundaries and destroy/init listener & gene
     const statusBeforeStale = statusEl.textContent;
     staleBeforeDestroy.resolve(okJsonResponse({ version: "9.9.9", workspace: { path: "/ws/stale" } }));
     await flushAsync();
-    assert.equal(doc.getElementById("workspace-label").textContent, "/ws/beta");
+    assert.equal(doc.getElementById("workspace-label").textContent, "beta");
     assert.equal(statusEl.textContent, statusBeforeStale);
 
     // Re-init binds single listeners cleanly without duplicating clicks or workspace handlers
     sandbox.VctStudioApp.init();
-    assert.equal(intervals.length, 2);
+    assert.equal(intervals.length, 3);
     assert.equal(lightboxCalls.init, 2);
     assert.deepEqual(getWorkspaceStats(), { registerCount: 2, unsubscribeCount: 1 });
     assert.equal(refreshBtn.listenerCount("click"), 1);
@@ -479,10 +489,10 @@ test("VctStudioApp - handleWorkspaceChange accepts object/array payloads", async
     pendingFetches.shift().resolve(okJsonResponse({ version: "0.2.0", workspace: { path: "/ws/alpha" } }));
     await flushAsync();
     for (const [payload, expectedPath, expectedRegex] of [
-      [{ uri: "/ws/gamma" }, "/ws/gamma", /workspace=%2Fws%2Fgamma/],
-      [[{ fsPath: "/ws/delta" }], "/ws/delta", /workspace=%2Fws%2Fdelta/],
-      [{ path: "/ws/epsilon" }, "/ws/epsilon", /workspace=%2Fws%2Fepsilon/],
-      [{ workspaceRoot: "/ws/zeta" }, "/ws/zeta", /workspace=%2Fws%2Fzeta/]
+      [{ uri: "/ws/gamma" }, "gamma", /workspace=%2Fws%2Fgamma/],
+      [[{ fsPath: "/ws/delta" }], "delta", /workspace=%2Fws%2Fdelta/],
+      [{ path: "/ws/epsilon" }, "epsilon", /workspace=%2Fws%2Fepsilon/],
+      [{ workspaceRoot: "/ws/zeta" }, "zeta", /workspace=%2Fws%2Fzeta/]
     ]) {
       triggerWorkspaceChange(payload);
       assert.equal(pendingFetches.length, 1);

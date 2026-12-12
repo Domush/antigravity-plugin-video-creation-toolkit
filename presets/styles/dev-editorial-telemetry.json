@@ -1,0 +1,23 @@
+{
+  "id": "dev-editorial-telemetry",
+  "category": "style",
+  "name": "Developer Editorial & Telemetry",
+  "sourceFamily": "vct-craft",
+  "engine": "template",
+  "compatibleEngines": ["template", "hyperframes", "remotion"],
+  "brandTemplate": "dev-technical",
+  "tags": ["dev", "developer", "plugin", "changelog", "technical", "shorts", "data-driven", "template"],
+  "summary": "Sharp matte developer-tool aesthetic pairing Space Grotesk headings, tabular JetBrains Mono metrics, and semantic per-beat accents.",
+  "tokens": {
+    "palette": ["#0A0E17", "#111827", "#38BDF8", "#34D399", "#FBBF24", "#F87171"],
+    "typography": { "heading": "Space Grotesk", "body": "Inter", "mono": "JetBrains Mono" },
+    "lighting": "Flat editorial hierarchy with seeded subtle blueprint or dot-matrix drift",
+    "camera": "Locked orthographic framing with word-anchored card choreography",
+    "motion": { "enter": "outExpo", "exit": "inCubic", "staggerMs": 65, "banLinear": true },
+    "postFx": ["hairline-grid", "tabular-numerals", "soft-vignette"]
+  },
+  "promptHints": [
+    "Drive visual reveals from resolved Whisper word timestamps (window.__VCT__.cueProgress) rather than arbitrary timers.",
+    "Reserve semantic colors strictly by beat intent: cyan info, emerald verified/win, amber trade-off, crimson security alert."
+  ]
+}

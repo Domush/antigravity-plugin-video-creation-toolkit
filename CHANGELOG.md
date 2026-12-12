@@ -2,6 +2,19 @@
 
 All notable changes to `antigravity-plugin-video-creation-toolkit` will be documented in this file.
 
+## [0.4.0] - 2026-12-12
+
+### Added
+- **Headless CLI & Reusable Node SDK:** Exposed a standalone command-line tool (`vct`) and programmatic Node package entry point covering script quality checks, timeline resolution, broadcast audio mastering, deterministic HTML template rendering, media QA verification, tactile sound-effect generation, reusable voice profile management, preflight validation, audio waveform extraction, and smart cover thumbnail selection.
+- **Deterministic Template Rendering & Layout Verification:** Promoted the HTML canvas template engine to a first-class render target with direct video frame piping, injected episode data payloads, safe-zone overlay validation (`shorts`, `reels`, or custom margins), clipped/overlapping layout checks, web animation scrubbing, and BT.709 web/mobile color tagging.
+- **Broadcast Two-Pass Audio Mastering & Tactile SFX Pack:** Added automated voice polish, sidechain-ducked background music, timestamped sound-effect mixing, two-pass linear loudness normalization, silence-trimmed segment concatenation, and a built-in generator for 9 clean procedural UI/telemetry sound effects.
+- **Reusable Global Voice Library & Technical Lexicon:** Added 6 curated voice archetypes stored globally for cross-project consistency, interactive auditioning, boundary-safe technical pronunciation hints, and improved speech alignment with optional VAD bypass and initial prompt guidance.
+- **Anti-Slop Craft & Developer Presets:** Added anti-cliché narration linting, a new `Developer Technical` brand template, `Editorial Dark UI`, `Dev Editorial Telemetry`, and `Print Paper Essay` visual styles, plus `Annotated Terminal`, `Score Verdict Dial`, and `Changelog Diff` shot recipes while tuning pacing and motion curves for crisp developer content.
+- **Preflight & Smart Thumbnail Extraction:** Added pre-render checks for missing assets, stale voiceover segments, Shorts duration budgets, and missing fonts, alongside automated sharpest-frame cover image extraction.
+
+### Changed
+- **Studio Preview Pane 4-Tab QC Workspace:** Redesigned the Studio sidecar around a compact top header, on-demand Runtime Health drawer, pinned video QC monitor (`MM:SS:FF` readout, frame stepping, playback speed toggle, safe-zone grid overlay, A/B compare, and timestamped revision notes), and 4 focused tabs (`Timeline`, `Review`, `Brand`, `Activity`) backed by live SSE updates, adaptive fallback polling, inline segment editing, waveform visualizations, voice selection, and approve/reject review actions.
+
 ## [0.3.1] - 2026-12-07
 
 ### Fixed

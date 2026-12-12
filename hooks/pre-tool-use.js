@@ -381,7 +381,18 @@ function inspectVctRenderCall(args, cwd, env) {
     if (store) {
       store.getProject(projectDir);
     }
-    const hasStoryboard = Boolean(storyboard.exists && storyboard.shotCount > 0);
+    let hasExternalStoryboard = false;
+    if (typeof args.storyboardPath === "string" && args.storyboardPath.trim()) {
+      const resolvedSb = path.isAbsolute(args.storyboardPath.trim())
+        ? args.storyboardPath.trim()
+        : path.resolve(projectDir, args.storyboardPath.trim());
+      try {
+        hasExternalStoryboard = fs.existsSync(resolvedSb) && fs.statSync(resolvedSb).isFile() && fs.statSync(resolvedSb).size > 2;
+      } catch {
+        hasExternalStoryboard = false;
+      }
+    }
+    const hasStoryboard = Boolean((storyboard.exists && storyboard.shotCount > 0) || hasExternalStoryboard);
 
     if (!hasStoryboard) {
       return (

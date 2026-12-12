@@ -125,7 +125,7 @@ test("createTools - brand, learn, storyboard, research, probe, and qa workflows"
   const { tools } = ctx;
   try {
     const tpls = await tools.vct_brand({ action: "template_list" });
-    assert.equal(tpls.templates.length, 5);
+    assert.equal(tpls.templates.length, 6);
     assert.ok(tpls.templates.some((t) => t.id === "neutral"));
 
     const initBrand = await tools.vct_brand({

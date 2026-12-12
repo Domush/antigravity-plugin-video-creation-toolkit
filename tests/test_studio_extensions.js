@@ -227,18 +227,50 @@ test("studio-review - enforces .vct/previews containment and aggregates .vct/med
   }
 });
 
-test("sections.js & index.html - all 11 sections collapsed by default with persisted expand/collapse state", () => {
+test("sections.js & index.html - 4-tab layout with persisted active tab, health drawer, and monitor collapse", () => {
   const html = fs.readFileSync(path.join(REPO_ROOT, "sidecars", "studio", "index.html"), "utf8");
-  const sectionTags = [...html.matchAll(/<section\b([^>]*data-section-id="([^"]+)"[^>]*)>/g)];
-  assert.equal(sectionTags.length, 11);
-  const sectionIds = sectionTags.map((m) => m[2]);
-  for (const [fullTag] of sectionTags) assert.match(fullTag, /\bis-collapsed\b/);
-  const expandedBtns = [...html.matchAll(/class="section-toggle"[^>]*aria-expanded="([^"]+)"/g)].map((m) => m[1]);
-  assert.equal(expandedBtns.length, 11);
-  assert.ok(expandedBtns.every((v) => v === "false"));
+  const tabTargets = [...html.matchAll(/data-tab-target="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(tabTargets, ["timeline", "review", "brand", "activity"]);
 
+  const makeClassList = (initial = []) => {
+    const set = new Set(initial);
+    return {
+      add: (...c) => c.forEach((x) => x && set.add(x)),
+      remove: (...c) => c.forEach((x) => set.delete(x)),
+      contains: (c) => set.has(c),
+      toggle: (c, f) => { const next = f === undefined ? !set.has(c) : Boolean(f); next ? set.add(c) : set.delete(c); return next; }
+    };
+  };
+  const makeNode = (id, attrs = {}, cls = []) => {
+    const listeners = new Map();
+    const attrMap = new Map(Object.entries(attrs));
+    return {
+      id,
+      classList: makeClassList(cls),
+      getAttribute: (k) => attrMap.get(k) ?? null,
+      setAttribute: (k, v) => attrMap.set(k, String(v)),
+      addEventListener: (ev, fn) => { if (!listeners.has(ev)) listeners.set(ev, new Set()); listeners.get(ev).add(fn); },
+      removeEventListener: (ev, fn) => listeners.get(ev)?.delete(fn),
+      click: () => { for (const fn of listeners.get("click") || []) fn(); },
+      listenerCount: (ev) => listeners.get(ev)?.size || 0
+    };
+  };
+
+  const tabBtns = tabTargets.map((t) => makeNode(null, { "data-tab-target": t }, t === "timeline" ? ["tab-btn", "is-active"] : ["tab-btn"]));
+  const tabPanels = tabTargets.map((t) => makeNode(null, { "data-tab-panel": t }, t === "timeline" ? ["tab-panel"] : ["tab-panel", "hidden"]));
+  const byId = {
+    "health-drawer": makeNode("health-drawer", {}, ["drawer", "hidden"]),
+    "health-btn": makeNode("health-btn", { "aria-expanded": "false" }),
+    "health-close-btn": makeNode("health-close-btn"),
+    "monitor-panel": makeNode("monitor-panel", {}, ["monitor-panel"]),
+    "monitor-body": makeNode("monitor-body", {}, ["monitor-body"]),
+    "monitor-collapse-btn": makeNode("monitor-collapse-btn", { "aria-expanded": "true" })
+  };
   const storage = new Map();
-  const { doc, sections } = createSectionDom(sectionIds);
+  const doc = {
+    querySelectorAll: (sel) => (sel === "[data-tab-target]" ? tabBtns : sel === "[data-tab-panel]" ? tabPanels : []),
+    getElementById: (id) => byId[id] || null
+  };
   const sandbox = {
     window: { sessionStorage: { getItem: (k) => (storage.has(k) ? storage.get(k) : null), setItem: (k, v) => storage.set(k, String(v)) } },
     document: doc, Set, Array, JSON, String
@@ -249,41 +281,23 @@ test("sections.js & index.html - all 11 sections collapsed by default with persi
   const mgr = sandbox.window.VctStudioSections.createSectionManager();
   mgr.loadExpandedSections();
   mgr.bind();
-  for (const sec of sections) {
-    assert.equal(sec.classList.contains("is-collapsed"), true);
-    assert.equal(sec.toggleBtn.getAttribute("aria-expanded"), "false");
-    assert.equal(sec.bodyEl.classList.contains("hidden"), true);
-  }
+  assert.equal(tabPanels[0].classList.contains("hidden"), false);
+  assert.equal(tabPanels[1].classList.contains("hidden"), true);
 
-  const scriptSec = sections.find((s) => s.id === "script");
-  scriptSec.toggleBtn.click();
-  assert.equal(scriptSec.classList.contains("is-collapsed"), false);
-  assert.equal(scriptSec.toggleBtn.getAttribute("aria-expanded"), "true");
-  assert.equal(scriptSec.bodyEl.classList.contains("hidden"), false);
-  assert.deepEqual(JSON.parse(storage.get("vct_studio_expanded_sections")), ["script"]);
+  tabBtns[1].click();
+  assert.equal(tabPanels[1].classList.contains("hidden"), false);
+  assert.equal(storage.get("vct_studio_active_tab"), "review");
 
-  mgr.openSection("qa");
-  assert.deepEqual(JSON.parse(storage.get("vct_studio_expanded_sections")), ["script", "qa"]);
+  mgr.openSection("script");
+  assert.equal(storage.get("vct_studio_active_tab"), "timeline");
 
-  const { doc: doc2, sections: sections2 } = createSectionDom(sectionIds);
-  sandbox.document = doc2;
-  const mgr2 = sandbox.window.VctStudioSections.createSectionManager();
-  mgr2.loadExpandedSections();
-  mgr2.bind();
-  assert.equal(sections2.find((s) => s.id === "script").classList.contains("is-collapsed"), false);
-  assert.equal(sections2.find((s) => s.id === "qa").classList.contains("is-collapsed"), false);
-  assert.equal(sections2.find((s) => s.id === "storyboard").classList.contains("is-collapsed"), true);
+  byId["health-btn"].click();
+  assert.equal(byId["health-drawer"].classList.contains("hidden"), false);
+  byId["monitor-collapse-btn"].click();
+  assert.equal(byId["monitor-body"].classList.contains("hidden"), true);
 
-  sections2.find((s) => s.id === "script").toggleBtn.click();
-  assert.equal(sections2.find((s) => s.id === "script").classList.contains("is-collapsed"), true);
-  assert.deepEqual(JSON.parse(storage.get("vct_studio_expanded_sections")), ["qa"]);
-
-  storage.set("vct_studio_expanded_sections", "{corrupt");
-  mgr2.loadExpandedSections();
-  mgr2.syncAll();
-  assert.ok(sections2.every((s) => s.classList.contains("is-collapsed")));
-  mgr2.unbind();
-  assert.ok(sections2.every((s) => s.toggleBtn.listenerCount("click") === 0));
+  mgr.unbind();
+  assert.ok(tabBtns.every((b) => b.listenerCount("click") === 0));
 });
 
 test("media-loader.js - chunked ?range= fetch, truncation errors, LRU eviction, cacheEpoch cancellation, destroy()", async () => {

@@ -1,0 +1,381 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import vm from "node:vm";
+
+import {
+  normalizeTimedWords,
+  alignDisplayWords,
+  buildCaptionChunks,
+  resolveTimeline
+} from "../lib/timeline-resolver.js";
+import { parseLoudnormStats, buildAudioMasterFilter, masterAudioMix } from "../lib/audio-master.js";
+import { runMediaQa } from "../lib/qa-media.js";
+import { lintScriptQuality, DEFAULT_AI_CLICHES } from "../lib/script-linter.js";
+import { generateTactileSfxPack, TACTILE_SFX_NAMES } from "../lib/sfx-synth.js";
+import { extractWavWaveform } from "../lib/waveform.js";
+import { listVoiceProfiles, saveVoiceProfile, getVoiceProfile } from "../lib/voice-library.js";
+import { runPreflight } from "../lib/preflight.js";
+import { buildVctInitScript } from "../lib/vct-runtime-script.js";
+import {
+  updateMediaReviewDecision,
+  readReviewNotes,
+  addReviewNote,
+  deleteReviewNote,
+  promoteNoteToRule,
+  patchScriptSegmentInline,
+  readJobLogTail,
+  selectWorkspaceVoice
+} from "../lib/studio-actions.js";
+import { buildPipeMuxArgs, parseCanvasRenderArgs } from "../tools/node/canvas_render.mjs";
+
+test("timeline-resolver - aligns display tokens, builds caption chunks, and resolves word-anchored/relative cues", () => {
+  const words = normalizeTimedWords([
+    { word: "context", start: 0.1, end: 0.45 },
+    { word: "mode", start: 0.46, end: 0.72 },
+    { word: "cuts", start: 0.75, end: 1.02 },
+    { word: "tokens", start: 1.05, end: 1.4 },
+    { word: "ninety", start: 1.45, end: 1.78 },
+    { word: "percent", start: 1.8, end: 2.15 }
+  ]);
+  assert.equal(words.length, 6);
+
+  const aligned = alignDisplayWords("context-mode cuts tokens 90%.", words, 0, 2.2);
+  assert.equal(aligned.length, 4);
+  assert.equal(aligned[0].word, "context-mode");
+
+  const chunks = buildCaptionChunks(aligned, { maxWordsPerGroup: 3, highlightWords: ["90%"] });
+  assert.equal(chunks.length, 2);
+  assert.equal(chunks[1].words.some((w) => w.highlight === true), true);
+
+  const resolved = resolveTimeline({
+    storyboard: {
+      scenes: [
+        {
+          id: "hook",
+          narration: "context-mode cuts tokens ninety percent",
+          pauseAfterMs: 150,
+          highlightWords: ["ninety", "percent"],
+          cues: [
+            { onWord: "tokens", wordOffsetSec: 0.05, sfx: "node_ping" },
+            { offsetSec: 0.25, sfx: "ui_snap_in" }
+          ]
+        },
+        {
+          id: "verdict",
+          narration: "Solid daily driver.",
+          cues: [{ offsetSec: 0.1, sfx: "score_lock_chord" }]
+        }
+      ]
+    },
+    voiceoverManifest: {
+      segments: [
+        { id: "hook", durationSec: 2.2 },
+        { id: "verdict", durationSec: 1.4 }
+      ]
+    },
+    wordsData: { words },
+    fps: 30,
+    tailPadSec: 0.25
+  });
+
+  assert.equal(resolved.shotCount, 2);
+  assert.equal(resolved.shots[0].startSec, 0);
+  assert.equal(resolved.shots[0].speechEndSec, 2.2);
+  assert.equal(resolved.shots[0].endSec, 2.35); // includes 150ms pause
+  assert.equal(resolved.shots[1].startSec, 2.35);
+  assert.equal(resolved.shots[1].endSec, 4.0); // 2.35 + 1.4 + 0.25 tailPad
+  assert.equal(resolved.cues[0].atSec, 1.1); // matched "tokens" (1.05) + 0.05
+  assert.equal(resolved.cues[1].atSec, 0.25);
+  assert.equal(resolved.cues[2].atSec, 2.45); // shot 2 startSec 2.35 + 0.10
+});
+
+test("audio-master - parses loudnorm stats, builds sidechain+SFX normalize=0 graph, and masters in two passes", async () => {
+  const sampleStderr = `
+[Parsed_loudnorm_0 @ 000] {
+  "input_i" : "-18.42",
+  "input_tp" : "-3.10",
+  "input_lra" : "4.50",
+  "input_thresh" : "-28.80",
+  "target_offset" : "0.12"
+}`;
+  const stats = parseLoudnormStats(sampleStderr);
+  assert.deepEqual(stats, {
+    measuredI: -18.42,
+    measuredTp: -3.1,
+    measuredLra: 4.5,
+    measuredThresh: -28.8,
+    offset: 0.12
+  });
+
+  const graph = buildAudioMasterFilter({
+    hasMusic: true,
+    sfxCues: [{ atSec: 1.25, gainDb: -16 }],
+    targetLufs: -14,
+    measuredLoudnorm: stats
+  });
+  assert.match(graph, /sidechaincompress=/);
+  assert.match(graph, /adelay=1250\|1250/);
+  assert.match(graph, /amix=inputs=3:duration=first:dropout_transition=0:normalize=0/);
+  assert.match(graph, /linear=true/);
+
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-master-"));
+  try {
+    const voicePath = path.join(tmpRoot, "voice.wav");
+    const musicPath = path.join(tmpRoot, "music.wav");
+    const sfxPath = path.join(tmpRoot, "ping.wav");
+    const outPath = path.join(tmpRoot, "master.wav");
+    for (const f of [voicePath, musicPath, sfxPath]) fs.writeFileSync(f, "RIFF0000WAVEfmt ", "utf8");
+
+    const calls = [];
+    const res = await masterAudioMix({
+      voicePath,
+      musicPath,
+      sfxCues: [{ atSec: 0.5, path: sfxPath, gainDb: -14 }],
+      outputPath: outPath,
+      cwd: tmpRoot,
+      binaryRunner: async (_bin, args) => {
+        calls.push(args);
+        if (calls.length === 1) return { code: 0, stdout: "", stderr: sampleStderr };
+        fs.writeFileSync(outPath, "RIFF1111WAVEfmt ", "utf8");
+        return { code: 0, stdout: "", stderr: "" };
+      }
+    });
+    assert.equal(calls.length, 2);
+    assert.equal(res.twoPassApplied, true);
+    assert.equal(res.sfxCount, 1);
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test("qa-media - probes stream specs, resolution, duration, and EBU R128 loudness thresholds", async () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-qa-media-"));
+  try {
+    const mp4 = path.join(tmpRoot, "out.mp4");
+    fs.writeFileSync(mp4, "fake-mp4", "utf8");
+
+    const passRes = await runMediaQa({
+      videoPath: mp4,
+      expectedResolution: "1080x1920",
+      minDurationSec: 15,
+      maxDurationSec: 59,
+      targetLufs: -14,
+      lufsTolerance: 2,
+      maxTruePeakDb: -1,
+      cwd: tmpRoot,
+      binaryRunner: async (bin) => {
+        if (bin.includes("ffprobe")) {
+          return {
+            stdout: JSON.stringify({
+              format: { duration: "28.4" },
+              streams: [
+                { codec_type: "video", width: 1080, height: 1920, avg_frame_rate: "30/1", color_space: "bt709" },
+                { codec_type: "audio" }
+              ]
+            }),
+            stderr: ""
+          };
+        }
+        return {
+          stdout: "",
+          stderr: JSON.stringify({
+            input_i: "-14.2",
+            input_tp: "-1.6",
+            input_lra: "5.2",
+            input_thresh: "-24.5",
+            target_offset: "0.2"
+          })
+        };
+      }
+    });
+    assert.equal(passRes.passed, true);
+    assert.equal(passRes.metrics.resolution, "1080x1920");
+    assert.equal(passRes.metrics.loudness?.integratedLufs ?? passRes.metrics.integratedLufs, -14.2);
+
+    const failRes = await runMediaQa({
+      videoPath: mp4,
+      expectedResolution: "1080x1920",
+      maxDurationSec: 20,
+      cwd: tmpRoot,
+      binaryRunner: async (bin) => {
+        if (bin.includes("ffprobe")) {
+          return {
+            stdout: JSON.stringify({
+              format: { duration: "25.0" },
+              streams: [{ codec_type: "video", width: 1280, height: 720, avg_frame_rate: "30/1", color_space: "bt601" }]
+            }),
+            stderr: ""
+          };
+        }
+        return { stdout: "", stderr: "" };
+      }
+    });
+    assert.equal(failRes.passed, false);
+    assert.ok(failRes.errors.some((e) => e.includes("exceeds maximum 20s")));
+    assert.ok(failRes.errors.some((e) => e.includes("No audio stream")));
+    assert.ok(failRes.warnings.some((w) => w.includes("bt709")));
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test("script-linter - catches AI clichés, markup, generic openers, and missing contractions", () => {
+  assert.ok(DEFAULT_AI_CLICHES.includes("game-changer"));
+  const bad = lintScriptQuality([
+    { id: "hook", text: "Hey guys, today we are going to unlock the power of this **game-changer** https://example.com tool." },
+    { id: "b2", text: "One two three four five. Six seven eight nine ten. One two three four five. Six seven eight nine ten." },
+    { id: "b3", text: "One two three four five six. Seven eight nine ten eleven twelve. One two three four five six. Seven eight nine ten eleven twelve." }
+  ]);
+  assert.equal(bad.ok, false);
+  assert.ok(bad.issues.some((i) => i.code === "cliche_phrase"));
+  assert.ok(bad.issues.some((i) => i.code === "raw_markup_in_speech"));
+  assert.ok(bad.warnings.some((w) => w.code === "generic_opener"));
+  assert.ok(bad.warnings.some((w) => w.code === "zero_contractions"));
+
+  const clean = lintScriptQuality([
+    { id: "hook", text: "This plugin cuts token waste fast." },
+    { id: "how", text: "It intercepts tool output before it hits your context window, and doesn't drop errors." },
+    { id: "verdict", text: "Install it if your sessions keep hitting compaction early." }
+  ]);
+  assert.equal(clean.ok, true);
+  assert.equal(clean.issues.length, 0);
+});
+
+test("sfx-synth, waveform, voice-library, and preflight work deterministically", () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-kit-"));
+  try {
+    const sfxDir = path.join(tmpRoot, "sfx");
+    const generated = generateTactileSfxPack(sfxDir);
+    assert.equal(generated.files.length, TACTILE_SFX_NAMES.length);
+
+    const wf = extractWavWaveform(generated.files[0].path, { barCount: 32 });
+    assert.equal(wf.bars.length, 32);
+    assert.equal(wf.sampleRate, 48000);
+    assert.equal(wf.peakDb <= 0, true);
+
+    const env = { VCT_VOICES_DIR: path.join(tmpRoot, "voices") };
+    const before = listVoiceProfiles({ env });
+    assert.ok(before.some((v) => v.id === "engineer-dry" && v.ready === false));
+    saveVoiceProfile({
+      id: "engineer-dry",
+      name: "Dry Senior Engineer",
+      referenceAudio: generated.files[0].path,
+      referenceText: "Context mode cuts output bloat cleanly.",
+      env
+    });
+    const prof = getVoiceProfile("engineer-dry", { env });
+    assert.equal(prof.ready, true);
+
+    const htmlPath = path.join(tmpRoot, "index.html");
+    fs.writeFileSync(htmlPath, "<html><style>@font-face{font-family:'Space Grotesk';src:url(a.woff2);}</style></html>", "utf8");
+    fs.writeFileSync(path.join(tmpRoot, "sb.json"), JSON.stringify({ totalDurationSec: 65, scenes: [{ id: "a", durationSec: 20 }, { id: "b", durationSec: 45 }] }), "utf8");
+    const pre = runPreflight({
+      cwd: tmpRoot,
+      entry: htmlPath,
+      storyboardPath: "sb.json",
+      maxDurationSec: 59
+    });
+    assert.equal(pre.passed, false);
+    assert.ok(pre.errors.some((w) => w.includes("59s")));
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test("vct-runtime-script and canvas_render CLI arg parsing & pipe mux args", () => {
+  const initCode = buildVctInitScript({
+    fps: 30,
+    scenes: [
+      { id: "s1", startSec: 0, endSec: 2, words: [{ word: "Hello", startSec: 0.1, endSec: 0.5 }], captions: [{ startSec: 0.1, endSec: 0.5, text: "Hello" }], cues: [{ atSec: 0.2, sfx: "node_ping" }] }
+    ]
+  });
+  const domMock = { getAnimations: () => [] };
+  const sandbox = {
+    window: null,
+    document: domMock,
+    Date: Object.assign(function () {}, { now: () => 0 }),
+    performance: { now: () => 0 },
+    Math,
+    Map,
+    Array,
+    Object,
+    String,
+    Number,
+    Boolean,
+    Promise
+  };
+  sandbox.window = sandbox;
+  sandbox.window.setTimeout = (fn) => { fn(); return 1; };
+  vm.runInNewContext(initCode, sandbox);
+  assert.equal(sandbox.window.__VCT__.sceneAt(1.0).id, "s1");
+  assert.equal(sandbox.window.__VCT__.wordAt(0.25).word, "Hello");
+  assert.equal(sandbox.window.__VCT__.cueProgress("node_ping", 0.5, null, 0.6), 0.5);
+
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-parse-"));
+  try {
+    const entryFile = path.join(tmpRoot, "in.html");
+    const dataFile = path.join(tmpRoot, "tl.json");
+    fs.writeFileSync(entryFile, "<html><body></body></html>", "utf8");
+    fs.writeFileSync(dataFile, JSON.stringify({ episodeId: "ep1" }), "utf8");
+    const parsed = parseCanvasRenderArgs(["--entry", entryFile, "--out", path.join(tmpRoot, "out.mp4"), "--data", dataFile, "--safe-zone", "shorts", "--check-layout"]);
+    assert.equal(parsed.dataPayload.episodeId, "ep1");
+    assert.deepEqual(parsed.safeZone, { top: 180, right: 140, bottom: 520, left: 60, baseWidth: 1080, baseHeight: 1920 });
+    assert.equal(parsed.checkLayout, true);
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+
+  const pipeArgs = buildPipeMuxArgs({ fps: 30, outPath: "out.mp4", audioPath: "mix.wav" });
+  assert.ok(pipeArgs.includes("image2pipe"));
+  assert.ok(pipeArgs.includes("bt709"));
+  assert.ok(pipeArgs.includes("192k"));
+});
+
+test("studio-actions - review decisions, notes lifecycle, rule promotion, inline script patch, log tail containment, voice selection", () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-actions-"));
+  try {
+    const vctDir = path.join(tmpRoot, ".vct");
+    fs.mkdirSync(path.join(vctDir, "logs"), { recursive: true });
+    fs.writeFileSync(path.join(vctDir, "brand-design-system.json"), JSON.stringify({ id: "dev-technical", voiceover: {} }), "utf8");
+    fs.writeFileSync(path.join(vctDir, "script.json"), JSON.stringify({
+      version: 1,
+      targetWpm: 150,
+      segments: [
+        { id: "hook", index: 1, title: "Hook", text: "Old hook line", visualCue: "Hero card", stale: false },
+        { id: "outro", index: 2, title: "Outro", text: "Final wrap up line", visualCue: "Outro card", stale: false }
+      ]
+    }), "utf8");
+    fs.writeFileSync(path.join(vctDir, "logs", "job.log"), "line1\nline2\nline3\n", "utf8");
+
+    const dec = updateMediaReviewDecision({ workspaceRoot: tmpRoot, id: "shot_1", status: "approved", notes: "Clean" });
+    assert.equal(dec.status, "approved");
+
+    const added = addReviewNote({ workspaceRoot: tmpRoot, timeSec: 12.5, category: "pacing", text: "Tighten cut at 12s" });
+    assert.equal(added.items.length, 1);
+    const promoted = promoteNoteToRule({ workspaceRoot: tmpRoot, id: added.note.id, scope: "project" });
+    assert.equal(promoted.items[0].promoted, true);
+    assert.ok(fs.readFileSync(path.join(vctDir, "LEARNED_RULES.md"), "utf8").includes("Tighten cut at 12s"));
+    const afterDel = deleteReviewNote({ workspaceRoot: tmpRoot, id: added.note.id });
+    assert.equal(afterDel.items.length, 0);
+    assert.equal(readReviewNotes(tmpRoot).length, 0);
+
+    const patched = patchScriptSegmentInline({ workspaceRoot: tmpRoot, segmentId: "hook", text: "New concise hook line", pauseAfterMs: 140 });
+    assert.equal(patched.ok, true);
+    const updatedScript = JSON.parse(fs.readFileSync(path.join(vctDir, "script.json"), "utf8"));
+    assert.equal(updatedScript.segments[0].stale, true);
+    assert.equal(updatedScript.segments[0].pauseAfterMs, 140);
+
+    const tail = readJobLogTail({ workspaceRoot: tmpRoot, logPath: ".vct/logs/job.log" });
+    assert.ok(tail.content.includes("line3"));
+    assert.throws(() => readJobLogTail({ workspaceRoot: tmpRoot, logPath: ".vct/brand-design-system.json" }), /403|inside \.vct\/logs/);
+
+    const env = { VCT_VOICES_DIR: path.join(tmpRoot, "voices") };
+    const voiceSel = selectWorkspaceVoice({ workspaceRoot: tmpRoot, voiceId: "engineer-dry", env });
+    assert.equal(voiceSel.voiceId, "engineer-dry");
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});

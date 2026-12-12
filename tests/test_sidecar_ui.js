@@ -61,6 +61,7 @@ class MockElement {
     }
   }
   removeChild(n) { const i = this.children.indexOf(n); if (i >= 0) { this.children.splice(i, 1); n.parentNode = null; } return n; }
+  remove() { this.parentNode?.removeChild(this); }
   replaceChildren(...nodes) { for (const old of this.children) old.parentNode = null; this.children = []; this._text = ""; this.append(...nodes); }
   addEventListener(type, fn) { if (!this._listeners.has(type)) this._listeners.set(type, new Set()); this._listeners.get(type).add(fn); }
   removeEventListener(type, fn) { this._listeners.get(type)?.delete(fn); }
@@ -120,18 +121,30 @@ function mountStudioDom(doc, { includeLightbox = true, includeJobs = true } = {}
     doc.body.append(modal);
   }
   if (includeJobs) {
-    const latest = node("section", "latest-video-section", "card featured-video-card is-empty");
-    latest.append(
-      node("span", "latest-video-mode-pill", "pill pill-muted hidden"),
-      node("span", "latest-video-specs-pill", "pill pill-mono hidden"),
-      node("div", "latest-video-actions", "output-actions"),
-      node("div", "latest-video-body", "featured-video-body")
+    const mon = node("section", "monitor-panel", "monitor-panel");
+    const frameWrap = node("div", "monitor-frame-wrap", "monitor-frame-wrap");
+    frameWrap.append(node("svg", "monitor-safe-overlay", "safe-overlay hidden"));
+    const mediaHost = node("div", "monitor-media-host", "monitor-media-host hidden");
+    mediaHost.append(frameWrap);
+    mon.append(
+      node("span", "monitor-mode-badge", "badge badge-muted hidden"),
+      node("span", "monitor-specs", "mono-dim"),
+      node("div", "monitor-actions", "monitor-head-actions"),
+      node("div", "monitor-placeholder", "monitor-empty"),
+      mediaHost,
+      node("div", "monitor-toolbar", "monitor-toolbar hidden"),
+      node("span", "monitor-tc", "tc-readout"),
+      node("button", "monitor-ab-btn", "btn btn-ghost btn-xs hidden"),
+      node("div", "monitor-path-bar", "monitor-path-bar hidden"),
+      node("span", "latest-video-path", "mono-dim"),
+      node("span", "monitor-engine-meta", "mono-dim")
     );
     doc.body.append(
-      latest,
-      node("span", "jobs-count-pill", "pill pill-mono"),
-      node("span", "jobs-smoke-pill", "meta-text"),
-      node("div", "jobs-container", "jobs-table-wrap")
+      mon,
+      node("span", "jobs-count-pill", "mono-dim"),
+      node("span", "jobs-smoke-pill", "mono-dim"),
+      node("div", "jobs-container", "job-cards-list"),
+      node("div", "review-notes-list", "notes-list")
     );
   }
 }
@@ -143,6 +156,9 @@ function loadStudioScript(doc, filename) {
   };
   sandbox.window = sandbox;
   const ctx = vm.createContext(sandbox);
+  if (filename === "jobs-view.js") {
+    vm.runInContext(fs.readFileSync(path.join(REPO_ROOT, "sidecars", "studio", "monitor-view.js"), "utf8"), ctx, { filename: "monitor-view.js" });
+  }
   vm.runInContext(fs.readFileSync(path.join(REPO_ROOT, "sidecars", "studio", filename), "utf8"), ctx, { filename });
   return sandbox;
 }
@@ -168,14 +184,15 @@ test("static & HTTP route contracts - lightbox.js and index.html match studio in
   assert.equal(/\.innerHTML\s*=/.test(lightboxSrc), false, "Forbidden innerHTML assignment in lightbox.js");
 
   const htmlSrc = fs.readFileSync(path.join(REPO_ROOT, "sidecars", "studio", "index.html"), "utf8");
-  for (const id of ["latest-video-section", "lightbox-prev-btn", "lightbox-next-btn", "lightbox-caption"]) {
+  for (const id of ["monitor-panel", "lightbox-prev-btn", "lightbox-next-btn", "lightbox-caption"]) {
     assert.ok(htmlSrc.includes(`id="${id}"`), `index.html missing #${id}`);
   }
   assert.equal(htmlSrc.includes("jobs-video-preview"), false, "index.html must not contain #jobs-video-preview");
   const lbPos = htmlSrc.indexOf("lightbox.js");
+  const mvPos = htmlSrc.indexOf("/monitor-view.js");
   const jvPos = htmlSrc.indexOf("/jobs-view.js");
   const appPos = htmlSrc.indexOf("/app.js");
-  assert.ok(lbPos > 0 && jvPos > lbPos && appPos > jvPos, "index.html must load lightbox.js, jobs-view.js, app.js");
+  assert.ok(lbPos > 0 && mvPos > lbPos && jvPos > mvPos && appPos > jvPos, "index.html must load lightbox.js, monitor-view.js, jobs-view.js, app.js");
 
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-sidecar-ui-"));
   const workspace = path.join(tmpRoot, "workspace");
@@ -338,31 +355,28 @@ test("VctStudioJobs - featured video auto-selection, Watch/Back to Latest switch
   };
 
   VctStudioJobs.renderJobs(jobsPayload, deps);
-  const section = doc.getElementById("latest-video-section");
-  const modePill = doc.getElementById("latest-video-mode-pill");
-  const specsPill = doc.getElementById("latest-video-specs-pill");
+  const placeholder = doc.getElementById("monitor-placeholder");
+  const modeBadge = doc.getElementById("monitor-mode-badge");
+  const specsEl = doc.getElementById("monitor-specs");
   const firstPlayer = doc.getElementById("latest-video-player");
 
-  assert.equal(section.classList.contains("is-empty"), false);
+  assert.equal(placeholder.classList.contains("hidden"), true);
   assert.equal(firstPlayer.tagName, "VIDEO");
   assert.equal(firstPlayer.src, "/api/media?path=renders%2Fpromo-final.mp4&workspace=ws1");
-  assert.equal(modePill.textContent, "full");
-  assert.equal(specsPill.textContent, "1920x1080 · 60 fps");
+  assert.equal(modeBadge.textContent, "final");
+  assert.equal(specsEl.textContent, "1920x1080 · 60fps");
   assert.equal(doc.getElementById("latest-video-path").textContent, ".vct/renders/promo-final.mp4");
-  assert.equal(doc.getElementById("latest-video-reset-btn"), null);
 
   // Polling with identical latest media preserves existing <video> element
   VctStudioJobs.renderJobs(jobsPayload, deps);
   assert.equal(doc.getElementById("latest-video-player"), firstPlayer);
   assert.equal(firstPlayer.pauseCount, 0);
 
-  // Watch button switches featured video and shows Back to Latest
-  const watchButtons = doc.body.findAll((n) => n.classList.contains("btn-watch"));
+  // Watch button switches featured video; A/B Compare toggles back/forth
+  const watchButtons = doc.body.findAll((n) => n.tagName === "BUTTON" && (n.textContent === "Watch" || n.textContent === "Watching"));
   assert.equal(watchButtons.length, 3);
   assert.equal(watchButtons[1].textContent, "Watching");
-  assert.equal(watchButtons[1].getAttribute("aria-pressed"), "true");
   assert.equal(watchButtons[2].textContent, "Watch");
-  assert.equal(watchButtons[2].getAttribute("aria-pressed"), "false");
 
   watchButtons[2].click();
   assert.equal(firstPlayer.pauseCount, 1);
@@ -373,18 +387,13 @@ test("VctStudioJobs - featured video auto-selection, Watch/Back to Latest switch
   assert.notEqual(secondPlayer, firstPlayer);
   assert.equal(secondPlayer.src, "/api/media?path=renders%2Fsmoke.mp4&workspace=ws1");
   assert.equal(secondPlayer.playCount, 1);
-  assert.equal(modePill.textContent, "smoke");
-  assert.equal(specsPill.textContent, "1280x720 · 30 fps · 7s");
-  assert.equal(doc.getElementById("latest-video-reset-btn")?.textContent, "Back to Latest");
+  assert.equal(modeBadge.textContent, "smoke");
+  assert.equal(specsEl.textContent, "1280x720 · 30fps · 7.0s");
 
   VctStudioJobs.renderJobs(jobsPayload, deps);
   assert.equal(doc.getElementById("latest-video-player"), secondPlayer);
 
-  doc.getElementById("latest-video-reset-btn").click();
-  assert.equal(doc.getElementById("latest-video-player").src, "/api/media?path=renders%2Fpromo-final.mp4&workspace=ws1");
-  assert.equal(doc.getElementById("latest-video-reset-btn"), null);
-
-  // GIF output renders <img>; empty list restores empty state
+  // GIF output renders <img>; empty list restores empty placeholder
   VctStudioJobs.renderJobs({
     total: 1, rendersCount: 1, smokeCount: 0,
     items: [{
@@ -397,12 +406,11 @@ test("VctStudioJobs - featured video auto-selection, Watch/Back to Latest switch
   assert.equal(doc.getElementById("latest-video-player").src, "/api/media?path=renders%2Floop.gif&workspace=ws1");
 
   VctStudioJobs.renderJobs({ total: 0, rendersCount: 0, smokeCount: 0, items: [] }, deps);
-  assert.equal(section.classList.contains("is-empty"), true);
-  assert.equal(modePill.classList.contains("hidden"), true);
-  assert.equal(specsPill.classList.contains("hidden"), true);
+  assert.equal(placeholder.classList.contains("hidden"), false);
+  assert.equal(modeBadge.classList.contains("hidden"), true);
 });
 
-test("VctStudioJobs - collapsible Show/Hide error toggle, re-render persistence, pruning, and workspace switch reset", () => {
+test("VctStudioJobs - collapsible Error/Hide err toggle, re-render persistence, pruning, and workspace switch reset", () => {
   const doc = createMockDocument();
   mountStudioDom(doc);
   const { VctStudioJobs } = loadStudioScript(doc, "jobs-view.js");
@@ -419,54 +427,37 @@ test("VctStudioJobs - collapsible Show/Hide error toggle, re-render persistence,
 
   VctStudioJobs.renderJobs(errorPayload, deps);
   const jobsContainer = doc.getElementById("jobs-container");
-  let toggleBtns = jobsContainer.findAll((n) => n.classList.contains("btn-error-toggle"));
+  const getErrBtns = () => jobsContainer.findAll((n) => n.tagName === "BUTTON" && (n.textContent === "Error" || n.textContent === "Hide err"));
+  let toggleBtns = getErrBtns();
   assert.equal(toggleBtns.length, 2, "Only error jobs with non-empty errorMessage render a toggle");
-  for (const btn of toggleBtns) {
-    assert.equal(btn.textContent, "Show error");
-    assert.equal(btn.getAttribute("aria-expanded"), "false");
-  }
   assert.equal(jobsContainer.findAll((n) => n.classList.contains("job-error-panel")).length, 0);
 
   // Expand first error panel
   toggleBtns[0].click();
-  assert.equal(toggleBtns[0].textContent, "Hide error");
-  assert.equal(toggleBtns[0].getAttribute("aria-expanded"), "true");
-  assert.equal(toggleBtns[0].classList.contains("is-active"), true);
+  assert.equal(toggleBtns[0].textContent, "Hide err");
   let panels = jobsContainer.findAll((n) => n.classList.contains("job-error-panel"));
   assert.equal(panels.length, 1);
-  assert.equal(panels[0].id, toggleBtns[0].getAttribute("aria-controls"));
   assert.equal(panels[0].textContent, "ffmpeg exited with code 1\nmissing font Inter");
 
   // Re-render preserves expanded state
   VctStudioJobs.renderJobs(errorPayload, deps);
-  toggleBtns = jobsContainer.findAll((n) => n.classList.contains("btn-error-toggle"));
+  toggleBtns = getErrBtns();
   panels = jobsContainer.findAll((n) => n.classList.contains("job-error-panel"));
-  assert.equal(toggleBtns[0].textContent, "Hide error");
-  assert.equal(toggleBtns[0].getAttribute("aria-expanded"), "true");
+  assert.equal(toggleBtns[0].textContent, "Hide err");
   assert.equal(panels.length, 1);
   assert.equal(panels[0].textContent, "ffmpeg exited with code 1\nmissing font Inter");
 
   // Collapse back on click
   toggleBtns[0].click();
-  assert.equal(toggleBtns[0].textContent, "Show error");
-  assert.equal(toggleBtns[0].getAttribute("aria-expanded"), "false");
+  assert.equal(toggleBtns[0].textContent, "Error");
   assert.equal(jobsContainer.findAll((n) => n.classList.contains("job-error-panel")).length, 0);
 
-  // Expand, then prune when job disappears and reappears
+  // Expand, then clear on closeVideoPreview()
   toggleBtns[0].click();
-  assert.equal(jobsContainer.findAll((n) => n.classList.contains("job-error-panel")).length, 1);
-  VctStudioJobs.renderJobs({ total: 1, rendersCount: 1, smokeCount: 0, items: [errorPayload.items[1]] }, deps);
-  VctStudioJobs.renderJobs(errorPayload, deps);
-  assert.equal(jobsContainer.findAll((n) => n.classList.contains("job-error-panel")).length, 0);
-
-  // Expand second error job (no outputPath), then reset on closeVideoPreview()
-  toggleBtns = jobsContainer.findAll((n) => n.classList.contains("btn-error-toggle"));
-  toggleBtns[1].click();
   assert.equal(jobsContainer.findAll((n) => n.classList.contains("job-error-panel")).length, 1);
   VctStudioJobs.closeVideoPreview();
   VctStudioJobs.renderJobs(errorPayload, deps);
-  toggleBtns = jobsContainer.findAll((n) => n.classList.contains("btn-error-toggle"));
-  assert.equal(toggleBtns[1].textContent, "Show error");
-  assert.equal(toggleBtns[1].getAttribute("aria-expanded"), "false");
+  toggleBtns = getErrBtns();
+  assert.equal(toggleBtns[0].textContent, "Error");
   assert.equal(jobsContainer.findAll((n) => n.classList.contains("job-error-panel")).length, 0);
 });

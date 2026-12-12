@@ -5,31 +5,37 @@
   "resolution": "1080x1920",
   "fps": 30,
   "colors": {
-    "background": "#0F172A",
-    "surface": "#1E293B",
+    "background": "#0A0E17",
+    "surface": "#131A26",
     "primary": "#38BDF8",
-    "accent": "#FB7185",
-    "text": "#FFFFFF"
+    "accent": "#34D399",
+    "text": "#F8FAFC"
   },
   "fonts": {
-    "heading": "Montserrat",
+    "heading": "Space Grotesk",
     "body": "Inter",
     "mono": "JetBrains Mono"
   },
   "captions": {
     "enabled": true,
-    "position": "center-lower",
-    "highlightColor": "#FDE047",
+    "position": "safe-lower",
+    "highlightColor": "#38BDF8",
     "maxWordsPerLine": 3
   },
+  "safeZones": {
+    "top": 180,
+    "right": 140,
+    "bottom": 520,
+    "left": 60
+  },
   "pacing": {
-    "maxShotSeconds": 2.5,
+    "maxShotSeconds": 3.5,
     "cutOnSilenceMs": 300,
-    "zoomOnEmphasis": true
+    "zoomOnEmphasis": false
   },
   "sfx": {
-    "whooshDb": -14,
-    "popDb": -14,
+    "whooshDb": -18,
+    "popDb": -18,
     "bgmDuckDb": -20
   },
   "script": {
@@ -38,9 +44,20 @@
     "detailLevel": "concise",
     "targetAudience": "Short-form mobile viewers",
     "targetWpm": 170,
-    "hookStyle": "stat-shock",
-    "instructions": "Land the hook in the first 2 seconds. Keep every sentence under 12 words with high forward momentum.",
-    "forbiddenPhrases": []
+    "hookStyle": "concrete-problem",
+    "instructions": "Land a specific hook on frame 1 (under 8 words). Vary short punchy lines with concrete detail, use natural contractions, and skip generic intros.",
+    "forbiddenPhrases": [
+      "game-changer",
+      "supercharge",
+      "unlock the power",
+      "delve into",
+      "in today's fast-paced",
+      "without further ado",
+      "let's dive in",
+      "let's break it down",
+      "revolutionize",
+      "seamless experience"
+    ]
   },
   "voiceover": {
     "quantization": "auto",
@@ -48,8 +65,8 @@
     "voiceName": "shorts-punchy",
     "referenceAudio": null,
     "referenceText": null,
-    "speed": 1.05,
-    "pauseBetweenSegmentsMs": 150,
+    "speed": 1.0,
+    "pauseBetweenSegmentsMs": 140,
     "targetLufs": -14,
     "autoTranscribe": true
   }

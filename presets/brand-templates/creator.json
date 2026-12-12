@@ -7,8 +7,8 @@
   "colors": {
     "background": "#12131A",
     "surface": "#1E202B",
-    "primary": "#4285F4",
-    "accent": "#F43F5E",
+    "primary": "#60A5FA",
+    "accent": "#F97316",
     "text": "#F8FAFC"
   },
   "fonts": {
@@ -19,7 +19,7 @@
   "captions": {
     "enabled": true,
     "position": "bottom-center",
-    "highlightColor": "#FACC15",
+    "highlightColor": "#FDBA74",
     "maxWordsPerLine": 4
   },
   "pacing": {
@@ -39,8 +39,17 @@
     "targetAudience": "Creators, developers, and curious learners",
     "targetWpm": 150,
     "hookStyle": "contrarian-claim",
-    "instructions": "Open with immediate stakes, keep sentences punchy for spoken delivery, and explain technical terms with concrete analogies.",
-    "forbiddenPhrases": []
+    "instructions": "Open with immediate stakes, use natural contractions, vary sentence length, and ground technical terms in concrete examples.",
+    "forbiddenPhrases": [
+      "game-changer",
+      "supercharge",
+      "unlock the power",
+      "delve into",
+      "without further ado",
+      "let's dive in",
+      "let's break it down",
+      "next-level"
+    ]
   },
   "voiceover": {
     "quantization": "auto",

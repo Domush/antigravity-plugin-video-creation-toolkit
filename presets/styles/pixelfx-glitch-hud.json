@@ -16,7 +16,7 @@
     "postFx": ["rgb-chromatic-split", "block-slice-glitch", "pixel-dissolve"]
   },
   "promptHints": [
-    "Restrict heavy glitch bursts to 150-300ms transition beats so text remains readable.",
+    "Restrict glitch bursts to 120-220ms scene transitions only; never leave RGB split active on readable text or data cards.",
     "Snap glitch peaks to librosa onset markers."
   ]
 }

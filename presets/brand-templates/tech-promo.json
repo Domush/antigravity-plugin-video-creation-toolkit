@@ -5,11 +5,11 @@
   "resolution": "1920x1080",
   "fps": 60,
   "colors": {
-    "background": "#09090B",
-    "surface": "#18181B",
-    "primary": "#6366F1",
-    "accent": "#24C1E0",
-    "text": "#FFFFFF"
+    "background": "#0B0D12",
+    "surface": "#151922",
+    "primary": "#E2E8F0",
+    "accent": "#38BDF8",
+    "text": "#F8FAFC"
   },
   "fonts": {
     "heading": "Plus Jakarta Sans",
@@ -19,18 +19,18 @@
   "captions": {
     "enabled": false,
     "position": "bottom-center",
-    "highlightColor": "#24C1E0",
+    "highlightColor": "#38BDF8",
     "maxWordsPerLine": 5
   },
   "pacing": {
-    "maxShotSeconds": 3,
+    "maxShotSeconds": 3.5,
     "beatSync": true,
-    "zoomOnEmphasis": true
+    "zoomOnEmphasis": false
   },
   "sfx": {
-    "riserDb": -14,
-    "hitDb": -12,
-    "bgmDuckDb": -18
+    "riserDb": -20,
+    "hitDb": -16,
+    "bgmDuckDb": -20
   },
   "script": {
     "tone": "confident",
@@ -39,8 +39,18 @@
     "targetAudience": "Product builders, engineers, and technical buyers",
     "targetWpm": 160,
     "hookStyle": "pain-point-contrast",
-    "instructions": "Lead with the bottleneck, show the product outcome immediately, and end with a crisp call to action.",
-    "forbiddenPhrases": []
+    "instructions": "Lead with a concrete bottleneck, show the real workflow outcome without buzzwords, and close with one clear next step.",
+    "forbiddenPhrases": [
+      "game-changer",
+      "supercharge",
+      "unlock the power",
+      "revolutionize",
+      "seamless experience",
+      "elevate your",
+      "next-level",
+      "in today's fast-paced",
+      "without further ado"
+    ]
   },
   "voiceover": {
     "quantization": "auto",
@@ -48,7 +58,7 @@
     "voiceName": "promo-crisp",
     "referenceAudio": null,
     "referenceText": null,
-    "speed": 1.02,
+    "speed": 1.0,
     "pauseBetweenSegmentsMs": 200,
     "targetLufs": -14,
     "autoTranscribe": true

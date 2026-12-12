@@ -7,16 +7,17 @@
   "compatibleEngines": ["threejs"],
   "brandTemplate": "tech-promo",
   "tags": ["3d", "threejs", "hologram", "particles", "postprocessing", "spatial"],
-  "summary": "Luminous wireframe and point-cloud 3D stage with Fresnel rim shaders, bloom, and film grain.",
+  "summary": "Architectural monochrome wireframe and precision point-cloud stage with subtle rim shading and fine grain.",
   "tokens": {
-    "palette": ["#050814", "#0C142B", "#38BDF8", "#A855F7", "#F0F9FF"],
+    "palette": ["#080B10", "#111824", "#CBD5E1", "#38BDF8", "#F8FAFC"],
     "typography": { "heading": "Space Grotesk", "body": "Inter", "mono": "JetBrains Mono" },
-    "lighting": "Dark void backdrop with cyan/violet Fresnel rim glow",
-    "camera": "Smooth parallax orbit around hero 3D focal object",
-    "postFx": ["selective-bloom", "film-grain", "vignette"]
+    "lighting": "Matte charcoal stage with disciplined cool rim light and single accent telemetry line",
+    "camera": "Measured orthographic or 50mm orbit around concrete domain geometry",
+    "postFx": ["subtle-rim-highlight", "fine-film-grain", "soft-vignette"]
   },
   "promptHints": [
     "Drive shader uTime directly from timeSec passed to window.__VCT_RENDER_FRAME.",
-    "Clamp bloom threshold above 0.75 so dark backgrounds stay pure."
+    "Avoid generic floating glowing orbs or cyan-violet neon bloom; model concrete domain diagrams or hardware silhouettes.",
+    "Keep selective bloom minimal (threshold >= 0.85, strength <= 0.3) so edges stay razor sharp."
   ]
 }

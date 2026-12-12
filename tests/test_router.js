@@ -64,20 +64,20 @@ function createRouterTestEnv(prefix, { doctorReport } = {}) {
   };
 }
 
-test("lib/presets.js - loads all 29 presets, enforces immutability, and returns defensive clones", () => {
+test("lib/presets.js - loads all 35 presets, enforces immutability, and returns defensive clones", () => {
   assert.deepEqual(PRESET_CATEGORIES, ["brand-template", "style", "shot"]);
 
   const catalog = loadPresetCatalog();
-  assert.equal(catalog.brandTemplates.length, 5);
-  assert.equal(catalog.styles.length, 12);
-  assert.equal(catalog.shots.length, 12);
-  assert.equal(catalog.all.length, 29);
+  assert.equal(catalog.brandTemplates.length, 6);
+  assert.equal(catalog.styles.length, 14);
+  assert.equal(catalog.shots.length, 15);
+  assert.equal(catalog.all.length, 35);
   assert.equal(Object.isFrozen(catalog), true);
   assert.equal(Object.isFrozen(catalog.all), true);
   assert.equal(Object.isFrozen(catalog.styles[0]), true);
 
   const styles = listPresets({ category: "style" });
-  assert.equal(styles.length, 12);
+  assert.equal(styles.length, 14);
   const firstStyle = styles[0];
   const originalName = firstStyle.name;
   const originalTag0 = firstStyle.tags[0];
@@ -95,10 +95,10 @@ test("lib/presets.js - loads all 29 presets, enforces immutability, and returns 
 });
 
 test("lib/presets.js - listPresets filters by category, engine, tag, query, and rejects invalid inputs", () => {
-  assert.equal(listPresets().length, 29);
-  assert.equal(listPresets({ category: "brand-templates" }).length, 5);
-  assert.equal(listPresets({ category: "styles" }).length, 12);
-  assert.equal(listPresets({ category: "shots" }).length, 12);
+  assert.equal(listPresets().length, 35);
+  assert.equal(listPresets({ category: "brand-templates" }).length, 6);
+  assert.equal(listPresets({ category: "styles" }).length, 14);
+  assert.equal(listPresets({ category: "shots" }).length, 15);
 
   const p5Styles = listPresets({ category: "style", engine: "p5" });
   assert.deepEqual(
@@ -162,7 +162,7 @@ test("lib/presets.js - listPresets filters by category, engine, tag, query, and 
 });
 
 test("lib/brand-templates.js & vct_brand - neutral template, defensive clones, and unknown IDs", async () => {
-  const expectedIds = ["creator", "documentary", "neutral", "shorts-vertical", "tech-promo"];
+  const expectedIds = ["creator", "dev-technical", "documentary", "neutral", "shorts-vertical", "tech-promo"];
   assert.deepEqual(Object.keys(BRAND_TEMPLATES).sort(), expectedIds);
   assert.equal(Object.isFrozen(BRAND_TEMPLATES), true);
   assert.equal(Object.isFrozen(BRAND_TEMPLATES.neutral), true);
@@ -183,8 +183,8 @@ test("lib/brand-templates.js & vct_brand - neutral template, defensive clones, a
   assert.equal(neutralCopy.resolution, "1920x1080");
   assert.equal(neutralCopy.fps, 30);
   neutralCopy.colors.accent = "#000000";
-  assert.equal(getBrandTemplate("neutral").colors.accent, "#10B981");
-  assert.equal(BRAND_TEMPLATES.neutral.colors.accent, "#10B981");
+  assert.equal(getBrandTemplate("neutral").colors.accent, "#2DD4BF");
+  assert.equal(BRAND_TEMPLATES.neutral.colors.accent, "#2DD4BF");
 
   assert.equal(getBrandTemplate("does-not-exist"), null);
   for (const badId of ["", "   ", null, undefined, 99, []]) {
@@ -200,7 +200,7 @@ test("lib/brand-templates.js & vct_brand - neutral template, defensive clones, a
     assert.equal(res.action, "init");
     assert.equal(res.brand.id, "neutral");
     assert.equal(res.brand.name, "Neutral Studio Baseline");
-    assert.equal(res.brand.colors.primary, "#3B82F6");
+    assert.equal(res.brand.colors.primary, "#E5E7EB");
     assert.equal(fs.existsSync(res.brandPath), true);
     assert.equal(fs.existsSync(res.brandMarkdownPath), true);
 

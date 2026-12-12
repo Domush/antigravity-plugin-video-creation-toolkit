@@ -4,7 +4,7 @@
   "name": "Kinetic Data & Metric Chart",
   "sourceFamily": "video-shotcraft",
   "engine": "remotion",
-  "compatibleEngines": ["remotion", "hyperframes", "p5"],
+  "compatibleEngines": ["remotion", "hyperframes", "p5", "template"],
   "tags": ["data", "chart", "metrics", "growth", "saas", "explainer"],
   "defaultDurationSec": 4.0,
   "aspectRatios": ["16:9", "9:16"],

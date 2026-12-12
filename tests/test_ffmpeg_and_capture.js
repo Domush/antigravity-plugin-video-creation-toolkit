@@ -81,8 +81,10 @@ test("parseFfmpegCapabilities - validates full, stripped, failed, and naive vers
   });
   assert.equal(full.healthy, true);
   assert.deepEqual(full.encoders, { libx264: true, aac: true });
-  assert.deepEqual(full.filters, { subtitles: true });
+  assert.equal(full.filters.subtitles, true);
+  assert.equal(full.filters.drawtext, false);
   assert.deepEqual(full.missingCapabilities, []);
+  assert.deepEqual(full.missingOptionalFilters, ["drawtext", "loudnorm", "sidechaincompress", "silenceremove"]);
 
   const stripped = parseFfmpegCapabilities({
     versionRes: { ok: true, output: "ffmpeg version 6.1.1" },
@@ -91,7 +93,7 @@ test("parseFfmpegCapabilities - validates full, stripped, failed, and naive vers
   });
   assert.equal(stripped.healthy, false);
   assert.deepEqual(stripped.encoders, { libx264: false, aac: true });
-  assert.deepEqual(stripped.filters, { subtitles: false });
+  assert.equal(stripped.filters.subtitles, false);
   assert.deepEqual(stripped.missingCapabilities, ["libx264", "subtitles"]);
 
   const failedVer = parseFfmpegCapabilities({

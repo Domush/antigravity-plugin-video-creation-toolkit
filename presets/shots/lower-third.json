@@ -4,7 +4,7 @@
   "name": "Branded Lower-Third Banner",
   "sourceFamily": "ytb-edit-kit",
   "engine": "hyperframes",
-  "compatibleEngines": ["hyperframes", "remotion", "ffmpeg"],
+  "compatibleEngines": ["hyperframes", "remotion", "ffmpeg", "template"],
   "tags": ["lower-third", "speaker", "chapter", "title", "documentary"],
   "defaultDurationSec": 3.5,
   "aspectRatios": ["16:9", "9:16"],

@@ -1,0 +1,19 @@
+{
+  "id": "changelog-diff",
+  "category": "shot",
+  "name": "Structured Release Changelog Diff",
+  "sourceFamily": "vct-craft",
+  "engine": "template",
+  "compatibleEngines": ["template", "hyperframes", "remotion"],
+  "tags": ["changelog", "update", "diff", "release", "dev", "version"],
+  "defaultDurationSec": 6.5,
+  "aspectRatios": ["16:9", "9:16"],
+  "summary": "Staggered added/changed/removed release notes card highlighting concrete behavioral deltas between versions.",
+  "parameters": {
+    "maxDiffRows": 4,
+    "staggerMs": 140,
+    "showVersionArrow": true
+  },
+  "inputs": ["fromVersion", "toVersion", "changes", "brandTokens"],
+  "notes": "Keep each diff row under 48 characters so lines never wrap awkwardly inside 9:16 safe zones."
+}

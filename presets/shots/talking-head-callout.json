@@ -10,7 +10,7 @@
   "aspectRatios": ["16:9", "9:16"],
   "summary": "Speaker frame with subtle push-in, floating B-roll/card overlay, and crisp pop-in annotation.",
   "parameters": {
-    "punchInScale": 1.12,
+    "punchInScale": 1.07,
     "cardPlacement": "upper-right",
     "shadowDepth": "soft-lg",
     "captionClearancePx": 120

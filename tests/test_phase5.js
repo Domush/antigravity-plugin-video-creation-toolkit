@@ -52,6 +52,9 @@ function createMockDoc() {
         }
       },
       removeChild(c) { const idx = node.children.indexOf(c); if (idx >= 0) { node.children.splice(idx, 1); c.parentNode = null; } return c; },
+      remove() { node.parentNode?.removeChild(node); },
+      addEventListener() {},
+      removeEventListener() {},
       replaceChildren(...items) { node.children.forEach((c) => { c.parentNode = null; }); node.children = []; node._text = ""; node.append(...items); },
       pause() { node.pauseCount += 1; },
       load() { node.loadCount += 1; },
@@ -62,12 +65,16 @@ function createMockDoc() {
   }
   doc.body = makeNode("body", doc);
   for (const [tag, id] of [
+    ["span", "pacing-summary"],
+    ["div", "pacing-bar"],
     ["span", "script-summary-pill"],
+    ["span", "voiceover-summary-pill"],
     ["span", "voiceover-model-pill"],
+    ["div", "voiceover-brand-specs"],
     ["span", "script-stale-pill"],
     ["div", "script-brand-instructions"],
     ["div", "voiceover-master-box"],
-    ["div", "script-segments-list"]
+    ["div", "timeline-scene-list"]
   ]) {
     const el = doc.createElement(tag);
     el.id = id;
@@ -305,17 +312,17 @@ test("Studio media audio streaming, collectStudioState script/voiceover, and scr
     const sandbox = { window: null, document: doc, Map, Set, Array, Number, String, Boolean };
     sandbox.window = sandbox;
     vm.runInContext(fs.readFileSync(path.join(REPO_ROOT, "sidecars", "studio", "script-view.js"), "utf8"), vm.createContext(sandbox));
-    sandbox.VctStudioScript.renderScriptAndVoiceover(state, { buildMediaSrc: (u) => u });
+    sandbox.VctStudioScript.renderUnifiedTimeline(state, { buildMediaSrc: (u) => u });
 
     const masterAudio = doc.getElementById("voiceover-master-player");
     assert.ok(masterAudio && masterAudio.tagName === "AUDIO");
     assert.equal(masterAudio.src, expectedMasterUrl);
-    const segAudios = doc.getElementById("script-segments-list").findAll((n) => n.tagName === "AUDIO");
+    const segAudios = doc.getElementById("timeline-scene-list").findAll((n) => n.tagName === "AUDIO");
     assert.equal(segAudios.length, 1);
     assert.equal(doc.getElementById("script-stale-pill").textContent, "1 stale");
 
     // Re-render preserves existing audio element across polling
-    sandbox.VctStudioScript.renderScriptAndVoiceover(state, { buildMediaSrc: (u) => u });
+    sandbox.VctStudioScript.renderUnifiedTimeline(state, { buildMediaSrc: (u) => u });
     assert.equal(doc.getElementById("voiceover-master-player"), masterAudio);
     sandbox.VctStudioScript.resetAudioState();
     assert.equal(masterAudio.pauseCount, 1);

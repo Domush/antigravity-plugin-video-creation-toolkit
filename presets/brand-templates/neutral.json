@@ -5,10 +5,10 @@
   "resolution": "1920x1080",
   "fps": 30,
   "colors": {
-    "background": "#111827",
-    "surface": "#1F2937",
-    "primary": "#3B82F6",
-    "accent": "#10B981",
+    "background": "#101318",
+    "surface": "#1A1F28",
+    "primary": "#E5E7EB",
+    "accent": "#2DD4BF",
     "text": "#F9FAFB"
   },
   "fonts": {
@@ -19,7 +19,7 @@
   "captions": {
     "enabled": true,
     "position": "bottom-center",
-    "highlightColor": "#FBBF24",
+    "highlightColor": "#5EEAD4",
     "maxWordsPerLine": 5
   },
   "pacing": {
@@ -39,8 +39,16 @@
     "targetAudience": "General audience",
     "targetWpm": 150,
     "hookStyle": "direct-promise",
-    "instructions": "Be concise, factual, and easy to follow with clear step-by-step phrasing.",
-    "forbiddenPhrases": []
+    "instructions": "Be concise, factual, and conversational with clear step-by-step phrasing and zero filler intros.",
+    "forbiddenPhrases": [
+      "game-changer",
+      "supercharge",
+      "delve into",
+      "without further ado",
+      "let's dive in",
+      "in today's fast-paced",
+      "seamless experience"
+    ]
   },
   "voiceover": {
     "quantization": "auto",
