@@ -8,9 +8,7 @@
 
 **Antigravity Video Creation Toolkit** unifies an end-to-end, local-first AI video production workflow into a single **Google Antigravity App** plugin. Instead of juggling disconnected prompts and brittle manual steps, it combines competitor research, interactive brand design systems, local speech rough-cutting, code-driven motion graphics engines, audio beat synchronization, storyboard-first visual verification, and self-learning editing rules.
 
-> **Status (`v0.4.0`):** Environment diagnostics, workspace-local `.vct/` state and brand management, channel and script research, brand-aware script authoring with anti-slop quality checks, local neural voiceovers powered by Higgs Audio v3 (`audio.cpp`) with a reusable global voice library and zero-shot cloning, local speech transcription and rough-cut detection, broadcast two-pass audio mastering with sidechain ducking and tactile SFX synthesis, audio beat analysis, 35 curated brand/style/shot presets, smart engine routing, deterministic HTML template rendering with safe-zone layout checks, storyboard stills and contact sheets, multi-engine rendering with editor draft export, detached `async: true` background jobs, preflight verification, media quality checks, smart cover thumbnails, learned editing rules, guided production workflows, consent and preview guardrails, and the 4-tab QC Studio preview pane with live frame-accurate monitoring, waveform visualization, inline edits, and `Media & Asset Approval` are active.
-
-<img width="1026" height="996" alt="image_118ecae7c261dcb1" src="https://github.com/user-attachments/assets/7e365ec5-3953-45a7-890d-9eec49889869" />
+<img width="926" height="922" alt="image_3926632f9cb9d5f0" src="https://github.com/user-attachments/assets/1b0b8398-79e2-4333-b52e-f3cc08643830" />
 
 ---
 
@@ -30,6 +28,9 @@ Restart or open the **Google Antigravity App**, and Video Creation Toolkit loads
 
 ---
 
+<img width="927" height="779" alt="image_14c0af213d0dee1f" src="https://github.com/user-attachments/assets/a4018e85-507b-4d98-aff7-436973cca6f4" />
+
+---
 ## Coherent 6-Stage Production Pipeline
 
 ```text
@@ -57,7 +58,7 @@ Restart or open the **Google Antigravity App**, and Video Creation Toolkit loads
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
-<img width="1011" height="509" alt="image_b2baeb1a21948b87" src="https://github.com/user-attachments/assets/11ddcb49-32d8-423a-a7b7-6e699de24015" />
+<img width="932" height="778" alt="image_15f945114d96a741" src="https://github.com/user-attachments/assets/b52f0616-34ce-4d64-8347-a25843eb2776" />
 
 ---
 
@@ -77,7 +78,7 @@ Video Creation Toolkit organizes the workflows, skills, and open-source tools fr
 
 ---
 
-<img width="1010" height="876" alt="image_7dea2cb23e2ac5ba" src="https://github.com/user-attachments/assets/05cf3ec5-86b5-4a37-aea8-4a1573bcf003" />
+<img width="932" height="747" alt="image_7899c6de1190f5f9" src="https://github.com/user-attachments/assets/2099a7c8-a0b6-49cf-8ece-1a7d43938324" />
 
 ## Core Capabilities
 
@@ -103,7 +104,8 @@ Video Creation Toolkit organizes the workflows, skills, and open-source tools fr
 
 ---
 
-<img width="1014" height="781" alt="image_a04b6cd72462988e" src="https://github.com/user-attachments/assets/1d764859-3659-42c5-af40-4a14697bfb2f" />
+<img width="926" height="782" alt="image_20629481e5fa260c" src="https://github.com/user-attachments/assets/3a54c58b-dd99-4a2b-80dc-06652f6df6ca" />
+
 
 ## Async Background Jobs & `vct_status`
 
@@ -117,8 +119,6 @@ Long-running MCP tools accept `async: true` to spawn a detached worker (`lib/job
   - `action: "cancel"`: terminates an active detached worker process for `jobId` and marks the job `cancelled`.
 
 ---
-
-<img width="1004" height="701" alt="image_7d4b04d039f492fc" src="https://github.com/user-attachments/assets/a2a9f2ba-43fb-43eb-8628-388f3b505389" />
 
 ## Studio Preview Pane & Media Approval
 
