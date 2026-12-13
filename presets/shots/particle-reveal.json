@@ -3,11 +3,24 @@
   "category": "shot",
   "name": "Procedural Particle Reveal",
   "sourceFamily": "pixelfx",
-  "engine": "threejs",
-  "compatibleEngines": ["threejs", "p5"],
-  "tags": ["particles", "reveal", "logo", "pixel", "pixelfx", "3d"],
+  "engine": "hyperframes",
+  "compatibleEngines": [
+    "hyperframes"
+  ],
+  "tags": [
+    "particles",
+    "reveal",
+    "logo",
+    "pixel",
+    "pixelfx",
+    "3d"
+  ],
   "defaultDurationSec": 3.5,
-  "aspectRatios": ["16:9", "9:16", "1:1"],
+  "aspectRatios": [
+    "16:9",
+    "9:16",
+    "1:1"
+  ],
   "summary": "Swarming particles or pixel sprites coalesce into a hero mark, title, or 3D silhouette.",
   "parameters": {
     "particleCount": 2400,
@@ -15,6 +28,9 @@
     "bloomIntensity": 0.25,
     "deterministicSeed": 42
   },
-  "inputs": ["targetMaskOrMesh", "brandTokens"],
+  "inputs": [
+    "targetMaskOrMesh",
+    "brandTokens"
+  ],
   "notes": "Drive particle simulation strictly from timeSec so headless frame capture never drifts."
 }

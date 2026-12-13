@@ -3,11 +3,24 @@
   "category": "shot",
   "name": "Annotated Terminal & Code Diff",
   "sourceFamily": "vct-craft",
-  "engine": "template",
-  "compatibleEngines": ["template", "hyperframes", "remotion"],
-  "tags": ["terminal", "cli", "code", "dev", "diff", "technical"],
+  "engine": "hyperframes",
+  "compatibleEngines": [
+    "hyperframes"
+  ],
+  "tags": [
+    "terminal",
+    "cli",
+    "code",
+    "dev",
+    "diff",
+    "technical"
+  ],
   "defaultDurationSec": 4.5,
-  "aspectRatios": ["16:9", "9:16", "1:1"],
+  "aspectRatios": [
+    "16:9",
+    "9:16",
+    "1:1"
+  ],
   "summary": "Crisp monospace command or config snippet with deterministic typing caret and single-line spotlight callout.",
   "parameters": {
     "charsPerSec": 34,
@@ -15,6 +28,10 @@
     "maxVisibleLines": 7,
     "dimNonFocusedLines": 0.45
   },
-  "inputs": ["commandOrLines", "focusLine", "brandTokens"],
+  "inputs": [
+    "commandOrLines",
+    "focusLine",
+    "brandTokens"
+  ],
   "notes": "Pair typing spans with keyboard_type_fast tactile foley at -18 dB; keep font >= 24px on 9:16 mobile."
 }

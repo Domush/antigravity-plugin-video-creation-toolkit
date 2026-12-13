@@ -35,8 +35,9 @@ Coordinate every video project through one deterministic, local-first pipeline b
    - For talking-head footage, run `talking-head-cut` (`vct_probe` -> `vct_transcribe`).
    - For music-driven edits or rhythmic cuts, run `vct_beat_sync(audioPath)` to get BPM and frame-aligned beat timestamps.
 5. **Route Engine & Author Storyboard (Mandatory Gate):**
-   - Run `vct_route(action: "recommend", contentType, aesthetic, inputs, aspectRatio)` to select the engine (`hyperframes`, `remotion`, `p5`, `threejs`, `blender`, or `ffmpeg`) and matching style/shot presets.
+   - Run `vct_route(action: "recommend", contentType, aesthetic, inputs, aspectRatio)` to select the engine (`hyperframes`, `ffmpeg`, or `blender`) and matching style/shot presets.
    - Author or verify the shot list with `vct_storyboard(action: "save_shots", shots)` and generate visuals with `vct_storyboard(action: "contact_sheet")`. Inspect the output PNG via `read_file`.
+   - Active workspace artifacts under `.vct/` are initialized only when starting or mutating a video project; read-only diagnostics (`vct_doctor`, `vct_route`, `vct_brand(action: "get")`) leave non-video repositories untouched.
 6. **Smoke-Test, Full Render, QA & Learn:**
    - Run a short smoke test (`vct_render` with `previewSeconds: 8`) on new scenes before full-length rendering (`vct_render` auto-attaches `.vct/voiceover/voiceover.wav` and `captions.srt` when present unless overridden).
    - For long operations (`vct_voiceover`, `vct_render`, `vct_transcribe`, `vct_storyboard`, `vct_beat_sync`, `vct_research`, `vct_brand`), pass `async: true` and poll with `schedule` sleep/wake + `vct_status({ action: "get", jobId })` (or `"logs"` / `"cancel"`).

@@ -378,15 +378,15 @@ test("VctStudioApp - concurrent runDoctorRefresh preserves non-health panels fro
 
     // In-flight refreshState resolves first: non-health panels must render while health & doctor status stay protected
     pendingFetches.shift().resolve(okJsonResponse({
-      version: "0.3.0",
-      workspace: { path: "/ws/beta", activeEngine: "remotion" },
+      version: "1.0.0",
+      workspace: { path: "/ws/beta", activeEngine: "hyperframes" },
       runtimeHealth: { readyCount: 0, totalCount: 1, items: [] },
       brandSystem: { configured: true, brand: { name: "Beta Brand" } }
     }));
     await flushAsync();
     assert.equal(doc.getElementById("workspace-label").textContent, "beta");
-    assert.equal(doc.getElementById("studio-version").textContent, "v0.3.0");
-    assert.equal(doc.getElementById("engine-badge").textContent, "Engine: remotion");
+    assert.equal(doc.getElementById("studio-version").textContent, "v1.0.0");
+    assert.equal(doc.getElementById("engine-badge").textContent, "Engine: hyperframes");
     assert.equal(doc.getElementById("brand-status-pill").textContent, "Beta Brand");
     assert.equal(healthPill.textContent, "1 / 1 ready");
     assert.equal(statusEl.textContent, "Probing runtimes...");

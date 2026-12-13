@@ -100,11 +100,9 @@ test("lib/presets.js - listPresets filters by category, engine, tag, query, and 
   assert.equal(listPresets({ category: "styles" }).length, 14);
   assert.equal(listPresets({ category: "shots" }).length, 15);
 
-  const p5Styles = listPresets({ category: "style", engine: "p5" });
-  assert.deepEqual(
-    p5Styles.map((p) => p.id),
-    ["p5-brush-watercolor", "p5-chalk-diagram", "pixelfx-arcade-crt", "pixelfx-glitch-hud"]
-  );
+  const hfStyles = listPresets({ category: "style", engine: "hyperframes" });
+  assert.ok(hfStyles.some((p) => p.id === "p5-brush-watercolor"));
+  assert.ok(hfStyles.some((p) => p.id === "threejs-hologram-stage"));
 
   const noirPresets = listPresets({ tag: "noir" });
   assert.deepEqual(
@@ -124,7 +122,7 @@ test("lib/presets.js - listPresets filters by category, engine, tag, query, and 
     ["p5-brush-watercolor"]
   );
 
-  const combined = listPresets({ category: "style", engine: "p5", tag: "retro" });
+  const combined = listPresets({ category: "style", engine: "hyperframes", tag: "retro" });
   assert.deepEqual(
     combined.map((p) => p.id),
     ["pixelfx-arcade-crt"]
@@ -218,7 +216,8 @@ test("lib/router.js - checkEngineAvailability evaluates runtime prerequisites an
   assert.equal(unknown.known, false);
   assert.equal(unknown.available, null);
   assert.deepEqual(unknown.missing, []);
-  assert.equal(unknown.installHint, "npm install --save-dev hyperframes | FFmpeg: sudo apt install ffmpeg");
+  assert.ok(unknown.installHint.includes("npm install --save-dev hyperframes"));
+  assert.ok(unknown.installHint.includes("sudo apt install ffmpeg"));
 
   const hfMissing = checkEngineAvailability(
     "hyperframes",
@@ -228,27 +227,14 @@ test("lib/router.js - checkEngineAvailability evaluates runtime prerequisites an
   assert.equal(hfMissing.known, true);
   assert.equal(hfMissing.available, false);
   assert.deepEqual(hfMissing.missing, ["hyperframes"]);
-  assert.equal(hfMissing.installHint, "npm install --save-dev hyperframes");
+  assert.ok(hfMissing.installHint.includes("npm install --save-dev hyperframes"));
 
-  const p5HtmlMissingBrowser = checkEngineAvailability(
-    "p5",
-    { ffmpeg: true, browser: false },
-    { entry: "sketch.html", platform: "linux" }
-  );
-  assert.equal(p5HtmlMissingBrowser.available, false);
-  assert.deepEqual(p5HtmlMissingBrowser.missing, ["browser"]);
-  assert.ok(p5HtmlMissingBrowser.installHint.includes("Playwright Chromium"));
+  const blenderReady = checkEngineAvailability("blender", { blender: true }, { entry: "rig.blend", platform: "linux" });
+  assert.equal(blenderReady.available, true);
+  assert.deepEqual(blenderReady.missing, []);
+  assert.equal(blenderReady.installHint, null);
 
-  const threeScriptReady = checkEngineAvailability(
-    "threejs",
-    { node: true, ffmpeg: false, browser: false },
-    { entry: "scene.mjs", platform: "linux" }
-  );
-  assert.equal(threeScriptReady.available, true);
-  assert.deepEqual(threeScriptReady.missing, []);
-  assert.equal(threeScriptReady.installHint, null);
-
-  assert.throws(() => checkEngineAvailability("davinci", { ffmpeg: true }), TypeError);
+  assert.throws(() => checkEngineAvailability("remotion", { ffmpeg: true }), TypeError);
   assert.throws(() => checkEngineAvailability("ffmpeg", ["bad"]), TypeError);
   assert.throws(() => checkEngineAvailability("ffmpeg", "bad"), TypeError);
 });
@@ -257,7 +243,6 @@ test("lib/router.js - recommendRoute maps all content types, aesthetics, fallbac
   const allReady = {
     ffmpeg: true,
     hyperframes: true,
-    remotion: true,
     browser: true,
     blender: true
   };
@@ -271,23 +256,23 @@ test("lib/router.js - recommendRoute maps all content types, aesthetics, fallbac
     },
     {
       input: { contentType: "saas-promo", aesthetic: "glassmorphism launch", availableRuntimes: allReady },
-      expectedEngine: "remotion",
+      expectedEngine: "hyperframes",
       expectedTemplate: "tech-promo",
       expectedStep: "vct_beat_sync"
     },
     {
       input: { contentType: "explainer", aesthetic: "hand-painted watercolor", availableRuntimes: allReady },
-      expectedEngine: "p5",
+      expectedEngine: "hyperframes",
       expectedTemplate: "neutral"
     },
     {
       input: { contentType: "pixel-vfx", aesthetic: "retro arcade crt", availableRuntimes: allReady },
-      expectedEngine: "p5",
+      expectedEngine: "hyperframes",
       expectedTemplate: "neutral"
     },
     {
       input: { contentType: "3d-physics", aesthetic: "rapier simulation", availableRuntimes: allReady },
-      expectedEngine: "threejs",
+      expectedEngine: "hyperframes",
       expectedTemplate: "tech-promo"
     },
     {
@@ -334,13 +319,12 @@ test("lib/router.js - recommendRoute maps all content types, aesthetics, fallbac
   assert.equal(docRoute.stylePresets[0].id, "lemo-neo-noir");
 
   // Fallback chain when primary runtime is unavailable
-  assert.deepEqual(FALLBACK_CHAINS.blender, ["threejs", "hyperframes", "ffmpeg"]);
+  assert.deepEqual(FALLBACK_CHAINS.blender, ["hyperframes", "ffmpeg"]);
   const blenderMissingReport = {
     runtimes: {
       ffmpeg: { ok: true },
       browser: { ok: true },
       hyperframes: { ok: true },
-      remotion: { ok: false },
       blender: { ok: false }
     }
   };
@@ -352,19 +336,19 @@ test("lib/router.js - recommendRoute maps all content types, aesthetics, fallbac
   assert.equal(fallbackRoute.runtimeAvailable, false);
   assert.deepEqual(fallbackRoute.missingRuntimes, ["blender"]);
   assert.equal(fallbackRoute.installHint, getEngineInstallHint("blender", "win32", blenderMissingReport));
-  assert.equal(fallbackRoute.fallbackEngine, "threejs");
+  assert.equal(fallbackRoute.fallbackEngine, "hyperframes");
   assert.equal(fallbackRoute.fallbackAvailable, true);
 
   // All runtimes unavailable -> fallbackEngine is null
-  const noneReady = { ffmpeg: false, hyperframes: false, remotion: false, browser: false, blender: false };
+  const noneReady = { ffmpeg: false, hyperframes: false, browser: false, blender: false };
   const noFallback = recommendRoute({ contentType: "saas-promo", availableRuntimes: noneReady }, { platform: "linux" });
-  assert.equal(noFallback.primaryEngine, "remotion");
+  assert.equal(noFallback.primaryEngine, "hyperframes");
   assert.equal(noFallback.runtimeAvailable, false);
   assert.equal(noFallback.fallbackEngine, null);
   assert.equal(noFallback.fallbackAvailable, null);
   assert.equal(
     noFallback.installHint,
-    "npm install --save-dev @remotion/cli remotion | FFmpeg: sudo apt install ffmpeg"
+    getEngineInstallHint("hyperframes", "linux", { runtimes: { hyperframes: { ok: false }, browser: { ok: false }, ffmpeg: { ok: false } } })
   );
 
   // Negative-path validation
@@ -381,8 +365,7 @@ test("vct_route & lib/format-render.js - recommend, list_presets, get_preset, er
     doctorReport: {
       runtimes: {
         ffmpeg: { ok: true },
-        remotion: { ok: false },
-        hyperframes: { ok: true },
+        hyperframes: { ok: false },
         browser: { ok: true },
         blender: { ok: false }
       }
@@ -399,27 +382,27 @@ test("vct_route & lib/format-render.js - recommend, list_presets, get_preset, er
     });
     assert.equal(rec.action, "recommend");
     assert.equal(rec.aspectRatio, "9:16");
-    assert.equal(rec.primaryEngine, "remotion");
+    assert.equal(rec.primaryEngine, "hyperframes");
     assert.equal(rec.runtimeAvailable, false);
-    assert.equal(rec.fallbackEngine, "hyperframes");
+    assert.equal(rec.fallbackEngine, "ffmpeg");
     assert.equal(rec.suggestedBrandTemplate, "shorts-vertical");
 
     const recMd = formatRoute(rec);
     assert.ok(recMd.includes("## vct_route (Recommendation)"));
-    assert.ok(recMd.includes("- **Primary Engine:** `remotion` (Unavailable)"));
-    assert.ok(recMd.includes("- **Available Fallback Engine:** `hyperframes`"));
+    assert.ok(recMd.includes("- **Primary Engine:** `hyperframes` (Unavailable)"));
+    assert.ok(recMd.includes("- **Available Fallback Engine:** `ffmpeg`"));
     assert.ok(recMd.includes("### Matched Style Presets"));
     assert.ok(recMd.includes("### Matched Shot Presets"));
     assert.ok(recMd.includes("### Recommended Pipeline"));
 
     const status = await ctx.tools.vct_status({ limit: 5 });
     assert.equal(status.jobs[0].tool, "vct_route");
-    assert.equal(status.jobs[0].engine, "remotion");
+    assert.equal(status.jobs[0].engine, "hyperframes");
 
     const listed = await ctx.tools.vct_route({
       action: "list_presets",
       category: "shot",
-      engine: "threejs"
+      engine: "hyperframes"
     });
     assert.equal(listed.action, "list_presets");
     assert.ok(listed.presets.length >= 2);
@@ -436,11 +419,11 @@ test("vct_route & lib/format-render.js - recommend, list_presets, get_preset, er
     const single = await ctx.tools.vct_route({ action: "get_preset", id: "physics-drop" });
     assert.equal(single.action, "get_preset");
     assert.equal(single.preset.id, "physics-drop");
-    assert.equal(single.preset.engine, "threejs");
+    assert.equal(single.preset.engine, "hyperframes");
 
     const singleMd = formatRoute(single);
     assert.ok(singleMd.includes("## vct_route (physics-drop)"));
-    assert.ok(singleMd.includes("- **Engine:** `threejs`"));
+    assert.ok(singleMd.includes("- **Engine:** `hyperframes`"));
     assert.ok(singleMd.includes("```json"));
 
     const renderMd = formatRender({

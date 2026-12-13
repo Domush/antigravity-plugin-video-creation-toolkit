@@ -3,18 +3,48 @@
   "category": "style",
   "name": "Print Paper Editorial Essay",
   "sourceFamily": "vct-craft",
-  "engine": "template",
-  "compatibleEngines": ["template", "hyperframes", "remotion"],
+  "engine": "hyperframes",
+  "compatibleEngines": [
+    "hyperframes"
+  ],
   "brandTemplate": "documentary",
-  "tags": ["print", "paper", "light", "editorial", "essay", "explainer", "documentary", "clean"],
+  "tags": [
+    "print",
+    "paper",
+    "light",
+    "editorial",
+    "essay",
+    "explainer",
+    "documentary",
+    "clean"
+  ],
   "summary": "Warm archival off-white paper canvas with crisp ink typography, hairline rules, and restrained editorial vermilion highlights.",
   "tokens": {
-    "palette": ["#F5F2EB", "#EAE4D7", "#141619", "#C84B31", "#2B5B84"],
-    "typography": { "heading": "Instrument Serif", "body": "Inter", "mono": "IBM Plex Mono" },
+    "palette": [
+      "#F5F2EB",
+      "#EAE4D7",
+      "#141619",
+      "#C84B31",
+      "#2B5B84"
+    ],
+    "typography": {
+      "heading": "Instrument Serif",
+      "body": "Inter",
+      "mono": "IBM Plex Mono"
+    },
     "lighting": "Natural warm print stock with subtle paper grain and sharp ink contrast",
     "camera": "Locked editorial page grid with crisp horizontal rule reveals",
-    "motion": { "enter": "outCubic", "exit": "inCubic", "staggerMs": 70, "banLinear": true },
-    "postFx": ["fine-paper-grain", "hairline-rules", "ink-underline"]
+    "motion": {
+      "enter": "outCubic",
+      "exit": "inCubic",
+      "staggerMs": 70,
+      "banLinear": true
+    },
+    "postFx": [
+      "fine-paper-grain",
+      "hairline-rules",
+      "ink-underline"
+    ]
   },
   "promptHints": [
     "Use generous whitespace (at least 30% open canvas) and crisp 1px charcoal rules instead of drop-shadowed cards.",

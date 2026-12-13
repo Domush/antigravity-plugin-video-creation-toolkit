@@ -3,17 +3,40 @@
   "category": "style",
   "name": "Three.js + Rapier Tactile Physics",
   "sourceFamily": "threejs-rapier",
-  "engine": "threejs",
-  "compatibleEngines": ["threejs"],
+  "engine": "hyperframes",
+  "compatibleEngines": [
+    "hyperframes"
+  ],
   "brandTemplate": "tech-promo",
-  "tags": ["3d", "threejs", "physics", "rapier", "postprocessing", "data"],
+  "tags": [
+    "3d",
+    "threejs",
+    "physics",
+    "rapier",
+    "postprocessing",
+    "data"
+  ],
   "summary": "Tactile matte-material 3D rigid-body simulations with crisp contact shadows and studio softbox lighting.",
   "tokens": {
-    "palette": ["#111318", "#1E222B", "#E2E8F0", "#F97316", "#34D399"],
-    "typography": { "heading": "Plus Jakarta Sans", "body": "Inter", "mono": "JetBrains Mono" },
+    "palette": [
+      "#111318",
+      "#1E222B",
+      "#E2E8F0",
+      "#F97316",
+      "#34D399"
+    ],
+    "typography": {
+      "heading": "Plus Jakarta Sans",
+      "body": "Inter",
+      "mono": "JetBrains Mono"
+    },
     "lighting": "Three-point studio softbox with HDRI environment reflections",
     "camera": "35mm orbital sweep with gentle damping and shallow DOF",
-    "postFx": ["contact-shadows", "smaa-antialias", "subtle-dof"]
+    "postFx": [
+      "contact-shadows",
+      "smaa-antialias",
+      "subtle-dof"
+    ]
   },
   "promptHints": [
     "Step Rapier physics with a fixed dt = 1 / fps inside window.__VCT_RENDER_FRAME.",

@@ -57,9 +57,10 @@
     "voiceName": "creator-warm",
     "referenceAudio": null,
     "referenceText": null,
-    "speed": 1.0,
+    "speed": 1,
     "pauseBetweenSegmentsMs": 250,
     "targetLufs": -16,
     "autoTranscribe": true
-  }
+  },
+  "activeEngine": "hyperframes"
 }

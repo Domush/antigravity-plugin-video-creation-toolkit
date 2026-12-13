@@ -211,8 +211,8 @@ test("hooks - session-scoped workspace pointer preservation and disk storyboard 
     assert.equal(readActiveWorkspace(env, "sess-A"), path.resolve(wsA));
     assert.equal(readActiveWorkspace(env, "sess-B"), path.resolve(wsB));
 
-    // PreToolUse with explicit sessionId must not clobber other sessions or overwrite sessionId with null
-    await handlePreToolUse({ cwd: wsA, conversationId: "sess-A", toolCall: { name: "vct_status", args: {} } }, { env });
+    // PreToolUse vct_render with explicit sessionId must not clobber other sessions or overwrite sessionId with null
+    await handlePreToolUse({ cwd: wsA, conversationId: "sess-A", toolCall: { name: "vct_render", args: { entry: "in.mp4", outPath: "out.mp4", previewSeconds: 5 } } }, { env });
     assert.equal(readActiveWorkspace(env, "sess-B"), path.resolve(wsB));
     const ptr = JSON.parse(fs.readFileSync(env.VCT_ACTIVE_WORKSPACE_FILE, "utf8"));
     assert.equal(ptr.sessionId, "sess-A");

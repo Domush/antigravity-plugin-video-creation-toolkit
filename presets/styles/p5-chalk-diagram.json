@@ -3,17 +3,39 @@
   "category": "style",
   "name": "ClaudeAnimationBase Chalkboard Diagram",
   "sourceFamily": "ClaudeAnimationBase",
-  "engine": "p5",
-  "compatibleEngines": ["p5"],
+  "engine": "hyperframes",
+  "compatibleEngines": [
+    "hyperframes"
+  ],
   "brandTemplate": "neutral",
-  "tags": ["p5", "chalk", "sketch", "diagram", "explainer", "hand-painted"],
+  "tags": [
+    "p5",
+    "chalk",
+    "sketch",
+    "diagram",
+    "explainer",
+    "hand-painted"
+  ],
   "summary": "Expressive charcoal and pastel chalk diagrams drawn stroke-by-stroke on a matte slate board.",
   "tokens": {
-    "palette": ["#161B22", "#212832", "#7DD3FC", "#FDE047", "#F8FAFC"],
-    "typography": { "heading": "Space Grotesk", "body": "Inter", "mono": "JetBrains Mono" },
+    "palette": [
+      "#161B22",
+      "#212832",
+      "#7DD3FC",
+      "#FDE047",
+      "#F8FAFC"
+    ],
+    "typography": {
+      "heading": "Space Grotesk",
+      "body": "Inter",
+      "mono": "JetBrains Mono"
+    },
     "lighting": "Matte slate vignette with soft overhead wash",
     "camera": "2D whiteboard pan across connected concept nodes",
-    "postFx": ["chalk-dust-texture", "hand-drawn-wobble"]
+    "postFx": [
+      "chalk-dust-texture",
+      "hand-drawn-wobble"
+    ]
   },
   "promptHints": [
     "Animate path progress from 0 to 1 using deterministic arc-length interpolation.",

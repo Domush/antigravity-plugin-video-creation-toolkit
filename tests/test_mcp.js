@@ -473,7 +473,7 @@ test("MCP Server - workspaceFolders & rootUri bind and switch project-local stor
       send({ jsonrpc: "2.0", id: 106, method: "tools/call", params: { name: "vct_learn", arguments: { action: "add", scope: "global", category: "audio", rule: "Global rule from Alpha." } } });
       assert.equal((await waitForResponse(106)).result.isError, false);
 
-      // Switch workspace to wsB via rootUri -> binds wsB/.vct/vct.db, isolates brand, shares global rule
+      // Switch workspace to wsB via rootUri -> read-only vct_brand(get) on wsB must NOT create wsB/.vct/vct.db yet
       send({ jsonrpc: "2.0", id: 107, method: "initialize", params: { rootUri: pathToFileURL(wsB).href } });
       assert.equal((await waitForResponse(107)).result.serverInfo.name, "vct");
 
@@ -482,12 +482,18 @@ test("MCP Server - workspaceFolders & rootUri bind and switch project-local stor
       assert.equal(brandB.result.isError, false);
       assert.ok(brandB.result.content[0].text.includes(path.resolve(wsB)));
       assert.ok(brandB.result.content[0].text.includes("Configured:** No"));
-      assert.equal(fs.existsSync(path.join(wsB, ".vct", "vct.db")), true);
+      assert.equal(fs.existsSync(path.join(wsB, ".vct", "vct.db")), false);
 
       send({ jsonrpc: "2.0", id: 109, method: "tools/call", params: { name: "vct_learn", arguments: { action: "list" } } });
       const learnB = await waitForResponse(109);
       assert.equal(learnB.result.isError, false);
       assert.ok(learnB.result.content[0].text.includes("Global rule from Alpha."));
+      assert.equal(fs.existsSync(path.join(wsB, ".vct", "vct.db")), false);
+
+      // Mutating vct_brand(init) initializes wsB/.vct/vct.db cleanly
+      send({ jsonrpc: "2.0", id: 110, method: "tools/call", params: { name: "vct_brand", arguments: { action: "init", templateId: "creator" } } });
+      assert.equal((await waitForResponse(110)).result.isError, false);
+      assert.equal(fs.existsSync(path.join(wsB, ".vct", "vct.db")), true);
     },
     { useDbPathOverride: false }
   );

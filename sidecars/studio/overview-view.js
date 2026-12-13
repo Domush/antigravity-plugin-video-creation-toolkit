@@ -197,6 +197,8 @@
       ? `T${brand.safeZones.top} R${brand.safeZones.right} B${brand.safeZones.bottom} L${brand.safeZones.left}`
       : "Default";
     const specs = [
+      ["Engine", brand.activeEngine || deps.activeEngine || "hyperframes"],
+      ["Motion", brand.motion?.enterEase ? `${brand.motion.enterEase}${brand.motion.staggerMs ? ` · ${brand.motion.staggerMs}ms` : ""}` : "GSAP"],
       ["Format", `${brand.aspectRatio || "--"} · ${brand.resolution || "--"}`],
       ["FPS", `${brand.fps || "--"} fps`],
       ["Safe Zones", safe],

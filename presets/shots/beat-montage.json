@@ -2,12 +2,26 @@
   "id": "beat-montage",
   "category": "shot",
   "name": "Beat-Synced Rapid Montage",
-  "sourceFamily": "video-shotcraft",
+  "sourceFamily": "hyperframes-motion",
   "engine": "ffmpeg",
-  "compatibleEngines": ["ffmpeg", "remotion", "hyperframes"],
-  "tags": ["montage", "beat-sync", "music", "shorts", "b-roll", "fast"],
-  "defaultDurationSec": 6.0,
-  "aspectRatios": ["16:9", "9:16", "1:1"],
+  "compatibleEngines": [
+    "ffmpeg",
+    "hyperframes"
+  ],
+  "tags": [
+    "montage",
+    "beat-sync",
+    "music",
+    "shorts",
+    "b-roll",
+    "fast"
+  ],
+  "defaultDurationSec": 6,
+  "aspectRatios": [
+    "16:9",
+    "9:16",
+    "1:1"
+  ],
   "summary": "Frame-accurate visual cuts and micro-zooms locked directly to librosa beat and onset markers.",
   "parameters": {
     "snapMode": "downbeat-and-onset",
@@ -15,6 +29,10 @@
     "punchZoomOnDownbeat": 1.03,
     "flashTransitionFrames": 0
   },
-  "inputs": ["bRollClips", "beatSyncJson", "audioTrack"],
+  "inputs": [
+    "bRollClips",
+    "beatSyncJson",
+    "audioTrack"
+  ],
   "notes": "Run vct_beat_sync first so clip cuts land on beatFrames. Prefer clean hard cuts over white flash frames."
 }

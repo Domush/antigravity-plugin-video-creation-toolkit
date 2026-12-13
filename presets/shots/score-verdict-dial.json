@@ -3,11 +3,24 @@
   "category": "shot",
   "name": "Score & Rubric Verdict Dial",
   "sourceFamily": "vct-craft",
-  "engine": "template",
-  "compatibleEngines": ["template", "hyperframes", "remotion"],
-  "tags": ["score", "review", "verdict", "gauge", "metrics", "shorts"],
-  "defaultDurationSec": 6.0,
-  "aspectRatios": ["16:9", "9:16", "1:1"],
+  "engine": "hyperframes",
+  "compatibleEngines": [
+    "hyperframes"
+  ],
+  "tags": [
+    "score",
+    "review",
+    "verdict",
+    "gauge",
+    "metrics",
+    "shorts"
+  ],
+  "defaultDurationSec": 6,
+  "aspectRatios": [
+    "16:9",
+    "9:16",
+    "1:1"
+  ],
   "summary": "Animated radial score dial with tabular numeric count-up, optional delta badge, and 2x2 sub-score breakdown.",
   "parameters": {
     "countUpDurationSec": 0.9,
@@ -15,6 +28,12 @@
     "maxBreakdownItems": 4,
     "anchorOnCue": true
   },
-  "inputs": ["score", "maxScore", "breakdown", "previousScore", "brandTokens"],
+  "inputs": [
+    "score",
+    "maxScore",
+    "breakdown",
+    "previousScore",
+    "brandTokens"
+  ],
   "notes": "Anchor the count-up sweep to the exact Whisper word cue when the score is spoken."
 }

@@ -4,10 +4,23 @@
   "name": "Exploded 3D Hardware Callout",
   "sourceFamily": "blender",
   "engine": "blender",
-  "compatibleEngines": ["blender", "threejs"],
-  "tags": ["3d", "blender", "hardware", "exploded", "cgi", "callout"],
-  "defaultDurationSec": 5.0,
-  "aspectRatios": ["16:9", "1:1"],
+  "compatibleEngines": [
+    "blender",
+    "hyperframes"
+  ],
+  "tags": [
+    "3d",
+    "blender",
+    "hardware",
+    "exploded",
+    "cgi",
+    "callout"
+  ],
+  "defaultDurationSec": 5,
+  "aspectRatios": [
+    "16:9",
+    "1:1"
+  ],
   "summary": "3D assembly separates along normal axes while crisp leader-line labels track key subcomponents.",
   "parameters": {
     "separationDistance": 1.4,
@@ -15,6 +28,10 @@
     "calloutStyle": "leader-line-mono",
     "motionEase": "easeInOutCubic"
   },
-  "inputs": ["sceneEntry", "calloutLabels", "brandTokens"],
+  "inputs": [
+    "sceneEntry",
+    "calloutLabels",
+    "brandTokens"
+  ],
   "notes": "Verify framing with previewSeconds smoke render before full Cycles pass."
 }

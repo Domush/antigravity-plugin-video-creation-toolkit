@@ -231,12 +231,13 @@ export function readActiveWorkspace(env = process.env, sessionId = null) {
 }
 
 /**
- * Open VctStore safely for hook contexts; returns null when cwd is inside PLUGIN_ROOT without VCT_DB_PATH.
+ * Open VctStore safely for hook contexts ONLY when workspace vct.db already exists
+ * (never creating `.vct/` or `vct.db` implicitly in non-VCT workspaces).
  */
 export function openHookStore(cwd, env = process.env) {
   try {
     const dbPath = resolveWorkspaceDbPath(cwd, env);
-    if (!dbPath) return null;
+    if (!dbPath || !fs.existsSync(dbPath)) return null;
     return new VctStore({ cwd, dbPath, env });
   } catch {
     return null;

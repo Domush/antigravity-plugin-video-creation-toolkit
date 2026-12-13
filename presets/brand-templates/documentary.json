@@ -56,9 +56,10 @@
     "voiceName": "documentary-calm",
     "referenceAudio": null,
     "referenceText": null,
-    "speed": 1.0,
+    "speed": 1,
     "pauseBetweenSegmentsMs": 400,
     "targetLufs": -16,
     "autoTranscribe": true
-  }
+  },
+  "activeEngine": "hyperframes"
 }

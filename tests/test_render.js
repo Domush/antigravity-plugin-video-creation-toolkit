@@ -7,13 +7,6 @@ import readline from "node:readline";
 import { PassThrough } from "node:stream";
 import { buildJianyingDraft, writeJianyingDraft } from "../lib/jianying.js";
 import { buildRenderPlan, escapeFfmpegSubtitlePath, parseResolution } from "../lib/render-adapters.js";
-import {
-  buildMuxArgs,
-  buildVirtualClockInitScript,
-  parseCanvasRenderArgs,
-  parseResolutionString,
-  resolveEntryUrl
-} from "../tools/node/canvas_render.mjs";
 import { VctStore } from "../lib/store.js";
 import { createTools } from "../lib/tools.js";
 import { startMcpServer } from "../lib/mcp-server.js";
@@ -200,40 +193,6 @@ test("lib/render-adapters.js - builds deterministic plans for all 6 engines and 
     assert.deepEqual(hfHtml.args, ["--no-install", "hyperframes", "render", "-c", "compositions/intro.html", "--output", path.join(worktree, "out", "hf-comp.mp4"), "--fps", "30", "--start", "0", "--end", "9", fixtures.hfDir]);
     assert.equal(hfHtml.args.includes("--resolution"), false);
 
-    const remPlan = buildRenderPlan({
-      engine: "remotion", cwd: worktree, entry: "Root.tsx", composition: "HeroPromo",
-      outPath: "out/rem.mp4", fps: 30, previewSeconds: 3, platform: "linux"
-    });
-    assert.equal(remPlan.command, "npx");
-    assert.equal(remPlan.composition, "HeroPromo");
-    assert.ok(remPlan.args.includes("--frames=0-89"));
-
-    const p5Html = buildRenderPlan({
-      engine: "p5", cwd: worktree, entry: "scene.html", outPath: "out/p5.mp4",
-      previewSeconds: 5, audioPath: "voice.wav", browserFinder: () => "/bin/chrome"
-    });
-    assert.equal(p5Html.runnerKind, "nodeScript");
-    assert.equal(p5Html.scriptRelPath, "tools/node/canvas_render.mjs");
-    assert.equal(p5Html.entryMode, "html-canvas");
-    assert.ok(p5Html.args.includes("--browser") && p5Html.args.includes("/bin/chrome"));
-    assert.ok(p5Html.args.includes("--audio") && p5Html.args.includes(fixtures.audio));
-
-    const p5Mjs = buildRenderPlan({ engine: "p5", cwd: worktree, entry: "sketch.mjs", outPath: "out/p5.mp4", durationSec: 4 });
-    assert.equal(p5Mjs.runnerKind, "binary");
-    assert.equal(p5Mjs.command, process.execPath);
-    assert.equal(p5Mjs.entryMode, "node-script");
-
-    const threeUrl = buildRenderPlan({
-      engine: "threejs", cwd: worktree, entry: "https://localhost:3000/scene.html",
-      outPath: "out/three.mp4", browserFinder: () => null
-    });
-    assert.equal(threeUrl.runnerKind, "nodeScript");
-    assert.equal(threeUrl.args[1], "https://localhost:3000/scene.html");
-
-    const threeJs = buildRenderPlan({ engine: "threejs", cwd: worktree, entry: "scene.js", outPath: "out/three.mp4" });
-    assert.equal(threeJs.runnerKind, "binary");
-    assert.equal(threeJs.entryMode, "node-script");
-
     const blendPlan = buildRenderPlan({
       engine: "blender", cwd: worktree, entry: "hardware.blend", outPath: "out/blend.mp4",
       fps: 30, previewSeconds: 2, config: { blenderPath: "/opt/blender" }
@@ -253,13 +212,14 @@ test("lib/render-adapters.js - builds deterministic plans for all 6 engines and 
     assert.throws(() => parseResolution("16385x1080"), TypeError);
     for (const bad of [
       { engine: "premiere", entry: "clipA.mp4", outPath: "o.mp4" },
+      { engine: "remotion", entry: "Root.tsx", outPath: "o.mp4" },
+      { engine: "template", entry: "scene.html", outPath: "o.mp4" },
       { engine: "ffmpeg", entry: "clipA.mp4", outPath: "" },
       { engine: "ffmpeg", entry: 123, outPath: "o.mp4" },
       { engine: "ffmpeg", inputs: "clipA.mp4", outPath: "o.mp4" },
       { engine: "ffmpeg", inputs: [], outPath: "o.mp4" },
       { engine: "ffmpeg", entry: "clipA.mp4", outPath: "o.mp4", audioPath: 42 },
       { engine: "ffmpeg", entry: "clipA.mp4", outPath: "o.mp4", captionsPath: [] },
-      { engine: "p5", entry: "clipA.mp4", outPath: "o.mp4" },
       { engine: "hyperframes", entry: "clipA.mp4", outPath: "o.mp4" },
       { engine: "blender", entry: "clipA.mp4", outPath: "o.mp4" }
     ]) {
@@ -270,51 +230,6 @@ test("lib/render-adapters.js - builds deterministic plans for all 6 engines and 
     assert.throws(() => buildRenderPlan({ engine: "ffmpeg", cwd: worktree, entry: "clipA.mp4", outPath: "o.mp4", captionsPath: "missing.srt" }), /Captions file not found/);
   } finally {
     ctx.cleanup();
-  }
-});
-
-test("tools/node/canvas_render.mjs - validates CLI args, strict numbers, bounds, URLs, and mux args", () => {
-  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-canvas-args-"));
-  const htmlFile = path.join(tmpRoot, "scene.html");
-  const audioFile = path.join(tmpRoot, "bgm.wav");
-  fs.writeFileSync(htmlFile, "<canvas></canvas>", "utf8");
-  fs.writeFileSync(audioFile, "wav", "utf8");
-
-  try {
-    assert.deepEqual(parseCanvasRenderArgs(["--help"]), { help: true });
-    const parsed = parseCanvasRenderArgs([
-      "--entry", htmlFile, "--out", path.join(tmpRoot, "out.mp4"),
-      "--resolution", "1080x1920", "--fps", "60", "--duration", "8", "--preview-seconds", "2.5", "--audio", audioFile
-    ]);
-    assert.equal(parsed.help, false);
-    assert.equal(parsed.width, 1080);
-    assert.equal(parsed.height, 1920);
-    assert.equal(parsed.fps, 60);
-    assert.equal(parsed.durationSec, 2.5);
-    assert.equal(parsed.totalFrames, 150);
-    assert.equal(parsed.audioPath, audioFile);
-    assert.equal(resolveEntryUrl("https://example.com/demo.html"), "https://example.com/demo.html");
-    assert.deepEqual(parseResolutionString("1920x1080"), { width: 1920, height: 1080 });
-
-    const mux = buildMuxArgs({ framesDir: tmpRoot, fps: 30, outPath: path.join(tmpRoot, "out.mp4"), audioPath: audioFile });
-    assert.deepEqual(mux.slice(0, 5), ["-y", "-framerate", "30", "-i", path.join(tmpRoot, "frame_%06d.png")]);
-    assert.ok(mux.includes("-c:a") && mux.includes("-shortest"));
-    assert.ok(buildVirtualClockInitScript().includes("__VCT_ADVANCE_FRAME"));
-
-    assert.throws(() => parseCanvasRenderArgs(["--out", "out.mp4"]), /--entry is required/);
-    assert.throws(() => parseCanvasRenderArgs(["--entry", htmlFile]), /--out is required/);
-    for (const flagPair of [
-      ["--fps", "30abc"], ["--fps", "0"], ["--fps", "241"], ["--duration", "0"],
-      ["--preview-seconds", "-2"], ["--resolution", "63x1080"], ["--resolution", "16385x1080"]
-    ]) {
-      assert.throws(() => parseCanvasRenderArgs(["--entry", htmlFile, "--out", "o.mp4", ...flagPair]), TypeError);
-    }
-    assert.throws(() => parseCanvasRenderArgs(["--entry", "ftp://example.com/a.html", "--out", "o.mp4"]), /Unsupported --entry URL protocol/);
-    assert.throws(() => parseCanvasRenderArgs(["--entry", path.join(tmpRoot, "missing.html"), "--out", "o.mp4"]), /Entry HTML file not found/);
-    assert.throws(() => parseCanvasRenderArgs(["--entry", htmlFile, "--out", "o.mp4", "--audio", path.join(tmpRoot, "missing.wav")]), /Audio file not found/);
-    assert.throws(() => parseCanvasRenderArgs(["--entry", htmlFile, "--out", "o.mp4", "--unknown-flag"]));
-  } finally {
-    fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
 });
 
@@ -331,15 +246,15 @@ test("vct_render - enforces gates, fallback hints, SQLite ok/error jobs, JianYin
 
   const sbGateCtx = createRenderTestEnv("vct-render-sbgate-");
   try {
-    await sbGateCtx.tools.vct_brand({ action: "init", templateId: "neutral", activeEngine: "p5" });
-    await assert.rejects(() => sbGateCtx.tools.vct_render({ engine: "p5", entry: "scene.html" }), /Storyboard gate blocked full render/);
-    await assert.rejects(() => sbGateCtx.tools.vct_render({ engine: "p5", entry: "scene.html", previewSeconds: 11 }), /Storyboard gate blocked full render/);
+    await sbGateCtx.tools.vct_brand({ action: "init", templateId: "neutral", activeEngine: "hyperframes" });
+    await assert.rejects(() => sbGateCtx.tools.vct_render({ engine: "hyperframes", entry: "hf_project" }), /Storyboard gate blocked full render/);
+    await assert.rejects(() => sbGateCtx.tools.vct_render({ engine: "hyperframes", entry: "hf_project", previewSeconds: 11 }), /Storyboard gate blocked full render/);
 
-    const smokeRes = await sbGateCtx.tools.vct_render({ engine: "p5", entry: "scene.html", previewSeconds: 5 });
+    const smokeRes = await sbGateCtx.tools.vct_render({ engine: "hyperframes", entry: "hf_project", previewSeconds: 5 });
     assert.equal(smokeRes.isSmokeTest, true);
-    assert.equal(smokeRes.engine, "p5");
-    assert.ok(smokeRes.outPath.endsWith("scene_smoke.mp4"));
-    assert.equal(sbGateCtx.nodeCalls.length, 1);
+    assert.equal(smokeRes.engine, "hyperframes");
+    assert.ok(smokeRes.outPath.endsWith("hf_project_smoke.mp4"));
+    assert.equal(sbGateCtx.binaryCalls.length >= 1, true);
 
     await sbGateCtx.tools.vct_storyboard({ action: "save_shots", shots: [{ title: "Intro Beat", durationSec: 4 }] });
     const fullRes = await sbGateCtx.tools.vct_render({
@@ -375,7 +290,7 @@ test("vct_render - enforces gates, fallback hints, SQLite ok/error jobs, JianYin
 
   const missingRtCtx = createRenderTestEnv("vct-render-missingrt-", {
     doctorReport: {
-      runtimes: { node: { ok: true }, ffmpeg: { ok: true }, browser: { ok: true }, blender: { ok: false }, hyperframes: { ok: true }, remotion: { ok: false } }
+      runtimes: { node: { ok: true }, ffmpeg: { ok: true }, browser: { ok: true }, blender: { ok: false }, hyperframes: { ok: true } }
     }
   });
   try {
@@ -385,7 +300,7 @@ test("vct_render - enforces gates, fallback hints, SQLite ok/error jobs, JianYin
       (err) =>
         err.message.includes('Required runtime missing for engine "blender"') &&
         err.message.includes("Run vct_doctor and install:") &&
-        err.message.includes('Available fallback engine: "threejs"')
+        err.message.includes('Available fallback engine: "hyperframes"')
     );
     assert.equal(missingRtCtx.binaryCalls.length, 0);
     assert.equal((await missingRtCtx.tools.vct_status({ limit: 5 })).jobs.filter((j) => j.tool === "vct_render").length, 0);
@@ -475,7 +390,7 @@ test("MCP JSON-RPC E2E - dispatches vct_route and vct_render via startMcpServer 
       arguments: { action: "recommend", contentType: "3d-physics", aesthetic: "rapier" }
     });
     assert.equal(routeRes.result.isError, false);
-    assert.ok(routeRes.result.content[0].text.includes("`threejs`"));
+    assert.ok(routeRes.result.content[0].text.includes("`hyperframes`"));
 
     const blockedRender = await callRpc(4, "tools/call", {
       name: "vct_render",

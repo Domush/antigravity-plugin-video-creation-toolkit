@@ -169,8 +169,7 @@ test("runDoctor - surfaces ffmpeg and ffprobe failure diagnostics via probeRunne
     assert.equal(docReport.capabilities.mediaProbeAndStoryboard, false);
     assert.equal(docReport.capabilities.whisperRoughCut, false);
     assert.equal(docReport.capabilities.hyperframesRender, false);
-    assert.equal(docReport.capabilities.remotionShotcraft, false);
-    assert.equal(docReport.capabilities.p5BrushAnimation, false);
+    assert.equal(docReport.capabilities.blender3D, false);
     assert.ok(docReport.recommendations.some((r) => r.includes("FFmpeg")));
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
@@ -294,22 +293,10 @@ test("runDoctor - invokes npx.cmd via ComSpec on win32 and npx directly elsewher
             JSON.stringify(c.args) === JSON.stringify(["/d", "/c", "npx.cmd", "--no-install", "hyperframes", "--version"])
         )
       );
-      assert.ok(
-        calls.some(
-          (c) =>
-            c.cmd === customComSpec &&
-            JSON.stringify(c.args) === JSON.stringify(["/d", "/c", "npx.cmd", "--no-install", "remotion", "--help"])
-        )
-      );
     } else {
       assert.ok(
         calls.some(
           (c) => c.cmd === "npx" && JSON.stringify(c.args) === JSON.stringify(["--no-install", "hyperframes", "--version"])
-        )
-      );
-      assert.ok(
-        calls.some(
-          (c) => c.cmd === "npx" && JSON.stringify(c.args) === JSON.stringify(["--no-install", "remotion", "--help"])
         )
       );
     }
@@ -318,93 +305,7 @@ test("runDoctor - invokes npx.cmd via ComSpec on win32 and npx directly elsewher
   }
 });
 
-test("runDoctor - extracts clean Remotion CLI version from multi-line ANSI --help output", async () => {
-  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-doc-remotion-"));
-  try {
-    const ansiStdout = [
-      "",
-      "\x1b[90mUsage: remotion <command> [options]\x1b[0m",
-      "  \x1b[1m\x1b[36m@remotion/cli 4.0.548\x1b[0m  ",
-      "Commands:",
-      "  remotion render [entry] [comp]"
-    ].join("\n");
-
-    const report = await runDoctor({
-      config: {},
-      env: { VCT_AUDIOCPP_DIR: path.join(tmpRoot, "no-bin"), VCT_TTS_CACHE_DIR: path.join(tmpRoot, "no-cache") },
-      cwd: tmpRoot,
-      pluginRoot: tmpRoot,
-      ttsHardwareDetector: async () => null,
-      probeRunner: async (cmd, args) => {
-        if (args.includes("remotion") && args.includes("--help")) {
-          return {
-            ok: true,
-            command: cmd,
-            output: "\x1b[90mUsage: remotion <command> [options]\x1b[0m",
-            stdout: ansiStdout,
-            stderr: "",
-            fullOutput: ansiStdout.trim()
-          };
-        }
-        return { ok: false, command: cmd, error: "not found in PATH" };
-      }
-    });
-
-    assert.equal(report.runtimes.remotion.ok, true);
-    assert.equal(report.runtimes.remotion.output, "@remotion/cli 4.0.548");
-
-    const fallbackReport = await runDoctor({
-      config: {},
-      env: { VCT_AUDIOCPP_DIR: path.join(tmpRoot, "no-bin"), VCT_TTS_CACHE_DIR: path.join(tmpRoot, "no-cache") },
-      cwd: tmpRoot,
-      pluginRoot: tmpRoot,
-      ttsHardwareDetector: async () => null,
-      probeRunner: async (cmd, args) => {
-        if (args.includes("remotion") && args.includes("--help")) {
-          return {
-            ok: true,
-            command: cmd,
-            output: "raw-output",
-            stdout: "\n\x1b[33mremotion-cli-banner\x1b[0m\nother-line\n",
-            stderr: ""
-          };
-        }
-        return { ok: false, command: cmd, error: "not found in PATH" };
-      }
-    });
-
-    assert.equal(fallbackReport.runtimes.remotion.ok, true);
-    assert.equal(fallbackReport.runtimes.remotion.output, "remotion-cli-banner");
-
-    const failedReport = await runDoctor({
-      config: {},
-      env: { VCT_AUDIOCPP_DIR: path.join(tmpRoot, "no-bin"), VCT_TTS_CACHE_DIR: path.join(tmpRoot, "no-cache") },
-      cwd: tmpRoot,
-      pluginRoot: tmpRoot,
-      ttsHardwareDetector: async () => null,
-      probeRunner: async (cmd, args) => {
-        if (args.includes("remotion") && args.includes("--help")) {
-          return {
-            ok: false,
-            command: cmd,
-            stdout: "",
-            stderr: "npm ERR! could not determine executable to run",
-            error: "Command failed"
-          };
-        }
-        return { ok: false, command: cmd, error: "not found in PATH" };
-      }
-    });
-
-    assert.equal(failedReport.runtimes.remotion.ok, false);
-    assert.equal(failedReport.runtimes.remotion.output, undefined);
-    assert.equal(failedReport.runtimes.remotion.error, "Command failed");
-  } finally {
-    fs.rmSync(tmpRoot, { recursive: true, force: true });
-  }
-});
-
-test("runDoctor - keeps hyperframesRender and remotionShotcraft false when browser is present but CLIs are missing", async () => {
+test("runDoctor - keeps hyperframesRender false when browser is present but hyperframes CLI is missing", async () => {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-doc-caps-"));
   try {
     const fakeChrome = path.join(tmpRoot, process.platform === "win32" ? "chrome.exe" : "chrome");
@@ -428,11 +329,8 @@ test("runDoctor - keeps hyperframesRender and remotionShotcraft false when brows
     assert.equal(report.runtimes.browser.ok, true);
     assert.equal(report.runtimes.browser.path, fakeChrome);
     assert.equal(report.runtimes.hyperframes.ok, false);
-    assert.equal(report.runtimes.remotion.ok, false);
-    assert.equal(report.capabilities.p5BrushAnimation, true);
-    assert.equal(report.capabilities.threejsCanvas, true);
+    assert.equal(report.runtimes.remotion, undefined);
     assert.equal(report.capabilities.hyperframesRender, false);
-    assert.equal(report.capabilities.remotionShotcraft, false);
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }

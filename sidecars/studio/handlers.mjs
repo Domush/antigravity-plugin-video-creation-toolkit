@@ -179,9 +179,6 @@ export function createStudioHandlers({
     return parseWorkspaceParam(rawWorkspace, fallback, lockWorkspace);
   };
 
-  const hasExplicitNonLockedWorkspace = (params) =>
-    !lockWorkspace && typeof params?.workspace === "string" && params.workspace.trim().length > 0;
-
   const runDoctorOnce = async (workspaceRoot) => {
     const key = normalizeWorktree(workspaceRoot);
     if (inFlightDoctor.has(key)) {
@@ -238,7 +235,7 @@ export function createStudioHandlers({
 
       const key = normalizeWorktree(workspaceRoot);
       const vctExists = fs.existsSync(path.join(workspaceRoot, ".vct"));
-      if (hasExplicitNonLockedWorkspace(params) && !vctExists) {
+      if (!vctExists) {
         const gs = typeof getGlobalStore === "function" ? getGlobalStore() : null;
         const readOnlyState = await collectReadOnlyStudioState({
           globalStore: gs,
@@ -300,7 +297,7 @@ export function createStudioHandlers({
       if (typeof closeStoresExcept === "function" && activeWorkspaceRefs.size <= 1) {
         closeStoresExcept(workspaceRoot);
       }
-      if (!workspaceRoot || (hasExplicitNonLockedWorkspace(params) && !fs.existsSync(path.join(workspaceRoot, ".vct")))) {
+      if (!workspaceRoot || !fs.existsSync(path.join(workspaceRoot, ".vct"))) {
         const gs = typeof getGlobalStore === "function" ? getGlobalStore() : null;
         const cfg = loadConfig({ cwd: workspaceRoot || null, env, createGlobalIfMissing: false, allowMalformedConfig: true });
         const fullReport = await doctorRunner({ config: cfg, cwd: workspaceRoot || PLUGIN_ROOT, env });

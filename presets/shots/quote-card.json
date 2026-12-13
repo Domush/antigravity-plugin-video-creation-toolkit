@@ -4,10 +4,22 @@
   "name": "Editorial Quote Card",
   "sourceFamily": "lemo-opuscar",
   "engine": "hyperframes",
-  "compatibleEngines": ["hyperframes", "remotion", "p5", "template"],
-  "tags": ["quote", "editorial", "documentary", "typography", "narrative"],
+  "compatibleEngines": [
+    "hyperframes"
+  ],
+  "tags": [
+    "quote",
+    "editorial",
+    "documentary",
+    "typography",
+    "narrative"
+  ],
   "defaultDurationSec": 4.5,
-  "aspectRatios": ["16:9", "9:16", "1:1"],
+  "aspectRatios": [
+    "16:9",
+    "9:16",
+    "1:1"
+  ],
   "summary": "Typographic pull-quote with animated marker highlight sweep on a crisp matte paper or charcoal card.",
   "parameters": {
     "highlightSweepMs": 600,
@@ -15,6 +27,10 @@
     "attributionDelayMs": 350,
     "backdropBlurPx": 0
   },
-  "inputs": ["quoteText", "attribution", "brandTokens"],
+  "inputs": [
+    "quoteText",
+    "attribution",
+    "brandTokens"
+  ],
   "notes": "Use brand heading serif font for documentary styles and bold sans for creator styles."
 }

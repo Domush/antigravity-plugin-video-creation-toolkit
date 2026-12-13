@@ -58,9 +58,10 @@
     "voiceName": "promo-crisp",
     "referenceAudio": null,
     "referenceText": null,
-    "speed": 1.0,
+    "speed": 1,
     "pauseBetweenSegmentsMs": 200,
     "targetLufs": -14,
     "autoTranscribe": true
-  }
+  },
+  "activeEngine": "hyperframes"
 }

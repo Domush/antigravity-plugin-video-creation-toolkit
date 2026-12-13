@@ -355,7 +355,7 @@ test("vct_brand clone_style & vct_storyboard shots - probe URLs/files, save bran
     const cloned = await ctx.tools.vct_brand({
       action: "clone_style",
       referenceVideos: ["talking-head.mp4", "https://www.tiktok.com/@creator/video/123"],
-      activeEngine: "remotion"
+      activeEngine: "hyperframes"
     });
     assert.equal(cloned.brand.aspectRatio, "9:16");
     assert.equal(cloned.brand.fps, 60);

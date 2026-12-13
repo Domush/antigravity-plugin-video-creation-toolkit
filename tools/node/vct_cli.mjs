@@ -33,7 +33,7 @@ function printUsage() {
       "  lint-script      --script <json> [--brand <json>]",
       "  resolve-timeline --storyboard <json> [--manifest <json>] [--words <json>] --out <json> [--fps 30]",
       "  master-audio     --voice <wav> --out <wav> [--music <audio>] [--cues <json>] [--lufs -14] [--bgm-db -14] [--fade-start <sec>]",
-      "  render-template  --entry <html> --data <json> --out <mp4> [--audio <wav>] [--resolution 1080x1920] [--fps 30] [--duration <sec>]",
+      "  render           --entry <path> --out <mp4> [--engine hyperframes|ffmpeg|blender] [--resolution 1080x1920] [--fps 30] [--duration <sec>]",
       "  qa               --video <mp4> [--resolution 1080x1920] [--min-duration 10] [--max-duration 59] [--lufs -14] [--tolerance 1.5] [--max-tp -1.0]",
       "  generate-sfx     --out-dir <dir>",
       "  voices           list | save --id <id> --ref <wav> --text <transcript> | audition --id <id> [--lock] [--text <sample>]",
@@ -173,12 +173,12 @@ async function main() {
     return;
   }
 
-  if (cmd === "render-template") {
+  if (cmd === "render") {
     const { values } = parseArgs({
       args: rest,
       options: {
+        engine: { type: "string", default: "hyperframes" },
         entry: { type: "string" },
-        data: { type: "string" },
         audio: { type: "string" },
         out: { type: "string" },
         resolution: { type: "string", default: "1080x1920" },
@@ -187,15 +187,10 @@ async function main() {
       },
       strict: true
     });
-    const dataObj = values.data ? readJson(values.data) : null;
-    const durationSec =
-      values.duration !== undefined
-        ? Number(values.duration)
-        : Number(dataObj?.timeline?.totalDurationSec ?? dataObj?.totalDurationSec ?? 5);
+    const durationSec = values.duration !== undefined ? Number(values.duration) : 5;
     const plan = buildRenderPlan({
-      engine: "template",
+      engine: values.engine,
       entry: values.entry,
-      dataPath: values.data || null,
       audioPath: values.audio || null,
       outPath: values.out,
       resolution: values.resolution,

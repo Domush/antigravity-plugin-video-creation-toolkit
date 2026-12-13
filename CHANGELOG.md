@@ -2,6 +2,13 @@
 
 All notable changes to `antigravity-plugin-video-creation-toolkit` will be documented in this file.
 
+## [1.0.0] - 2026-12-13
+
+### Changed
+- **Focused Three-Engine Architecture (`HyperFrames`, `FFmpeg`, `Blender`):** Standardized all video routing, curated style/shot presets, brand templates, runtime diagnostics, and Studio sidebar controls around **HyperFrames** for HTML/CSS/SVG/GSAP/Canvas motion graphics, **FFmpeg** for rough cuts and broadcast audio/video processing, and **Blender** for offline 3D CGI scenes.
+- **Zero-Intrusion Sessions & Explicit Workspace Initialization:** Removed pre-session and mid-session prompt injection hooks so unrelated Antigravity chats stay completely clean, and ensured `.vct/` directories and workspace databases are only created once a project explicitly starts or saves video production artifacts.
+- **Streamlined Studio Sidebar & Presets:** Updated the Studio runtime health panel, Brand overview specs, and all 35 brand, style, and shot presets around HyperFrames, FFmpeg, and Blender workflows.
+
 ## [0.4.3] - 2026-12-13
 
 ### Changed

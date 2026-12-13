@@ -3,17 +3,41 @@
   "category": "style",
   "name": "PixelFX Glitch & RGB Split",
   "sourceFamily": "pixelfx",
-  "engine": "p5",
-  "compatibleEngines": ["p5", "hyperframes", "ffmpeg"],
+  "engine": "hyperframes",
+  "compatibleEngines": [
+    "hyperframes",
+    "ffmpeg"
+  ],
   "brandTemplate": "tech-promo",
-  "tags": ["pixel", "pixelfx", "glitch", "cyber", "vfx", "transition"],
+  "tags": [
+    "pixel",
+    "pixelfx",
+    "glitch",
+    "cyber",
+    "vfx",
+    "transition"
+  ],
   "summary": "Procedural RGB channel separation, block-slice tears, and pixel-dissolve transition wipes.",
   "tokens": {
-    "palette": ["#09090B", "#18181B", "#EF4444", "#22D3EE", "#FFFFFF"],
-    "typography": { "heading": "Space Grotesk", "body": "Inter", "mono": "JetBrains Mono" },
+    "palette": [
+      "#09090B",
+      "#18181B",
+      "#EF4444",
+      "#22D3EE",
+      "#FFFFFF"
+    ],
+    "typography": {
+      "heading": "Space Grotesk",
+      "body": "Inter",
+      "mono": "JetBrains Mono"
+    },
     "lighting": "High-contrast neon edge accents",
     "camera": "Snap micro-jitter during 4-frame transition windows",
-    "postFx": ["rgb-chromatic-split", "block-slice-glitch", "pixel-dissolve"]
+    "postFx": [
+      "rgb-chromatic-split",
+      "block-slice-glitch",
+      "pixel-dissolve"
+    ]
   },
   "promptHints": [
     "Restrict glitch bursts to 120-220ms scene transitions only; never leave RGB split active on readable text or data cards.",

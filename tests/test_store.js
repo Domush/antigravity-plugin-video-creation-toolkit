@@ -338,8 +338,8 @@ test("VctStore - validates inputs, reports corrupt workspace brand file path, an
       () => store.upsertProject({ worktree, activeEngine: "after-effects" }),
       (err) => err instanceof TypeError && err.message.includes("Invalid activeEngine")
     );
-    const upserted = store.upsertProject({ worktree, activeEngine: "  REMOTION  " });
-    assert.equal(upserted.active_engine, "remotion");
+    const upserted = store.upsertProject({ worktree, activeEngine: "  BLENDER  " });
+    assert.equal(upserted.active_engine, "blender");
 
     assert.throws(
       () => store.setBrandSystem(worktree, BRAND_TEMPLATES.creator, { sourceVideos: "https://youtu.be/abc", writeFiles: false }),

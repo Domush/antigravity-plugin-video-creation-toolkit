@@ -4,10 +4,22 @@
   "name": "Talking-Head Subject Callout",
   "sourceFamily": "ytb-edit-kit",
   "engine": "hyperframes",
-  "compatibleEngines": ["hyperframes", "ffmpeg", "remotion"],
-  "tags": ["talking-head", "callout", "overlay", "youtube", "creator"],
-  "defaultDurationSec": 4.0,
-  "aspectRatios": ["16:9", "9:16"],
+  "compatibleEngines": [
+    "hyperframes",
+    "ffmpeg"
+  ],
+  "tags": [
+    "talking-head",
+    "callout",
+    "overlay",
+    "youtube",
+    "creator"
+  ],
+  "defaultDurationSec": 4,
+  "aspectRatios": [
+    "16:9",
+    "9:16"
+  ],
   "summary": "Speaker frame with subtle push-in, floating B-roll/card overlay, and crisp pop-in annotation.",
   "parameters": {
     "punchInScale": 1.07,
@@ -15,6 +27,10 @@
     "shadowDepth": "soft-lg",
     "captionClearancePx": 120
   },
-  "inputs": ["talkingHeadClip", "calloutMedia", "brandTokens"],
+  "inputs": [
+    "talkingHeadClip",
+    "calloutMedia",
+    "brandTokens"
+  ],
   "notes": "Keep overlay cards clear of bottom-center caption safe zone."
 }

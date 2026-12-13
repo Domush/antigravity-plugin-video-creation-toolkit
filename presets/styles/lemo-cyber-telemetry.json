@@ -4,16 +4,38 @@
   "name": "Lemo Cyber Telemetry HUD",
   "sourceFamily": "lemo-opuscar",
   "engine": "hyperframes",
-  "compatibleEngines": ["hyperframes", "remotion", "threejs", "template"],
+  "compatibleEngines": [
+    "hyperframes"
+  ],
   "brandTemplate": "tech-promo",
-  "tags": ["hud", "telemetry", "sci-fi", "terminal", "technical"],
+  "tags": [
+    "hud",
+    "telemetry",
+    "sci-fi",
+    "terminal",
+    "technical"
+  ],
   "summary": "Precision monospace instrumentation with hairline data grids, tabular numerals, and disciplined semantic status accents.",
   "tokens": {
-    "palette": ["#0A0E17", "#131A26", "#38BDF8", "#FBBF24", "#E2E8F0"],
-    "typography": { "heading": "Space Grotesk", "body": "Inter", "mono": "JetBrains Mono" },
+    "palette": [
+      "#0A0E17",
+      "#131A26",
+      "#38BDF8",
+      "#FBBF24",
+      "#E2E8F0"
+    ],
+    "typography": {
+      "heading": "Space Grotesk",
+      "body": "Inter",
+      "mono": "JetBrains Mono"
+    },
     "lighting": "Crisp matte dark surfaces with hairline border hierarchy and zero fake glow",
     "camera": "Snap pan and orthographic UI zoom",
-    "postFx": ["hairline-grid", "tabular-numerals", "subtle-vignette"]
+    "postFx": [
+      "hairline-grid",
+      "tabular-numerals",
+      "subtle-vignette"
+    ]
   },
   "promptHints": [
     "Use 1px hairline borders at 16-20% opacity and limit each beat to one semantic accent color.",

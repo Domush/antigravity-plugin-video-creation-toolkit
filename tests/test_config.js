@@ -55,7 +55,7 @@ test("loadConfig - applies layered precedence defaults < global < project < env"
       globalCfgPath,
       JSON.stringify({
         defaultFps: 60,
-        defaultEngine: "remotion",
+        defaultEngine: "blender",
         whisperModel: "small",
         requireStoryboardGate: false,
         ttsBackend: "vulkan",
@@ -86,7 +86,7 @@ test("loadConfig - applies layered precedence defaults < global < project < env"
 
     assert.equal(cfg.defaultFps, 30);
     assert.equal(cfg.defaultResolution, "3840x2160");
-    assert.equal(cfg.defaultEngine, "remotion");
+    assert.equal(cfg.defaultEngine, "blender");
     assert.equal(cfg.whisperModel, "small");
     assert.equal(cfg.requireStoryboardGate, false);
     assert.equal(cfg.smokeTestSeconds, 12);

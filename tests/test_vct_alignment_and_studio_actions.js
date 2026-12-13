@@ -29,7 +29,6 @@ import {
   readJobLogTail,
   selectWorkspaceVoice
 } from "../lib/studio-actions.js";
-import { buildPipeMuxArgs, parseCanvasRenderArgs } from "../tools/node/canvas_render.mjs";
 
 test("timeline-resolver - aligns display tokens, builds caption chunks, and resolves word-anchored/relative cues", () => {
   const words = normalizeTimedWords([
@@ -285,7 +284,7 @@ test("sfx-synth, waveform, voice-library, and preflight work deterministically",
   }
 });
 
-test("vct-runtime-script and canvas_render CLI arg parsing & pipe mux args", () => {
+test("vct-runtime-script generates timeline helper runtime", () => {
   const initCode = buildVctInitScript({
     fps: 30,
     scenes: [
@@ -313,25 +312,6 @@ test("vct-runtime-script and canvas_render CLI arg parsing & pipe mux args", () 
   assert.equal(sandbox.window.__VCT__.sceneAt(1.0).id, "s1");
   assert.equal(sandbox.window.__VCT__.wordAt(0.25).word, "Hello");
   assert.equal(sandbox.window.__VCT__.cueProgress("node_ping", 0.5, null, 0.6), 0.5);
-
-  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-parse-"));
-  try {
-    const entryFile = path.join(tmpRoot, "in.html");
-    const dataFile = path.join(tmpRoot, "tl.json");
-    fs.writeFileSync(entryFile, "<html><body></body></html>", "utf8");
-    fs.writeFileSync(dataFile, JSON.stringify({ episodeId: "ep1" }), "utf8");
-    const parsed = parseCanvasRenderArgs(["--entry", entryFile, "--out", path.join(tmpRoot, "out.mp4"), "--data", dataFile, "--safe-zone", "shorts", "--check-layout"]);
-    assert.equal(parsed.dataPayload.episodeId, "ep1");
-    assert.deepEqual(parsed.safeZone, { top: 180, right: 140, bottom: 520, left: 60, baseWidth: 1080, baseHeight: 1920 });
-    assert.equal(parsed.checkLayout, true);
-  } finally {
-    fs.rmSync(tmpRoot, { recursive: true, force: true });
-  }
-
-  const pipeArgs = buildPipeMuxArgs({ fps: 30, outPath: "out.mp4", audioPath: "mix.wav" });
-  assert.ok(pipeArgs.includes("image2pipe"));
-  assert.ok(pipeArgs.includes("bt709"));
-  assert.ok(pipeArgs.includes("192k"));
 });
 
 test("studio-actions - review decisions, notes lifecycle, rule promotion, inline script patch, log tail containment, voice selection", () => {

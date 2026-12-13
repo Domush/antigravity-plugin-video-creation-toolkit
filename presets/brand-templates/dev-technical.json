@@ -76,9 +76,10 @@
     "voiceName": "engineer-dry",
     "referenceAudio": null,
     "referenceText": null,
-    "speed": 1.0,
+    "speed": 1,
     "pauseBetweenSegmentsMs": 140,
     "targetLufs": -14,
     "autoTranscribe": true
-  }
+  },
+  "activeEngine": "hyperframes"
 }

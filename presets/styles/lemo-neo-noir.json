@@ -4,16 +4,39 @@
   "name": "Lemo Neo-Noir Anamorphic",
   "sourceFamily": "lemo-opuscar",
   "engine": "hyperframes",
-  "compatibleEngines": ["hyperframes", "threejs", "ffmpeg"],
+  "compatibleEngines": [
+    "hyperframes",
+    "ffmpeg"
+  ],
   "brandTemplate": "documentary",
-  "tags": ["film", "noir", "cinematic", "narrative", "anamorphic"],
+  "tags": [
+    "film",
+    "noir",
+    "cinematic",
+    "narrative",
+    "anamorphic"
+  ],
   "summary": "High-contrast tungsten and cyan chiaroscuro with 35mm halation and deliberate camera push-ins.",
   "tokens": {
-    "palette": ["#0C0F14", "#171E26", "#5E8B9E", "#C88A3B", "#E7E5E4"],
-    "typography": { "heading": "Instrument Serif", "body": "Inter", "mono": "IBM Plex Mono" },
+    "palette": [
+      "#0C0F14",
+      "#171E26",
+      "#5E8B9E",
+      "#C88A3B",
+      "#E7E5E4"
+    ],
+    "typography": {
+      "heading": "Instrument Serif",
+      "body": "Inter",
+      "mono": "IBM Plex Mono"
+    },
     "lighting": "Low-key split tungsten key with cool cyan rim fill",
     "camera": "Slow 2.39:1 dolly push-in, 35mm-50mm prime, shallow depth of field",
-    "postFx": ["subtle-halation", "35mm-film-grain", "letterbox-239"]
+    "postFx": [
+      "subtle-halation",
+      "35mm-film-grain",
+      "letterbox-239"
+    ]
   },
   "promptHints": [
     "Preserve negative space around subject silhouettes; avoid flat uniform backgrounds.",

@@ -6,10 +6,7 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { BRAND_TEMPLATES, VctStore } from "../lib/store.js";
-import { DOCTOR_CACHE_KEY, DOCTOR_CACHE_TTL_MS } from "../lib/doctor.js";
-import { handleSessionStart } from "../hooks/session-start.js";
 import { handlePreToolUse } from "../hooks/pre-tool-use.js";
-import { handlePreInvocation } from "../hooks/pre-invocation.js";
 import {
   extractHookCwd,
   openHookStore,
@@ -110,14 +107,12 @@ test("manifest, rules/AGENTS.md, and all 6 skills/*/SKILL.md contracts", () => {
   assert.equal(vctHooks.PreToolUse.length, 1);
   assert.equal(vctHooks.PreToolUse[0].matcher, "run_command|write_file|.*vct_render");
   assert.equal(vctHooks.PreToolUse[0].hooks[0].command, "node ./hooks/pre-tool-use.js");
-  assert.equal(vctHooks.SessionStart.length, 1);
-  assert.equal(vctHooks.SessionStart[0].command, "node ./hooks/session-start.js");
-  assert.equal(vctHooks.PreInvocation.length, 1);
-  assert.equal(vctHooks.PreInvocation[0].command, "node ./hooks/pre-invocation.js");
+  assert.equal(vctHooks.SessionStart, undefined);
+  assert.equal(vctHooks.PreInvocation, undefined);
 
-  for (const rel of ["hooks/session-start.js", "hooks/pre-tool-use.js", "hooks/pre-invocation.js"]) {
-    assert.equal(fs.existsSync(path.join(REPO_ROOT, rel)), true, `Missing hook script: ${rel}`);
-  }
+  assert.equal(fs.existsSync(path.join(REPO_ROOT, "hooks/pre-tool-use.js")), true, "Missing hook script: hooks/pre-tool-use.js");
+  assert.equal(fs.existsSync(path.join(REPO_ROOT, "hooks/session-start.js")), false);
+  assert.equal(fs.existsSync(path.join(REPO_ROOT, "hooks/pre-invocation.js")), false);
 
   const agentsPath = path.join(REPO_ROOT, "rules", "AGENTS.md");
   assert.equal(fs.existsSync(agentsPath), true);
@@ -157,81 +152,6 @@ test("manifest, rules/AGENTS.md, and all 6 skills/*/SKILL.md contracts", () => {
       assert.equal(body.includes(token), true, `${skillName}/SKILL.md missing ${token}`);
     }
   }
-});
-
-test("session-start - reports missing vs populated workspace state without running slow probes when cached", async () => {
-  await withIsolatedWorkspace("vct-hook-ss-", async ({ worktree, activeWorkspaceFile, isolatedEnv, store }) => {
-    seedRuntimeCache(store, ["node", "ffmpeg", "ffprobe"], ["blender"]);
-    let doctorCalls = 0;
-    const failIfCalledDoctor = async () => {
-      doctorCalls += 1;
-      throw new Error("doctorRunner should not be called when runtime_cache is populated");
-    };
-
-    const emptyRes = await handleSessionStart(
-      { cwd: worktree, conversationId: "sess-ss-1" },
-      { doctorRunner: failIfCalledDoctor, env: isolatedEnv }
-    );
-    assert.equal(doctorCalls, 0);
-    assert.equal(fs.existsSync(activeWorkspaceFile), true);
-    assert.equal(readActiveWorkspace(isolatedEnv), path.resolve(worktree));
-    assert.equal(Array.isArray(emptyRes.injectSteps), true);
-    assert.equal(emptyRes.injectSteps.length, 1);
-    const emptyMsg = emptyRes.injectSteps[0].systemMessage.systemMessage;
-    assert.equal(emptyMsg.includes("[video-creation-toolkit active]"), true);
-    assert.equal(emptyMsg.includes("Runtimes: node, ffmpeg, ffprobe (missing: blender)"), true);
-    assert.equal(emptyMsg.includes("Brand: Not configured"), true);
-    assert.equal(emptyMsg.includes("Storyboard none yet | Learned rules: 0"), true);
-
-    store.setBrandSystem(worktree, BRAND_TEMPLATES.creator, { writeFiles: true });
-    fs.mkdirSync(path.join(worktree, ".vct"), { recursive: true });
-    fs.writeFileSync(
-      path.join(worktree, ".vct", "storyboard.json"),
-      JSON.stringify({ updatedAt: "2026-01-01T00:00:00.000Z", shots: [{ title: "Hook" }, { title: "Demo" }] }),
-      "utf8"
-    );
-    store.addLearnedRule({ scope: "project", worktree, category: "layout", ruleText: "Keep titles centered." });
-    store.addLearnedRule({ scope: "global", worktree, category: "audio", ruleText: "Duck music -18 dB." });
-
-    const populatedRes = await handleSessionStart(
-      { cwd: worktree, conversationId: "sess-ss-1" },
-      { doctorRunner: failIfCalledDoctor, env: isolatedEnv }
-    );
-    assert.equal(doctorCalls, 0);
-    const populatedMsg = populatedRes.injectSteps[0].systemMessage.systemMessage;
-    assert.equal(populatedMsg.includes("Brand: Creator Talking-Head (1920x1080 @ 30fps, 16:9)"), true);
-    assert.equal(populatedMsg.includes("Storyboard 2 shots | Learned rules: 2"), true);
-  });
-
-  // Negative path: uncached runtime_cache + failing doctorRunner degrades gracefully
-  await withIsolatedWorkspace("vct-hook-ss-err-", async ({ worktree, isolatedEnv }) => {
-    const res = await handleSessionStart(
-      { cwd: worktree, conversationId: "sess-ss-err" },
-      { doctorRunner: async () => { throw new Error("probe unavailable"); }, env: isolatedEnv }
-    );
-    const msg = res.injectSteps[0].systemMessage.systemMessage;
-    assert.equal(msg.includes("Runtimes: uncached (run vct_doctor to probe local runtimes)"), true);
-  });
-});
-
-test("session-start - subprocess exits cleanly on open stdin timeout without hanging", async () => {
-  await withIsolatedWorkspace("vct-hook-ss-proc-", async ({ worktree, isolatedEnv, store }) => {
-    seedRuntimeCache(store, ["node", "ffmpeg"], []);
-    const result = await runHookSubprocess("hooks/session-start.js", {
-      cwd: worktree,
-      isolatedEnv,
-      keepStdinOpen: true,
-      timeoutMs: 6000
-    });
-
-    assert.equal(result.code, 0);
-    assert.equal(result.signal, null);
-    const parsed = JSON.parse(result.stdout.trim());
-    assert.equal(parsed.injectSteps.length, 1);
-    const msg = parsed.injectSteps[0].systemMessage.systemMessage;
-    assert.equal(msg.includes("[video-creation-toolkit active]"), true);
-    assert.equal(msg.includes("Runtimes: node, ffmpeg"), true);
-  });
 });
 
 test("pre-tool-use - run_command FFmpeg and brand guards", async () => {
@@ -369,61 +289,27 @@ test("pre-tool-use - vct_render storyboard gate, smoke-test boundary, and in-pla
   });
 });
 
-test("pre-invocation - baseline snapshot, unchanged silence, mid-session deltas, and subprocess parity", async () => {
-  await withIsolatedWorkspace("vct-hook-pi-", async ({ worktree, isolatedEnv, store }) => {
-    seedRuntimeCache(store, ["node", "ffmpeg"], ["blender"]);
-    const payload = { cwd: worktree, rootConversationId: "conv-root-1" };
+test("pre-tool-use - lazy workspace isolation leaves non-VCT workspaces untouched", async () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-hook-lazy-"));
+  try {
+    const cleanWs = path.join(tmpRoot, "non-video-project");
+    fs.mkdirSync(cleanWs, { recursive: true });
+    const pointerFile = path.join(tmpRoot, "active.json");
+    const env = { VCT_ACTIVE_WORKSPACE_FILE: pointerFile, VCT_GLOBAL_DB_PATH: path.join(tmpRoot, "global.db"), VCT_CONFIG_PATH: path.join(tmpRoot, "vct.json") };
 
-    // First invocation records baseline and returns {}
-    const first = await handlePreInvocation(payload, { env: isolatedEnv });
-    assert.deepEqual(first, {});
-    const savedRaw = store.getMeta("vct_session_snapshot:conv-root-1");
-    assert.equal(typeof savedRaw, "string");
-    assert.equal(JSON.parse(savedRaw).rulesCount, 0);
+    assert.equal(openHookStore(cleanWs, env), null);
+    await handlePreToolUse({ cwd: cleanWs, conversationId: "non-vct", toolCall: { name: "run_command", args: { CommandLine: "npm test" } } }, { env });
+    await handlePreToolUse({ cwd: cleanWs, conversationId: "non-vct", toolCall: { name: "write_file", args: { Path: "README.md", Content: "# Hi" } } }, { env });
+    assert.equal(fs.existsSync(path.join(cleanWs, ".vct")), false);
+    assert.equal(fs.existsSync(pointerFile), false);
 
-    // Second unchanged invocation returns {}
-    const second = await handlePreInvocation(payload, { env: isolatedEnv });
-    assert.deepEqual(second, {});
-
-    // Delta 1: Brand configured
-    store.setBrandSystem(worktree, BRAND_TEMPLATES.creator, { writeFiles: true });
-    const brandDelta = await handlePreInvocation(payload, { env: isolatedEnv });
-    assert.equal(brandDelta.injectSteps.length, 1);
-    const brandMsg = brandDelta.injectSteps[0].systemMessage.systemMessage;
-    assert.equal(brandMsg.includes("[video-creation-toolkit update]"), true);
-    assert.equal(brandMsg.includes("Brand updated: Creator Talking-Head (1920x1080 @ 30fps, 16:9)"), true);
-    assert.deepEqual(await handlePreInvocation(payload, { env: isolatedEnv }), {});
-
-    // Delta 2: Learned rule added
-    store.addLearnedRule({
-      scope: "project",
-      worktree,
-      category: "captions",
-      ruleText: "Use max 4 words per caption line."
-    });
-    const ruleDelta = await handlePreInvocation(payload, { env: isolatedEnv });
-    const ruleMsg = ruleDelta.injectSteps[0].systemMessage.systemMessage;
-    assert.equal(ruleMsg.includes("Learned rules: 1 (was 0)"), true);
-    assert.deepEqual(await handlePreInvocation(payload, { env: isolatedEnv }), {});
-
-    // Delta 3: runtime_cache updated (verified via real subprocess invocation too)
-    seedRuntimeCache(store, ["node", "ffmpeg", "blender"], []);
-    const subRes = await runHookSubprocess("hooks/pre-invocation.js", {
-      cwd: worktree,
-      isolatedEnv,
-      stdinText: JSON.stringify(payload)
-    });
-    assert.equal(subRes.code, 0);
-    const parsedSub = JSON.parse(subRes.stdout.trim());
-    const rtMsg = parsedSub.injectSteps[0].systemMessage.systemMessage;
-    assert.equal(rtMsg.includes("Runtimes updated: node, ffmpeg, blender"), true);
-    assert.deepEqual(await handlePreInvocation(payload, { env: isolatedEnv }), {});
-
-    // Negative path: corrupted snapshot JSON self-heals cleanly without throwing
-    store.setMeta("vct_session_snapshot:conv-root-1", "{corrupt-json");
-    assert.deepEqual(await handlePreInvocation(payload, { env: isolatedEnv }), {});
-    assert.equal(JSON.parse(store.getMeta("vct_session_snapshot:conv-root-1")).rulesCount, 1);
-  });
+    // vct_render smoke test check must still not create .vct/vct.db implicitly
+    const smokeRes = await handlePreToolUse({ cwd: cleanWs, conversationId: "non-vct", toolCall: { name: "vct_render", args: { previewSeconds: 5, entry: "a.html", outPath: "o.mp4" } } }, { env });
+    assert.deepEqual(smokeRes, { decision: "allow" });
+    assert.equal(fs.existsSync(path.join(cleanWs, ".vct", "vct.db")), false);
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
 });
 
 test("hook-utils - parseHookPayload, resolveSharedSessionId, extractHookCwd, and workspace pointer isolation", async () => {
@@ -476,11 +362,7 @@ test("hook-utils - parseHookPayload, resolveSharedSessionId, extractHookCwd, and
 
     assert.equal(openHookStore(REPO_ROOT, env), null);
     assert.equal(openHookStore(path.join(REPO_ROOT, "sidecars", "studio"), env), null);
-
-    const ssPlugin = await handleSessionStart({ cwd: path.join(REPO_ROOT, "sidecars", "studio"), conversationId: "plugin-sess" }, { doctorRunner: async () => { throw new Error("skip probe"); }, env });
-    assert.equal(ssPlugin.injectSteps.length, 1);
     assert.equal(fs.existsSync(path.join(REPO_ROOT, "sidecars", "studio", ".vct")), false);
-    assert.deepEqual(await handlePreInvocation({ cwd: REPO_ROOT, conversationId: "plugin-sess" }, { env }), {});
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }

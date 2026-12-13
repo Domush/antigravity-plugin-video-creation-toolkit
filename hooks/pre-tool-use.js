@@ -324,10 +324,11 @@ function inspectWriteFileCall(args, cwd) {
   return null;
 }
 
-function inspectVctRenderCall(args, cwd, env) {
+function inspectVctRenderCall(args, cwd, sessionId, env) {
   const projectDir = typeof args.projectDir === "string" && args.projectDir.trim()
     ? path.resolve(cwd, args.projectDir.trim())
     : path.resolve(cwd);
+  recordActiveWorkspace(projectDir, sessionId, env);
 
   // Guard in-place overwrite via outPath matching entry or inputs
   const outPath = typeof args.outPath === "string" && args.outPath.trim() ? args.outPath.trim() : "";
@@ -427,7 +428,6 @@ export async function handlePreToolUse(payload = {}, { env = process.env } = {})
   const args = toolCall.args && typeof toolCall.args === "object" ? toolCall.args : {};
   const cwd = extractHookCwd(payload, env);
   const sessionId = resolveSharedSessionId(payload, env);
-  recordActiveWorkspace(cwd, sessionId, env);
 
   if (toolName === "run_command") {
     const commandLine = String(args.CommandLine || args.commandLine || args.command || "");
@@ -453,7 +453,7 @@ export async function handlePreToolUse(payload = {}, { env = process.env } = {})
   }
 
   if (isVctRenderToolName(toolName)) {
-    const renderErr = inspectVctRenderCall(args, cwd, env);
+    const renderErr = inspectVctRenderCall(args, cwd, sessionId, env);
     if (renderErr) {
       return { decision: "deny", reason: renderErr };
     }

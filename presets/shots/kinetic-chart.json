@@ -2,12 +2,24 @@
   "id": "kinetic-chart",
   "category": "shot",
   "name": "Kinetic Data & Metric Chart",
-  "sourceFamily": "video-shotcraft",
-  "engine": "remotion",
-  "compatibleEngines": ["remotion", "hyperframes", "p5", "template"],
-  "tags": ["data", "chart", "metrics", "growth", "saas", "explainer"],
-  "defaultDurationSec": 4.0,
-  "aspectRatios": ["16:9", "9:16"],
+  "sourceFamily": "hyperframes-motion",
+  "engine": "hyperframes",
+  "compatibleEngines": [
+    "hyperframes"
+  ],
+  "tags": [
+    "data",
+    "chart",
+    "metrics",
+    "growth",
+    "saas",
+    "explainer"
+  ],
+  "defaultDurationSec": 4,
+  "aspectRatios": [
+    "16:9",
+    "9:16"
+  ],
   "summary": "Animated bar, line, or KPI counter chart with callout badge on the peak milestone.",
   "parameters": {
     "staggerFrames": 4,
@@ -15,6 +27,9 @@
     "gridOpacity": 0.16,
     "showPeakCallout": true
   },
-  "inputs": ["dataSeries", "brandTokens"],
+  "inputs": [
+    "dataSeries",
+    "brandTokens"
+  ],
   "notes": "Format numeric counters with tabular-nums and limit visible series to 3 for instant legibility."
 }

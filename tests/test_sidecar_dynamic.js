@@ -118,14 +118,15 @@ test("startStudioServer - dynamic fallback workspace resolution, workspaceMissin
     assert.equal((await pluginWsRes.json()).workspaceMissing, true);
     assert.equal(fs.existsSync(studioVctDir), false);
 
-    // 5. Updating VCT_ACTIVE_WORKSPACE_FILE dynamically switches fallback workspace without restarting server
+    // 5. Updating VCT_ACTIVE_WORKSPACE_FILE dynamically switches fallback workspace without creating .vct/vct.db implicitly
     fs.writeFileSync(pointerFile, JSON.stringify({ workspaceRoot: workspaceB }), "utf8");
     const activeRes = await fetch(`${serverHandle.url}/api/state`);
     assert.equal(activeRes.status, 200);
     const activeJson = await activeRes.json();
     assert.equal(activeJson.workspaceMissing, false);
     assert.equal(activeJson.workspace.path, path.resolve(workspaceB));
-    assert.equal(fs.existsSync(path.join(workspaceB, ".vct", "vct.db")), true);
+    assert.equal(activeJson.workspace.hasVctDir, false);
+    assert.equal(fs.existsSync(path.join(workspaceB, ".vct", "vct.db")), false);
   } finally {
     process.chdir(origCwd);
     if (serverHandle) await serverHandle.close();
