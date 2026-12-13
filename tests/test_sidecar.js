@@ -374,11 +374,12 @@ test("startStudioServer - standalone routes, error paths, and store cleanup on l
     const fullMp4 = await fetch(mediaMp4Url);
     assert.equal(fullMp4.status, 200);
     assert.equal(fullMp4.headers.get("accept-ranges"), "bytes");
-    assert.equal(fullMp4.headers.get("cache-control"), "no-cache");
+    assert.equal(fullMp4.headers.get("vary"), "Range");
+    assert.equal(fullMp4.headers.get("cache-control"), "no-store");
     assert.equal(fullMp4.headers.get("content-type"), "video/mp4");
     assert.deepEqual(Buffer.from(await fullMp4.arrayBuffer()), mp4Bytes);
 
-    // Multi-MB video open-ended Range: bytes=0- returns bounded 2MB window + cacheable versioned header
+    // Multi-MB video open-ended Range: bytes=0- returns bounded 2MB window with Vary: Range + no-store; query ?range= caches
     const bigMp4Path = path.join(vctDir, "renders", "large.mp4");
     fs.writeFileSync(bigMp4Path, Buffer.alloc(3 * 1024 * 1024, 0x41));
     const bigRangeRes = await fetch(`${serverHandle.url}/api/media?path=${encodeURIComponent("renders/large.mp4")}&v=123-3145728`, {
@@ -386,8 +387,14 @@ test("startStudioServer - standalone routes, error paths, and store cleanup on l
     });
     assert.equal(bigRangeRes.status, 206);
     assert.equal(bigRangeRes.headers.get("content-range"), `bytes 0-${2 * 1024 * 1024 - 1}/${3 * 1024 * 1024}`);
-    assert.equal(bigRangeRes.headers.get("cache-control"), "private, max-age=300");
+    assert.equal(bigRangeRes.headers.get("vary"), "Range");
+    assert.equal(bigRangeRes.headers.get("cache-control"), "no-store");
     assert.equal((await bigRangeRes.arrayBuffer()).byteLength, 2 * 1024 * 1024);
+
+    const queryRangeRes = await fetch(`${serverHandle.url}/api/media?path=${encodeURIComponent("renders/large.mp4")}&v=123-3145728&range=${encodeURIComponent("bytes=0-1023")}`);
+    assert.equal(queryRangeRes.status, 206);
+    assert.equal(queryRangeRes.headers.get("cache-control"), "private, max-age=300");
+    assert.equal((await queryRangeRes.arrayBuffer()).byteLength, 1024);
 
     const headFull = await fetch(mediaMp4Url, { method: "HEAD" });
     assert.equal(headFull.status, 200);

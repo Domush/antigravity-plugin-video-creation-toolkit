@@ -501,3 +501,80 @@ test("media-loader.js - HTTP stream error on video falls back to chunked Blob st
     loader.destroy();
   }
 });
+
+test("media-loader.js - Sidecar bridge uses chunked ?range= Blob loading for video/audio even over HTTP and recovers from premature ended", async () => {
+  const { sandbox } = createMediaLoaderSandbox({ blobMode: false });
+  sandbox.window.sidecar = { fetch: async () => ({}) };
+  const { createMediaLoader } = sandbox.window.VctStudioMediaLoader;
+
+  let sidecarChunks = 0;
+  const sidecarLoader = createMediaLoader({
+    apiFetch: async (url) => {
+      if (url.includes("range=bytes%3D")) sidecarChunks += 1;
+      return {
+        ok: true,
+        status: 206,
+        headers: new Map([["content-type", "video/mp4"], ["content-range", "bytes 0-3/4"]]),
+        arrayBuffer: async () => new Uint8Array(4).buffer
+      };
+    },
+    buildMediaSrc: (u) => u
+  });
+
+  const videoEl = {
+    tagName: "VIDEO",
+    dataset: {},
+    attributes: new Map(),
+    src: "",
+    getAttribute(k) { return k === "src" ? (this.src || null) : (this.attributes.get(k) ?? null); },
+    removeAttribute(k) { this.attributes.delete(k); if (k === "src") this.src = ""; },
+    addEventListener() {},
+    removeEventListener() {},
+    load() {}
+  };
+  sidecarLoader.bindMediaSource(videoEl, "/api/media?path=renders%2Fout.mp4&v=1-4", { autoplay: false });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(sidecarChunks, 1);
+  assert.match(videoEl.src, /^blob:vct\/\d+\?size=4$/);
+  sidecarLoader.destroy();
+
+  // Without window.sidecar, premature 'ended' at 7s triggers chunked Blob failover cleanly
+  const { sandbox: httpSb } = createMediaLoaderSandbox({ blobMode: false });
+  const listeners = new Map();
+  let endedRecoveryChunks = 0;
+  const httpLoader = httpSb.window.VctStudioMediaLoader.createMediaLoader({
+    apiFetch: async () => {
+      endedRecoveryChunks += 1;
+      return {
+        ok: true,
+        status: 206,
+        headers: new Map([["content-type", "video/mp4"], ["content-range", "bytes 0-3/4"]]),
+        arrayBuffer: async () => new Uint8Array(4).buffer
+      };
+    },
+    buildMediaSrc: (u) => u
+  });
+  const httpVideo = {
+    tagName: "VIDEO",
+    dataset: {},
+    attributes: new Map(),
+    src: "",
+    currentTime: 7.0,
+    duration: 56.5,
+    paused: false,
+    ended: true,
+    readyState: 2,
+    getAttribute(k) { return k === "src" ? (this.src || null) : (this.attributes.get(k) ?? null); },
+    removeAttribute(k) { this.attributes.delete(k); if (k === "src") this.src = ""; },
+    addEventListener(ev, fn) { if (!listeners.has(ev)) listeners.set(ev, new Set()); listeners.get(ev).add(fn); },
+    removeEventListener(ev, fn) { listeners.get(ev)?.delete(fn); },
+    async play() {},
+    load() {}
+  };
+  httpLoader.bindMediaSource(httpVideo, "/api/media?path=renders%2Fout.mp4&v=1-4", { autoplay: false });
+  for (const fn of Array.from(listeners.get("ended") || [])) fn();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(endedRecoveryChunks, 1);
+  assert.match(httpVideo.src, /^blob:vct\/\d+\?size=4$/);
+  httpLoader.destroy();
+});

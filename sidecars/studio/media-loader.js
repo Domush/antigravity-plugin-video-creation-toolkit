@@ -6,6 +6,10 @@
     return typeof window !== "undefined" && window.location?.protocol === "blob:";
   }
 
+  function defaultIsSidecarStreamMode() {
+    return typeof window !== "undefined" && typeof window.sidecar?.fetch === "function";
+  }
+
   function parseContentRangeHeader(headerValue) {
     if (typeof headerValue !== "string") return null;
     const match = /^bytes\s+(\d+)-(\d+)\/(\d+)$/i.exec(headerValue.trim());
@@ -79,7 +83,12 @@
     host.append(badge);
   }
 
-  function createMediaLoader({ apiFetch, buildMediaSrc, isBlobMode = defaultIsBlobMode } = {}) {
+  function createMediaLoader({
+    apiFetch,
+    buildMediaSrc,
+    isBlobMode = defaultIsBlobMode,
+    isSidecarStreamMode = defaultIsSidecarStreamMode
+  } = {}) {
     if (typeof apiFetch !== "function") throw new TypeError("createMediaLoader requires an apiFetch function");
     if (typeof buildMediaSrc !== "function") throw new TypeError("createMediaLoader requires a buildMediaSrc function");
 
@@ -391,7 +400,12 @@
         waiting: scheduleStallCheck,
         playing: clearTimer,
         timeupdate: clearTimer,
-        ended: clearTimer,
+        ended: () => {
+          clearTimer();
+          const dur = Number(mediaEl.duration);
+          const cur = Number(mediaEl.currentTime || 0);
+          if (Number.isFinite(dur) && dur > 1.5 && cur < dur - 0.75) triggerBlobFallback();
+        },
         pause: clearTimer
       };
       mediaEl._vctPlaybackHandlers = handlers;
@@ -424,9 +438,10 @@
 
       const tag = String(mediaEl.tagName || "").toUpperCase();
       const kind = tag === "VIDEO" ? "video" : tag === "AUDIO" ? "audio" : "image";
+      const isStreamKind = kind === "video" || kind === "audio";
 
-      if (!isBlobMode()) {
-        if (kind === "video" || kind === "audio") bindChunkedBlobFallback(mediaEl, fullSrc, mediaUrl, kind, opts);
+      if (!isBlobMode() && !(isStreamKind && isSidecarStreamMode())) {
+        if (isStreamKind) bindChunkedBlobFallback(mediaEl, fullSrc, mediaUrl, kind, opts);
         else attachElementErrorListener(mediaEl, fullSrc, mediaUrl, opts);
         releaseElementUrl(mediaEl);
         mediaEl.src = fullSrc;
@@ -441,30 +456,23 @@
         mediaUrl,
         kind,
         opts,
-        fetcher: (_epoch, signal) => resolveMediaObjectUrl(fullSrc, { kind, signal })
+        fetcher: (epoch, signal) =>
+          (isBlobMode() ? resolveMediaObjectUrl(fullSrc, { kind, signal }) : fetchChunkedBlobUrl(fullSrc, epoch, signal))
       });
     }
 
     function invalidateCache() {
       cacheEpoch += 1;
       for (const controller of activeControllers) {
-        try {
-          controller.abort();
-        } catch {
-          // Ignore abort errors
-        }
+        try { controller.abort(); } catch { /* Ignore abort errors */ }
       }
       activeControllers.clear();
       elementControllers.clear();
-
       for (const entry of imageBlobCache.values()) {
         if (entry?.objUrl) revokeUrlSafe(entry.objUrl);
       }
       imageBlobCache.clear();
-
-      for (const objUrl of activeElementUrls.values()) {
-        revokeUrlSafe(objUrl);
-      }
+      for (const objUrl of activeElementUrls.values()) revokeUrlSafe(objUrl);
       activeElementUrls.clear();
     }
 
@@ -473,19 +481,8 @@
       invalidateCache();
     }
 
-    return {
-      resolveMediaObjectUrl,
-      bindMediaSource,
-      releaseMediaSource,
-      releaseElementUrl,
-      invalidateCache,
-      destroy
-    };
+    return { resolveMediaObjectUrl, bindMediaSource, releaseMediaSource, releaseElementUrl, invalidateCache, destroy };
   }
 
-  window.VctStudioMediaLoader = {
-    createMediaLoader,
-    CHUNK_SIZE_BYTES,
-    MAX_IMAGE_CACHE_ENTRIES
-  };
+  window.VctStudioMediaLoader = { createMediaLoader, CHUNK_SIZE_BYTES, MAX_IMAGE_CACHE_ENTRIES };
 })();
