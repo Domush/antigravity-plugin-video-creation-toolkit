@@ -2,6 +2,11 @@
 
 All notable changes to `antigravity-plugin-video-creation-toolkit` will be documented in this file.
 
+## [1.1.0] - 2026-12-13
+
+### Added
+- **Interactive Target Audience Profiles:** Brand onboarding, script authoring, script checks, and Studio overview cards now prompt for and track your intended viewer depth (**General Public**, **End-Users** by default, **Technical**, or **Experts**), automatically checking non-technical scripts for dense jargon and acronyms so spoken narration and on-screen graphics stay clear and approachable.
+
 ## [1.0.0] - 2026-12-13
 
 ### Changed

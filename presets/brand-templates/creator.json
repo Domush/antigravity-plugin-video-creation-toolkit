@@ -36,7 +36,7 @@
     "tone": "conversational",
     "style": "storytelling",
     "detailLevel": "balanced",
-    "targetAudience": "Creators, developers, and curious learners",
+    "targetAudience": "end-users",
     "targetWpm": 150,
     "hookStyle": "contrarian-claim",
     "instructions": "Open with immediate stakes, use natural contractions, vary sentence length, and ground technical terms in concrete examples.",

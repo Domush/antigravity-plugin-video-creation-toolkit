@@ -85,8 +85,8 @@ Video Creation Toolkit organizes the workflows, skills, and open-source tools fr
 | Capability | Status | What It Does |
 | :--- | :---: | :--- |
 | **Environment Diagnostics** | Live | Checks installed media tools, Python packages, browsers, and 3D software readiness for your workspace. |
-| **Brand Design System** | Live | Creates, loads, or updates your project's visual identity, script tone and pacing rules, and voiceover profile from starter templates or reference videos. |
-| **Script Authoring** | Live | Structures spoken scripts into timed segments with visual cues, brand-specific and anti-cliché quality checks, per-segment editing, and direct storyboard conversion. |
+| **Brand Design System** | Live | Creates, loads, or updates your project's visual identity, target audience depth (General Public, End-Users by default, Technical, or Experts), script tone and pacing rules, and voiceover profile from starter templates or reference videos. |
+| **Script Authoring** | Live | Structures spoken scripts into timed segments with visual cues, audience-appropriate clarity checks and anti-cliché quality linting, per-segment editing, and direct storyboard conversion. |
 | **Local Neural Voiceovers** | Live | Generates local narration powered by **Higgs Audio v3** (`audio.cpp` `v0.9.7`) with automatic Windows/Linux/macOS setup, Vulkan/Metal GPU or CPU fallback, automatic `Q8_0`/`BF16` model selection based on available VRAM/RAM, a reusable global voice profile library alongside zero-shot voice cloning from a short reference clip and transcript, boundary-safe technical pronunciation hints, pitch-preserving speed control, silence-trimmed segment joining, automatic caption alignment, and shot duration sync. |
 | **Audio Mastering & Tactile SFX** | Live | Balances narration with sidechain-ducked background music, timestamped tactile sound-effect cues (including a built-in procedural SFX pack generator), and two-pass linear EBU R128 loudness normalization. |
 | **Preflight & Smart Thumbnails** | Live | Verifies fonts, assets, duration caps, and script freshness before rendering, and extracts sharp, high-contrast cover frames automatically. |

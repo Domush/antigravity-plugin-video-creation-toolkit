@@ -8,10 +8,15 @@ import { normalizeWorktree } from "../lib/store-schema.js";
 import { createTools } from "../lib/tools.js";
 import { analyzeScript } from "../lib/research.js";
 import {
+  DEFAULT_TARGET_AUDIENCE,
+  TARGET_AUDIENCES,
   buildScriptDocument,
   computeSegmentHash,
   computeSegmentTextHash,
+  detectAudienceJargon,
+  lintScriptQuality,
   markSegmentStale,
+  normalizeTargetAudience,
   scriptToStoryboardShots
 } from "../lib/script.js";
 
@@ -376,4 +381,60 @@ test("lib/script.js and lib/research.js - hashing, stale retention, and forbidde
   assert.deepEqual(boundaryAnalysis.forbiddenPhrasesFound, ["art"]);
   assert.throws(() => analyzeScript("Valid words.", { forbiddenPhrases: "not-an-array" }), { name: "TypeError", message: /forbiddenPhrases to be an array of strings/ });
   assert.throws(() => scriptToStoryboardShots({ segments: [] }), { name: "TypeError", message: /non-empty segments array/ });
+});
+
+test("targetAudience normalization and audience-calibrated jargon warnings across linter and analyzeScript", () => {
+  assert.equal(DEFAULT_TARGET_AUDIENCE, "end-users");
+  assert.deepEqual(TARGET_AUDIENCES, ["general-public", "end-users", "technical", "experts"]);
+  assert.equal(normalizeTargetAudience("General public"), "general-public");
+  assert.equal(normalizeTargetAudience("End Users"), "end-users");
+  assert.equal(normalizeTargetAudience("TECHNICAL"), "technical");
+  assert.equal(normalizeTargetAudience("Experts"), "experts");
+  assert.equal(normalizeTargetAudience(undefined), "end-users");
+  assert.throws(() => normalizeTargetAudience("alien-audience"), { name: "TypeError", message: /Invalid targetAudience/ });
+
+  const jargonText = "Our fast C99 hook clamps CLI payloads using SQLite FTS5 and BM25 without external deps.";
+  assert.ok(detectAudienceJargon(jargonText, "end-users").length >= 4);
+  assert.ok(detectAudienceJargon("It formats JSON via API.", "general-public").includes("api"));
+  assert.deepEqual(detectAudienceJargon(jargonText, "technical"), []);
+  assert.deepEqual(detectAudienceJargon(jargonText, "experts"), []);
+
+  const endUserCheck = analyzeScript(jargonText, { targetAudience: "end-users" });
+  assert.equal(endUserCheck.targetAudience, "end-users");
+  assert.ok(endUserCheck.jargonFound.includes("c99"));
+  assert.ok(endUserCheck.warnings.some((w) => w.includes('target audience "End-Users"')));
+
+  const expertCheck = analyzeScript(jargonText, { targetAudience: "experts" });
+  assert.equal(expertCheck.targetAudience, "experts");
+  assert.deepEqual(expertCheck.jargonFound, []);
+
+  const lintEndUser = lintScriptQuality([{ id: "s1", text: jargonText }], { targetAudience: "end-users" });
+  assert.ok(lintEndUser.warnings.some((w) => w.code === "excessive_jargon"));
+  const lintExpert = lintScriptQuality([{ id: "s1", text: jargonText }], { targetAudience: "experts" });
+  assert.equal(lintExpert.warnings.some((w) => w.code === "excessive_jargon"), false);
+
+  const ctx = createScriptEnv("vct-script-audience-");
+  return (async () => {
+    try {
+      await ctx.tools.vct_brand({ action: "init", templateId: "creator", targetAudience: "general-public" });
+      const gotBefore = await ctx.tools.vct_script({ action: "get" });
+      assert.equal(gotBefore.targetAudience, "general-public");
+      assert.equal(gotBefore.audienceProfile.label, "General Public");
+
+      const saved = await ctx.tools.vct_script({
+        action: "save",
+        title: "Public Launch",
+        segments: [{ title: "Hook", text: "You don't need JSON or an API to save hours each week." }]
+      });
+      assert.equal(saved.script.targetAudience, "general-public");
+      assert.ok(saved.analysis.warnings.some((w) => w.includes("General Public")));
+
+      await ctx.tools.vct_brand({ action: "set", targetAudience: "technical" });
+      const brandAfter = await ctx.tools.vct_brand({ action: "get" });
+      assert.equal(brandAfter.brand.script.targetAudience, "technical");
+      assert.throws(() => normalizeTargetAudience(123), TypeError);
+    } finally {
+      ctx.cleanup();
+    }
+  })();
 });

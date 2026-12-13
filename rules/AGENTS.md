@@ -3,12 +3,12 @@
 When `video-creation-toolkit` is active, agents MUST enforce these production gates across the **Script -> Voiceover -> Storyboard -> Smoke Test -> Render** pipeline:
 
 1. **Brand-First Gate:**
-   - Never guess colors, fonts, caption placement, aspect ratio, script tone/WPM, voiceover model, or SFX levels.
+   - Never guess colors, fonts, caption placement, aspect ratio, target audience depth, script tone/WPM, voiceover model, or SFX levels.
    - Check the workspace brand system via `vct_brand(action: "get")` before styling, scripting, synthesizing voiceovers, or rendering.
-   - If `.vct/brand-design-system.json` is missing, run an interactive 2-round `ask_question` discovery (`brand-griller`) or clone 1–3 reference videos via `vct_brand(action: "clone_style")`, then save via `vct_brand(action: "init" | "set")`.
+   - If `.vct/brand-design-system.json` is missing or lacks an explicit target audience selection, prompt the user via `ask_question` (`brand-griller`) for **Target Audience** (`End-Users (Default — plain everyday language, minimal technical jargon)`, `General Public`, `Technical`, or `Experts`) before saving via `vct_brand(action: "init" | "set")` or authoring scripts.
 
 2. **Script & Voiceover Gate:**
-   - Author structured spoken segments via `vct_script(action: "save" | "patch_segment")` before synthesizing narration, respecting `brand.script` (`targetWpm`, `forbiddenPhrases`, `instructions`) and learned script rules.
+   - Author structured spoken segments via `vct_script(action: "save" | "patch_segment")` before synthesizing narration, respecting `brand.script` (`targetAudience`, `targetWpm`, `forbiddenPhrases`, `instructions`) and learned script rules. When `targetAudience` is `end-users` (default) or `general-public`, write both spoken copy and visual card labels in plain everyday English with very limited technical jargon.
    - For zero-shot voice cloning in `vct_brand` or `vct_voiceover`, always pair `referenceAudio` (`.wav`) with its verbatim `referenceText` transcript.
    - Synthesize narration via `vct_voiceover` (Higgs Audio v3 via `audio.cpp`, `quantization: "auto" | "q8_0" | "bf16"`) so Whisper caption alignment and storyboard `durationSec` sync complete before rendering.
 
@@ -38,5 +38,5 @@ When `video-creation-toolkit` is active, agents MUST enforce these production ga
 
 10. **Anti-Slop Craft Standard:**
    - **Audio:** Keep neural TTS `speed: 1.0` (control pacing via `targetWpm` and per-segment `pauseAfterMs`, never `atempo` shimmer). Trim dead air, master mixes with `sidechaincompress` music ducking + two-pass linear `loudnorm` (`-14 LUFS` Shorts / `-16 LUFS` long-form), and prefer subtle tactile foley (`lib/sfx-synth.js`) over loud stock whooshes.
-   - **Copy:** Lint narration with `lintScriptQuality()`—ban AI buzzword clichés, generic filler intros, and raw URLs/markdown in spoken text; require natural contractions and varied sentence rhythm.
+   - **Copy:** Lint narration with `lintScriptQuality()` and `analyzeScript()` against the selected `targetAudience` (`general-public`, `end-users` default, `technical`, `experts`)—ban AI buzzword clichés, generic filler intros, and raw URLs/markdown in spoken text; enforce plain everyday language when targeting `general-public` or `end-users`; require natural contractions and varied sentence rhythm.
    - **Visuals & Motion:** Avoid purple-cyan radial glows, heavy glassmorphism blur, linear UI transitions, and bouncy rainbow captions. Use matte surface hierarchy or print-paper editorial palettes, `window.__VCT__.ease` physical curves, `tabular-nums` for counters, real domain artifacts, and `--safe-zone` / `--check-layout` QA before final render.

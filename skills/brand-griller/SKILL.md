@@ -28,9 +28,14 @@ Lock a deterministic visual and audio design system before choosing colors, font
 
 3. **Path B — Interactive 2-Round `ask_question` Brand Interview (Visual/Audio-First):**
    When building a brand from scratch, pair creative choices with concrete **visual/audio previews** (render temporary swatch/typography/caption comparison cards under `.vct/previews/*.html` or `.vct/media-review.json` in the Studio sidebar alongside `ask_question`—never ask abstract text-only design questions) across **two focused rounds**:
-   - **Round 1 — Format, Aesthetic, Script Tone & Engine:**
+   - **Round 1 — Target Audience, Format, Aesthetic, Script Tone & Engine:**
+     - **Target Audience (`targetAudience`):** Always confirm with `ask_question` before finalizing brand/script tone (default: `end-users`):
+       - `(Recommended) End-Users` (`"end-users"`) — Plain, everyday language focused on practical benefits with very limited technical jargon.
+       - `General Public` (`"general-public"`) — Broad everyday viewers; zero technical jargon or acronyms, relatable analogies.
+       - `Technical` (`"technical"`) — Practical practitioners and builders comfortable with workflows and standard engineering terms.
+       - `Experts` (`"experts"`) — Specialist audience welcoming deep internals, architecture trade-offs, and technical precision.
      - Target aspect ratio & frame rate (`16:9 @ 30fps`, `16:9 @ 60fps`, `9:16 @ 30/60fps`, `1:1` / `4:5`).
-     - Base template & tone (`creator`, `tech-promo`, `documentary`, `shorts-vertical`, `neutral`).
+     - Base template & tone (`creator`, `tech-promo`, `documentary`, `shorts-vertical`, `dev-technical`, `neutral`).
      - Primary visual medium (talking-head + overlays, SaaS UI promo, hand-painted 2D, 3D/CGI, or retro pixel VFX).
      - Script direction (`script`): `tone` (`conversational`, `authoritative`, `energetic`, `documentary`), `style` (`storytelling`, `direct-tutorial`, `listicle`, `problem-agitate-solve`), `detailLevel` (`concise`, `balanced`, `deep-dive`), `targetAudience`, `targetWpm` (`60–300`, default `150`), `hookStyle`, custom `instructions`, and `forbiddenPhrases` (keep anti-slop buzzword bans active unless the user overrides them).
    - **Round 2 — Typography, Palette, Captions, Pacing & Voiceover:**

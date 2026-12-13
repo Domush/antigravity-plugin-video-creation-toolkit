@@ -1,7 +1,7 @@
 {
   "name": "antigravity-plugin-video-creation-toolkit",
   "displayName": "Video Creation Toolkit: A plugin for Google Antigravity App",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Unified AI video creation toolkit for Google Antigravity App: YouTube research, interactive brand design systems, brand-aware script authoring, local neural voiceovers, Whisper rough cuts, HyperFrames motion graphics, Blender 3D, FFmpeg mastering, and librosa beat sync.",
   "type": "module",
   "license": "MIT",

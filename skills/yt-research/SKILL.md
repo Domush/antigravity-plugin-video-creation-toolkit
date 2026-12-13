@@ -53,13 +53,15 @@ Pull timestamped captions and full spoken text without downloading full video fi
   - **Open loop:** Confirm a clear payoff promise before the 15-second mark.
 
 ### 4. Spoken Script Lint (`mode: "script_check"`)
-Check pacing, estimated runtime, sentence length, and AI-slop clichés on a draft script (`scriptPath` or inline `text`):
+Check pacing, estimated runtime, sentence length, target-audience jargon fit, and AI-slop clichés on a draft script (`scriptPath` or inline `text`):
 ```json
 {
   "mode": "script_check",
-  "scriptPath": "scripts/draft.md"
+  "scriptPath": "scripts/draft.md",
+  "targetAudience": "end-users"
 }
 ```
+- Flag technical jargon and acronyms when targeting `"general-public"` or `"end-users"` so copy stays accessible in plain everyday language.
 - Flag sentences over ~25 words for split/rewrite so spoken delivery breathes cleanly.
 - Remove flagged cliché phrases (`clichesFound`) and verify estimated spoken duration (`~150 WPM`) matches target video length.
 - Present a concise research brief (outliers, hook teardown, pacing recommendations) rather than dumping raw transcript arrays into chat.

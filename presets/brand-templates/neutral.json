@@ -36,7 +36,7 @@
     "tone": "clear",
     "style": "direct-tutorial",
     "detailLevel": "balanced",
-    "targetAudience": "General audience",
+    "targetAudience": "end-users",
     "targetWpm": 150,
     "hookStyle": "direct-promise",
     "instructions": "Be concise, factual, and conversational with clear step-by-step phrasing and zero filler intros.",

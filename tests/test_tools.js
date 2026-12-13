@@ -428,3 +428,29 @@ test("createTools multiWorkspace - relative projectDir, PLUGIN_ROOT rejection, a
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
 });
+
+test("vct_brand & vct_research expose targetAudience choices and default cleanly to end-users", async () => {
+  const ctx = createTestToolsEnv("vct-tools-audience-");
+  try {
+    const listed = await ctx.tools.vct_brand({ action: "template_list" });
+    assert.ok(Array.isArray(listed.audiences) && listed.audiences.length === 4);
+    assert.equal(listed.audiences.map((a) => a.id).includes("end-users"), true);
+
+    const initialized = await ctx.tools.vct_brand({ action: "init", templateId: "neutral" });
+    assert.equal(initialized.brand.script.targetAudience, "end-users");
+
+    const scriptCheck = await ctx.tools.vct_research({
+      mode: "script_check",
+      text: "This plugin skips external deps and C99 clamping overhead."
+    });
+    assert.equal(scriptCheck.analysis.targetAudience, "end-users");
+    assert.ok(scriptCheck.analysis.warnings.some((w) => w.includes("End-Users")));
+
+    await assert.rejects(
+      () => ctx.tools.vct_brand({ action: "init", templateId: "neutral", targetAudience: "robots" }),
+      TypeError
+    );
+  } finally {
+    ctx.cleanup();
+  }
+});

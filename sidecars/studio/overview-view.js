@@ -203,6 +203,7 @@
       ["FPS", `${brand.fps || "--"} fps`],
       ["Safe Zones", safe],
       ["Captions", brand.captions?.enabled ? (brand.captions.position || "on") : "off"],
+      ["Audience", brand.script?.targetAudience || "end-users"],
       ["Target WPM", brand.script?.targetWpm ? `${brand.script.targetWpm} wpm` : "--"],
       ["Loudness", brand.voiceover?.targetLufs !== undefined ? `${brand.voiceover.targetLufs} LUFS` : "--"]
     ];

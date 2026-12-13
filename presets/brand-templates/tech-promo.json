@@ -36,7 +36,7 @@
     "tone": "confident",
     "style": "problem-agitate-solve",
     "detailLevel": "concise",
-    "targetAudience": "Product builders, engineers, and technical buyers",
+    "targetAudience": "technical",
     "targetWpm": 160,
     "hookStyle": "pain-point-contrast",
     "instructions": "Lead with a concrete bottleneck, show the real workflow outcome without buzzwords, and close with one clear next step.",
