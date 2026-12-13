@@ -2,6 +2,11 @@
 
 All notable changes to `antigravity-plugin-video-creation-toolkit` will be documented in this file.
 
+## [0.4.2] - 2026-12-12
+
+### Fixed
+- **Voiceover Server Shutdown Event-Loop Stability:** Kept the graceful shutdown escalation timer referenced while awaiting server stop so mocked and background daemon terminations reliably complete instead of allowing Node.js to exit early with a pending Promise.
+
 ## [0.4.1] - 2026-12-12
 
 ### Fixed
