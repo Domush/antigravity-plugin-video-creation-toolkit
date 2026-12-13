@@ -2,6 +2,14 @@
 
 All notable changes to `antigravity-plugin-video-creation-toolkit` will be documented in this file.
 
+## [0.4.3] - 2026-12-13
+
+### Changed
+- **Faster Deterministic Canvas Rendering:** Switched browser frame capture for deterministic HTML canvas rendering to high-quality JPEG by default while preserving targeted PNG verification on quality-assurance sample frames, dramatically reducing full-length video render times.
+
+### Added
+- **Workspace Store & Storyboard Integration Exports:** Exposed workspace storage and storyboard persistence helpers through the toolkit package entry point for external studio-synced production pipelines.
+
 ## [0.4.2] - 2026-12-12
 
 ### Fixed

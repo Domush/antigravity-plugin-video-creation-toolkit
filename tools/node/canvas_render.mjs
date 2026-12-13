@@ -44,6 +44,8 @@ export function printCanvasRenderHelp(stream = process.stdout) {
       "  --browser <path>             Chrome/Edge/Chromium binary path",
       "  --playwright-module <path>   Optional Playwright module entrypoint",
       "  --allow-blank                Allow solid single-color blank frames without failing",
+      "  --image-format <jpeg|png>    Pipe frame encoding format (default: jpeg)",
+      "  --jpeg-quality <1-100>       JPEG capture quality when --image-format=jpeg (default: 94)",
       "  --help, -h                   Show this help text"
     ].join("\n") + "\n"
   );
@@ -116,8 +118,9 @@ const BT709_VIDEO_ARGS = [
   "+faststart"
 ];
 
-export function buildPipeMuxArgs({ fps, outPath, audioPath = null, crf = 18 }) {
-  const args = ["-y", "-f", "image2pipe", "-vcodec", "png", "-framerate", String(fps), "-i", "pipe:0"];
+export function buildPipeMuxArgs({ fps, outPath, audioPath = null, crf = 18, imageFormat = "jpeg" }) {
+  const vcodec = imageFormat === "png" ? "png" : "mjpeg";
+  const args = ["-y", "-f", "image2pipe", "-vcodec", vcodec, "-framerate", String(fps), "-i", "pipe:0"];
   if (audioPath) args.push("-i", audioPath);
   args.push(
     "-c:v",
@@ -173,9 +176,9 @@ function computeQaSampleFrames(totalFrames, fps, dataPayload) {
   return samples;
 }
 
-function spawnFfmpegPipeEncoder({ ffmpegBin, fps, outPath, audioPath }) {
+function spawnFfmpegPipeEncoder({ ffmpegBin, fps, outPath, audioPath, imageFormat = "jpeg" }) {
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
-  const muxArgs = buildPipeMuxArgs({ fps, outPath, audioPath });
+  const muxArgs = buildPipeMuxArgs({ fps, outPath, audioPath, imageFormat });
   const { file, args: execArgs, extraOptions } = resolveExecInvocation(ffmpegBin, muxArgs);
   const proc = spawn(file, execArgs, {
     stdio: ["pipe", "pipe", "pipe"],
@@ -243,6 +246,8 @@ export function parseCanvasRenderArgs(argv) {
       browser: { type: "string", default: "" },
       "playwright-module": { type: "string", default: "" },
       "allow-blank": { type: "boolean", default: false },
+      "image-format": { type: "string", default: "jpeg" },
+      "jpeg-quality": { type: "string", default: "94" },
       help: { type: "boolean", short: "h", default: false }
     },
     strict: true
@@ -284,6 +289,11 @@ export function parseCanvasRenderArgs(argv) {
   }
 
   const safeZone = parseSafeZoneArg(values["safe-zone"]) || dataPayload?.brand?.safeZones || null;
+  const rawFormat = String(values["image-format"] || "jpeg").trim().toLowerCase();
+  if (rawFormat !== "jpeg" && rawFormat !== "png") {
+    throw new TypeError(`Invalid --image-format "${values["image-format"]}". Expected "jpeg" or "png".`);
+  }
+  const jpegQuality = Math.max(1, Math.min(100, Math.round(Number(values["jpeg-quality"] ?? 94) || 94)));
 
   return {
     help: false,
@@ -303,7 +313,9 @@ export function parseCanvasRenderArgs(argv) {
     ffmpegBin: values.ffmpeg,
     browserBin: values.browser.trim(),
     playwrightModule: values["playwright-module"].trim(),
-    allowBlank: Boolean(values["allow-blank"])
+    allowBlank: Boolean(values["allow-blank"]),
+    imageFormat: rawFormat,
+    jpegQuality
   };
 }
 
@@ -326,13 +338,15 @@ export async function runCanvasRender(opts) {
       ffmpegBin: opts.ffmpegBin,
       fps: opts.fps,
       outPath: opts.outPath,
-      audioPath: opts.audioPath
+      audioPath: opts.audioPath,
+      imageFormat: opts.imageFormat
     });
 
-    const onFrameCaptured = async (frame, pngBuf, evalLayoutFn) => {
+    const onFrameCaptured = async (frame, frameBuf, capturePngSampleFn, evalLayoutFn) => {
       if (qaSampleFrames.has(frame)) {
         if (!opts.allowBlank) {
-          assertNonBlankPng(pngBuf, { allowBlank: false, label: `Scene QA sample frame #${frame + 1}` });
+          const pngSample = opts.imageFormat === "png" ? frameBuf : await capturePngSampleFn();
+          assertNonBlankPng(pngSample, { allowBlank: false, label: `Scene QA sample frame #${frame + 1}` });
         }
         if (opts.checkLayout && typeof evalLayoutFn === "function") {
           const probe = await evalLayoutFn();
@@ -341,7 +355,7 @@ export async function runCanvasRender(opts) {
           }
         }
       }
-      await encoder.writeFrame(pngBuf);
+      await encoder.writeFrame(frameBuf);
     };
 
     const hasPw = Boolean(opts.playwrightModule && fs.existsSync(opts.playwrightModule));
@@ -364,6 +378,7 @@ export async function runCanvasRender(opts) {
         await page.evaluate(() => document.fonts?.ready);
         assertNoBrowserErrors(browserErrors, "Canvas scene JS error");
 
+        const shotOpts = opts.imageFormat === "png" ? { type: "png" } : { type: "jpeg", quality: opts.jpegQuality };
         for (let frame = 0; frame < opts.totalFrames; frame += 1) {
           const timeSec = frame / opts.fps;
           await page.evaluate(({ f, t, rate }) => window.__VCT_ADVANCE_FRAME(f, t, rate), {
@@ -372,8 +387,13 @@ export async function runCanvasRender(opts) {
             rate: opts.fps
           });
           assertNoBrowserErrors(browserErrors, "Canvas scene JS error");
-          const pngBuf = await page.screenshot({ type: "png" });
-          await onFrameCaptured(frame, pngBuf, () => page.evaluate(buildCanvasLayoutProbeExpression(opts.safeZone)));
+          const frameBuf = await page.screenshot(shotOpts);
+          await onFrameCaptured(
+            frame,
+            frameBuf,
+            () => page.screenshot({ type: "png" }),
+            () => page.evaluate(buildCanvasLayoutProbeExpression(opts.safeZone))
+          );
         }
       } finally {
         await browser.close();
@@ -393,7 +413,6 @@ export async function runCanvasRender(opts) {
         cdp = await createCdpClient(launched.wsUrl);
         await cdp.send("Page.enable");
         await cdp.send("Runtime.enable");
-        await cdp.send("Network.enable");
         const browserErrors = [];
         detach = attachCdpErrorListeners(cdp, browserErrors);
         await cdp.send("Emulation.setDeviceMetricsOverride", {
@@ -412,19 +431,30 @@ export async function runCanvasRender(opts) {
         await evaluateChecked(cdp, "document.fonts ? document.fonts.ready : Promise.resolve()");
         assertNoBrowserErrors(browserErrors, "Canvas scene JS error");
 
+        const cdpShotParams = opts.imageFormat === "png"
+          ? { format: "png" }
+          : { format: "jpeg", quality: opts.jpegQuality, optimizeForSpeed: true };
         for (let frame = 0; frame < opts.totalFrames; frame += 1) {
           const timeSec = frame / opts.fps;
           await evaluateChecked(cdp, `window.__VCT_ADVANCE_FRAME(${frame}, ${timeSec}, ${opts.fps})`);
           assertNoBrowserErrors(browserErrors, "Canvas scene JS error");
-          const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
-          const pngBuf = Buffer.from(shot.data, "base64");
-          await onFrameCaptured(frame, pngBuf, async () => {
-            const res = await cdp.send("Runtime.evaluate", {
-              expression: buildCanvasLayoutProbeExpression(opts.safeZone),
-              returnByValue: true
-            });
-            return res?.result?.value ?? null;
-          });
+          const shot = await cdp.send("Page.captureScreenshot", cdpShotParams);
+          const frameBuf = Buffer.from(shot.data, "base64");
+          await onFrameCaptured(
+            frame,
+            frameBuf,
+            async () => {
+              const pngShot = await cdp.send("Page.captureScreenshot", { format: "png" });
+              return Buffer.from(pngShot.data, "base64");
+            },
+            async () => {
+              const res = await cdp.send("Runtime.evaluate", {
+                expression: buildCanvasLayoutProbeExpression(opts.safeZone),
+                returnByValue: true
+              });
+              return res?.result?.value ?? null;
+            }
+          );
         }
       } finally {
         if (detach) detach();
