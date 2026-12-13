@@ -463,7 +463,7 @@ test("detectTtsHardware - DI-mocked win32/linux/darwin probing, software GPU fil
     env: {},
     totalMemFn: () => 16 * GIB,
     cliBinPath: "/opt/missing/audiocpp_cli",
-    fileExists: (p) => ["/usr/lib/x86_64-linux-gnu/libvulkan.so.1", "/sys/class/drm", path.join("/sys/class/drm", "card0", "device", "mem_info_vram_total")].includes(p),
+    fileExists: (p) => ["/usr/lib/x86_64-linux-gnu/libvulkan.so.1", "/sys/class/drm", path.posix.join("/sys/class/drm", "card0", "device", "mem_info_vram_total")].includes(p),
     readdirFn: () => ["card0", "renderD128"],
     readFileFn: () => String(12 * GIB),
     execRunner: async () => ({ ok: false, stdout: "" })
