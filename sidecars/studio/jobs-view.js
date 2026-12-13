@@ -63,7 +63,7 @@
     const seen = new Set();
     const pushIf = (j) => {
       if (!isPlayableJob(j)) return;
-      const key = `${j.id ?? ""}::${j.outputMediaUrl}`;
+      const key = String(j.outputMediaUrl || j.outputRelativePath || j.outputPath || j.id || "");
       if (seen.has(key)) return;
       seen.add(key);
       out.push(j);

@@ -105,8 +105,15 @@
 
   function seekTo(seconds) {
     if (!activeVideoEl) return;
-    activeVideoEl.currentTime = Math.max(0, Number(seconds) || 0);
-    updateTimecodeReadout();
+    const targetSec = Math.max(0, Number(seconds) || 0);
+    const applySeek = () => {
+      if (!activeVideoEl) return;
+      const dur = Number.isFinite(activeVideoEl.duration) ? activeVideoEl.duration : targetSec;
+      activeVideoEl.currentTime = Math.min(targetSec, dur);
+      updateTimecodeReadout();
+    };
+    if (Number(activeVideoEl.readyState || 0) >= 1) applySeek();
+    else activeVideoEl.addEventListener("loadedmetadata", applySeek, { once: true });
     ctxDeps?.onSelectVideo?.();
   }
 
@@ -367,13 +374,23 @@
     mediaNode.className = "featured-video-player";
     if (activeJob.outputIsVideo) {
       mediaNode.controls = true;
-      mediaNode.preload = "metadata";
+      mediaNode.preload = "auto";
       mediaNode.playbackRate = SPEED_STEPS[speedIdx];
       mediaNode.addEventListener("timeupdate", updateTimecodeReadout);
       mediaNode.addEventListener("seeked", updateTimecodeReadout);
       if (resumeTime !== null) {
         mediaNode.addEventListener("loadedmetadata", () => {
-          mediaNode.currentTime = Math.min(resumeTime, mediaNode.duration || resumeTime);
+          const targetSec = Math.max(0, Math.min(resumeTime, Number.isFinite(mediaNode.duration) ? mediaNode.duration : resumeTime));
+          if (targetSec > 0 && Math.abs((mediaNode.currentTime || 0) - targetSec) > 0.01) {
+            if (autoplay) {
+              mediaNode.addEventListener("seeked", () => {
+                if (activeVideoEl === mediaNode) mediaNode.play?.().catch(() => {});
+              }, { once: true });
+            }
+            mediaNode.currentTime = targetSec;
+          } else if (autoplay) {
+            mediaNode.play?.().catch(() => {});
+          }
           updateTimecodeReadout();
         }, { once: true });
       }
@@ -381,8 +398,9 @@
     } else {
       mediaNode.alt = displayPath || "Rendered preview";
     }
-    if (typeof bindMediaSource === "function") bindMediaSource(mediaNode, activeJob.outputMediaUrl, { autoplay });
-    else { mediaNode.src = mediaSrc; if (autoplay && activeJob.outputIsVideo) mediaNode.play().catch(() => {}); }
+    const deferredAutoplay = Boolean(autoplay && resumeTime === null);
+    if (typeof bindMediaSource === "function") bindMediaSource(mediaNode, activeJob.outputMediaUrl, { autoplay: deferredAutoplay });
+    else { mediaNode.src = mediaSrc; if (deferredAutoplay && activeJob.outputIsVideo) mediaNode.play().catch(() => {}); }
     frameWrap.replaceChildren(mediaNode, safeSvg);
     updateTimecodeReadout();
     renderSafeZoneSvg();

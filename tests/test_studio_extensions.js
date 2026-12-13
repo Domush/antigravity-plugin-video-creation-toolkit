@@ -77,6 +77,7 @@ function createMediaLoaderSandbox({ blobMode = true } = {}) {
     window: null,
     URL: MockURL,
     Blob: MockBlob, AbortController: MockAbortController,
+    setTimeout, clearTimeout,
     Map, Set, Array, Number, String, Boolean, Math, Uint8Array, Error, TypeError,
     sessionStorage: { getItem: (k) => (storage.has(k) ? storage.get(k) : null), setItem: (k, v) => storage.set(k, String(v)) }
   };
@@ -436,5 +437,67 @@ test("handlers.mjs - serves read-only state without creating .vct/ on non-locked
   } finally {
     if (store) store.close();
     fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test("media-loader.js - HTTP stream error on video falls back to chunked Blob stream at currentTime", async () => {
+  const { sandbox, createdUrls } = createMediaLoaderSandbox({ blobMode: false });
+  const { createMediaLoader } = sandbox.window.VctStudioMediaLoader;
+  const listeners = new Map();
+  let plays = 0;
+  let loads = 0;
+  const videoEl = {
+    tagName: "VIDEO",
+    dataset: {},
+    attributes: new Map(),
+    src: "",
+    currentTime: 2.0,
+    duration: 30,
+    paused: false,
+    ended: false,
+    readyState: 2,
+    getAttribute(k) { return k === "src" ? (this.src || null) : (this.attributes.get(k) ?? null); },
+    removeAttribute(k) { this.attributes.delete(k); if (k === "src") this.src = ""; },
+    addEventListener(ev, fn) { if (!listeners.has(ev)) listeners.set(ev, new Set()); listeners.get(ev).add(fn); },
+    removeEventListener(ev, fn) { listeners.get(ev)?.delete(fn); },
+    async play() { plays += 1; },
+    load() { loads += 1; }
+  };
+
+  let fetchedRanges = 0;
+  const loader = createMediaLoader({
+    apiFetch: async () => {
+      fetchedRanges += 1;
+      return {
+        ok: true,
+        status: 206,
+        headers: new Map([["content-type", "video/mp4"], ["content-range", "bytes 0-3/4"]]),
+        arrayBuffer: async () => new Uint8Array(4).buffer
+      };
+    },
+    buildMediaSrc: (u) => u
+  });
+
+  try {
+    loader.bindMediaSource(videoEl, "/api/media?path=renders%2Fout.mp4&v=1-4", { autoplay: true });
+    assert.equal(videoEl.src, "/api/media?path=renders%2Fout.mp4&v=1-4");
+    assert.equal(plays, 1);
+
+    // Simulate HTTP stream cutoff/error 2 seconds into playback
+    for (const fn of Array.from(listeners.get("error") || [])) fn();
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(fetchedRanges, 1);
+    assert.match(videoEl.src, /^blob:vct\/\d+\?size=4$/);
+    assert.equal(videoEl.dataset.vctBlobFallback, "1");
+    assert.ok(loads >= 2);
+    assert.ok(createdUrls.has(videoEl.src));
+
+    // Fire loadedmetadata on the recovered blob and confirm seek + play resume cleanly
+    videoEl.currentTime = 0;
+    for (const fn of Array.from(listeners.get("loadedmetadata") || [])) fn();
+    assert.equal(videoEl.currentTime, 2.0);
+    assert.equal(plays, 2);
+  } finally {
+    loader.destroy();
   }
 });

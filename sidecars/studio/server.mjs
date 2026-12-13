@@ -106,11 +106,11 @@ function handleSidecarMediaRequest(req, res, url, handlers, expectedToken) {
   }
   if (expectedToken) {
     const provided = req.headers?.["x-sidecar-token"] || url.searchParams.get("token");
-    if (req.method !== "GET" && provided !== expectedToken) {
+    if (req.method !== "GET" && req.method !== "HEAD" && provided !== expectedToken) {
       sendJson(res, 401, { error: "unauthorized" });
       return;
     }
-    if (req.method === "GET" && provided && provided !== expectedToken) {
+    if ((req.method === "GET" || req.method === "HEAD") && provided && provided !== expectedToken) {
       sendJson(res, 401, { error: "unauthorized" });
       return;
     }

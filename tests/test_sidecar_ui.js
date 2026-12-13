@@ -461,3 +461,48 @@ test("VctStudioJobs - collapsible Error/Hide err toggle, re-render persistence, 
   assert.equal(toggleBtns[0].textContent, "Error");
   assert.equal(jobsContainer.findAll((n) => n.classList.contains("job-error-panel")).length, 0);
 });
+
+test("VctStudioJobs & VctStudioMonitor - hides duplicate-file A/B toggle and sequences seek before play on A/B switch", () => {
+  const doc = createMockDocument();
+  mountStudioDom(doc);
+  const { VctStudioJobs } = loadStudioScript(doc, "jobs-view.js");
+  const deps = makeDeps(doc);
+  const abBtn = doc.getElementById("monitor-ab-btn");
+
+  // Two DB job rows pointing at the exact same outputMediaUrl should not enable A/B
+  VctStudioJobs.renderJobs({
+    total: 2, rendersCount: 2, smokeCount: 0,
+    items: [
+      { id: 12, tool: "vct_render", engine: "hyperframes", status: "ok", outputPath: "/ws/.vct/renders/out.mp4", outputRelativePath: ".vct/renders/out.mp4", outputMediaUrl: "/api/media?path=renders%2Fout.mp4&v=1-100", outputIsVideo: true, fps: 30 },
+      { id: 11, tool: "vct_render", engine: "hyperframes", status: "ok", outputPath: "/ws/.vct/renders/out.mp4", outputRelativePath: ".vct/renders/out.mp4", outputMediaUrl: "/api/media?path=renders%2Fout.mp4&v=1-100", outputIsVideo: true, fps: 30 }
+    ]
+  }, deps);
+  assert.equal(abBtn.classList.contains("hidden"), true);
+
+  // Two distinct render files enable A/B and sequence seek before play() when toggling while playing
+  VctStudioJobs.renderJobs({
+    total: 2, rendersCount: 2, smokeCount: 1,
+    items: [
+      { id: 22, tool: "vct_render", engine: "hyperframes", status: "ok", modeBadge: "full", outputPath: "/ws/.vct/renders/final.mp4", outputRelativePath: ".vct/renders/final.mp4", outputMediaUrl: "/api/media?path=renders%2Ffinal.mp4&v=2-200", outputIsVideo: true, isSmokeTest: false, fps: 30 },
+      { id: 21, tool: "vct_render", engine: "hyperframes", status: "ok", modeBadge: "smoke", outputPath: "/ws/.vct/renders/smoke.mp4", outputRelativePath: ".vct/renders/smoke.mp4", outputMediaUrl: "/api/media?path=renders%2Fsmoke.mp4&v=1-100", outputIsVideo: true, isSmokeTest: true, fps: 30 }
+    ]
+  }, deps);
+  assert.equal(abBtn.classList.contains("hidden"), false);
+
+  const playerA = doc.getElementById("latest-video-player");
+  playerA.paused = false;
+  playerA.currentTime = 2.5;
+  abBtn.click();
+
+  const playerB = doc.getElementById("latest-video-player");
+  assert.notEqual(playerB, playerA);
+  assert.equal(playerB.preload, "auto");
+  assert.equal(playerB.playCount, 0, "play() must wait for loadedmetadata seek instead of racing at t=0");
+  playerB.duration = 20;
+  playerB.currentTime = 0;
+  playerB.dispatchEvent({ type: "loadedmetadata" });
+  assert.equal(playerB.currentTime, 2.5);
+  assert.equal(playerB.playCount, 0, "play() waits for seeked event when seeking to resumeTime");
+  playerB.dispatchEvent({ type: "seeked" });
+  assert.equal(playerB.playCount, 1);
+});

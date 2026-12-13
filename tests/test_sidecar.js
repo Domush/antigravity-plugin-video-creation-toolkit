@@ -273,6 +273,14 @@ test("parseByteRangeHeader - handles full, bounded, open-ended, suffix, and unsa
   ]) {
     assert.deepEqual(parseByteRangeHeader(header, totalSize), expected);
   }
+  assert.deepEqual(
+    parseByteRangeHeader("bytes=0-", 5 * 1024 * 1024, { maxOpenRangeBytes: 2 * 1024 * 1024 }),
+    { kind: "partial", start: 0, end: 2 * 1024 * 1024 - 1 }
+  );
+  assert.deepEqual(
+    parseByteRangeHeader("bytes=4000000-", 5 * 1024 * 1024, { maxOpenRangeBytes: 2 * 1024 * 1024 }),
+    { kind: "partial", start: 4000000, end: 5 * 1024 * 1024 - 1 }
+  );
 });
 
 test("startStudioServer - standalone routes, error paths, and store cleanup on listen failure", async () => {
@@ -366,8 +374,20 @@ test("startStudioServer - standalone routes, error paths, and store cleanup on l
     const fullMp4 = await fetch(mediaMp4Url);
     assert.equal(fullMp4.status, 200);
     assert.equal(fullMp4.headers.get("accept-ranges"), "bytes");
+    assert.equal(fullMp4.headers.get("cache-control"), "no-cache");
     assert.equal(fullMp4.headers.get("content-type"), "video/mp4");
     assert.deepEqual(Buffer.from(await fullMp4.arrayBuffer()), mp4Bytes);
+
+    // Multi-MB video open-ended Range: bytes=0- returns bounded 2MB window + cacheable versioned header
+    const bigMp4Path = path.join(vctDir, "renders", "large.mp4");
+    fs.writeFileSync(bigMp4Path, Buffer.alloc(3 * 1024 * 1024, 0x41));
+    const bigRangeRes = await fetch(`${serverHandle.url}/api/media?path=${encodeURIComponent("renders/large.mp4")}&v=123-3145728`, {
+      headers: { Range: "bytes=0-" }
+    });
+    assert.equal(bigRangeRes.status, 206);
+    assert.equal(bigRangeRes.headers.get("content-range"), `bytes 0-${2 * 1024 * 1024 - 1}/${3 * 1024 * 1024}`);
+    assert.equal(bigRangeRes.headers.get("cache-control"), "private, max-age=300");
+    assert.equal((await bigRangeRes.arrayBuffer()).byteLength, 2 * 1024 * 1024);
 
     const headFull = await fetch(mediaMp4Url, { method: "HEAD" });
     assert.equal(headFull.status, 200);
@@ -486,6 +506,7 @@ test("startStudioServer - sidecar_sdk mode serves pages, token-protected POST, a
     const mediaRes = await fetch(`${serverHandle.url}/api/media?path=${encodeURIComponent("qa_frames/qa_frame_1.png")}`);
     assert.equal(mediaRes.status, 200);
     assert.deepEqual(Buffer.from(await mediaRes.arrayBuffer()), pngBytes);
+    assert.equal((await fetch(`${serverHandle.url}/api/media?path=${encodeURIComponent("qa_frames/qa_frame_1.png")}`, { method: "HEAD" })).status, 200);
     assert.equal((await fetch(`${serverHandle.url}/api/media?path=${encodeURIComponent("../outside.png")}`)).status, 403);
   } finally {
     if (serverHandle) await serverHandle.close();

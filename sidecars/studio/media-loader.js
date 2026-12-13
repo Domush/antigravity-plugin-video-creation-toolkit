@@ -10,26 +10,15 @@
     if (typeof headerValue !== "string") return null;
     const match = /^bytes\s+(\d+)-(\d+)\/(\d+)$/i.exec(headerValue.trim());
     if (!match) return null;
-    const start = Number(match[1]);
-    const end = Number(match[2]);
-    const total = Number(match[3]);
-    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || !Number.isSafeInteger(total)) {
-      return null;
-    }
-    if (start < 0 || end < start || total <= 0 || end >= total) {
-      return null;
-    }
+    const [start, end, total] = [Number(match[1]), Number(match[2]), Number(match[3])];
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || !Number.isSafeInteger(total)) return null;
+    if (start < 0 || end < start || total <= 0 || end >= total) return null;
     return { start, end, total };
   }
 
   function withRangeQuery(mediaSrc, start, end) {
-    const baseOrigin =
-      typeof window !== "undefined" &&
-      window.location?.origin &&
-      window.location.origin !== "null" &&
-      window.location.protocol !== "blob:"
-        ? window.location.origin
-        : "http://127.0.0.1";
+    const loc = typeof window !== "undefined" ? window.location : null;
+    const baseOrigin = loc?.origin && loc.origin !== "null" && loc.protocol !== "blob:" ? loc.origin : "http://127.0.0.1";
     const url = new URL(mediaSrc, baseOrigin);
     url.searchParams.set("range", `bytes=${start}-${end}`);
     return url.pathname + url.search;
@@ -37,11 +26,7 @@
 
   function revokeUrlSafe(objUrl) {
     if (!objUrl || typeof URL === "undefined" || typeof URL.revokeObjectURL !== "function") return;
-    try {
-      URL.revokeObjectURL(objUrl);
-    } catch {
-      // Ignore already-revoked object URLs
-    }
+    try { URL.revokeObjectURL(objUrl); } catch { /* Ignore already-revoked object URLs */ }
   }
 
   function getErrorHost(mediaEl) {
@@ -94,17 +79,9 @@
     host.append(badge);
   }
 
-  function createMediaLoader({
-    apiFetch,
-    buildMediaSrc,
-    isBlobMode = defaultIsBlobMode
-  } = {}) {
-    if (typeof apiFetch !== "function") {
-      throw new TypeError("createMediaLoader requires an apiFetch function");
-    }
-    if (typeof buildMediaSrc !== "function") {
-      throw new TypeError("createMediaLoader requires a buildMediaSrc function");
-    }
+  function createMediaLoader({ apiFetch, buildMediaSrc, isBlobMode = defaultIsBlobMode } = {}) {
+    if (typeof apiFetch !== "function") throw new TypeError("createMediaLoader requires an apiFetch function");
+    if (typeof buildMediaSrc !== "function") throw new TypeError("createMediaLoader requires a buildMediaSrc function");
 
     let cacheEpoch = 0;
     let destroyed = false;
@@ -118,11 +95,7 @@
       if (!existingCtrl) return;
       elementControllers.delete(mediaEl);
       activeControllers.delete(existingCtrl);
-      try {
-        existingCtrl.abort();
-      } catch {
-        // Ignore abort errors
-      }
+      try { existingCtrl.abort(); } catch { /* Ignore abort errors */ }
     }
 
     function releaseElementUrl(mediaEl) {
@@ -133,12 +106,35 @@
       }
     }
 
+    function detachPlaybackListeners(mediaEl) {
+      if (!mediaEl) return;
+      if (mediaEl._vctStallTimer) {
+        clearTimeout(mediaEl._vctStallTimer);
+        mediaEl._vctStallTimer = null;
+      }
+      const prev = mediaEl._vctPlaybackHandlers;
+      if (prev && typeof mediaEl.removeEventListener === "function") {
+        for (const [ev, fn] of Object.entries(prev)) {
+          mediaEl.removeEventListener(ev, fn);
+        }
+      }
+      mediaEl._vctPlaybackHandlers = null;
+      if (mediaEl._vctErrorHandler && typeof mediaEl.removeEventListener === "function") {
+        mediaEl.removeEventListener("error", mediaEl._vctErrorHandler);
+        mediaEl._vctErrorHandler = null;
+      }
+    }
+
     function releaseMediaSource(mediaEl) {
       if (!mediaEl) return;
+      detachPlaybackListeners(mediaEl);
       abortElementController(mediaEl);
       releaseElementUrl(mediaEl);
       clearMediaError(mediaEl);
-      if (mediaEl.dataset) delete mediaEl.dataset.vctMediaSrc;
+      if (mediaEl.dataset) {
+        delete mediaEl.dataset.vctMediaSrc;
+        delete mediaEl.dataset.vctBlobFallback;
+      }
       if (typeof mediaEl.removeAttribute === "function") mediaEl.removeAttribute("src");
       mediaEl.load?.();
     }
@@ -167,20 +163,14 @@
       }
 
       try {
-        if (destroyed || epoch !== cacheEpoch || externalSignal?.aborted) {
-          throw new Error("Media load cancelled");
-        }
+        const assertActive = () => {
+          if (destroyed || epoch !== cacheEpoch || externalSignal?.aborted) throw new Error("Media load cancelled");
+        };
+        assertActive();
         const signal = controller ? controller.signal : undefined;
-        const firstRes = await apiFetch(withRangeQuery(mediaSrc, 0, CHUNK_SIZE_BYTES - 1), {
-          method: "GET",
-          signal
-        });
-        if (!firstRes.ok) {
-          throw new Error(`Media HTTP ${firstRes.status}`);
-        }
-        if (destroyed || epoch !== cacheEpoch || externalSignal?.aborted) {
-          throw new Error("Media load cancelled");
-        }
+        const firstRes = await apiFetch(withRangeQuery(mediaSrc, 0, CHUNK_SIZE_BYTES - 1), { method: "GET", signal });
+        if (!firstRes.ok) throw new Error(`Media HTTP ${firstRes.status}`);
+        assertActive();
 
         const contentType = firstRes.headers?.get?.("content-type") || "application/octet-stream";
         const firstBytes = new Uint8Array(await firstRes.arrayBuffer());
@@ -195,9 +185,7 @@
         }
 
         const firstRange = parseContentRangeHeader(firstRes.headers?.get?.("content-range"));
-        if (!firstRange || firstRange.start !== 0) {
-          throw new Error("Invalid Content-Range header on initial media slice");
-        }
+        if (!firstRange || firstRange.start !== 0) throw new Error("Invalid Content-Range header on initial media slice");
         const expectedFirstLen = firstRange.end - firstRange.start + 1;
         if (firstBytes.byteLength !== expectedFirstLen) {
           throw new Error(`Truncated initial media slice: ${firstBytes.byteLength} != ${expectedFirstLen}`);
@@ -209,17 +197,10 @@
         let offset = firstRange.end + 1;
 
         while (offset < totalSize) {
-          if (destroyed || epoch !== cacheEpoch || externalSignal?.aborted) {
-            throw new Error("Media load cancelled");
-          }
+          assertActive();
           const nextEnd = Math.min(offset + CHUNK_SIZE_BYTES - 1, totalSize - 1);
-          const partRes = await apiFetch(withRangeQuery(mediaSrc, offset, nextEnd), {
-            method: "GET",
-            signal
-          });
-          if (!partRes.ok || partRes.status !== 206) {
-            throw new Error(`Media chunk HTTP ${partRes.status}`);
-          }
+          const partRes = await apiFetch(withRangeQuery(mediaSrc, offset, nextEnd), { method: "GET", signal });
+          if (!partRes.ok || partRes.status !== 206) throw new Error(`Media chunk HTTP ${partRes.status}`);
           const partRange = parseContentRangeHeader(partRes.headers?.get?.("content-range"));
           if (!partRange || partRange.start !== offset || partRange.total !== totalSize) {
             throw new Error("Mismatched Content-Range on media slice");
@@ -234,12 +215,8 @@
           offset = partRange.end + 1;
         }
 
-        if (received !== totalSize) {
-          throw new Error(`Incomplete media stream: ${received} != ${totalSize}`);
-        }
-        if (destroyed || epoch !== cacheEpoch || externalSignal?.aborted) {
-          throw new Error("Media load cancelled");
-        }
+        if (received !== totalSize) throw new Error(`Incomplete media stream: ${received} != ${totalSize}`);
+        assertActive();
         return URL.createObjectURL(new Blob(parts, { type: contentType }));
       } finally {
         if (externalSignal && onExternalAbort && typeof externalSignal.removeEventListener === "function") {
@@ -299,19 +276,127 @@
     }
 
     function attachElementErrorListener(mediaEl, fullSrc, mediaUrl, opts) {
-      if (mediaEl._vctErrorHandler && typeof mediaEl.removeEventListener === "function") {
-        mediaEl.removeEventListener("error", mediaEl._vctErrorHandler);
-      }
+      detachPlaybackListeners(mediaEl);
       const handler = () => {
         if (mediaEl.dataset?.vctMediaSrc !== fullSrc) return;
         showMediaError(mediaEl, "Failed to load media", () => {
-          if (mediaEl.dataset) delete mediaEl.dataset.vctMediaSrc;
+          if (mediaEl.dataset) {
+            delete mediaEl.dataset.vctMediaSrc;
+            delete mediaEl.dataset.vctBlobFallback;
+          }
           bindMediaSource(mediaEl, mediaUrl, opts);
         });
       };
       mediaEl._vctErrorHandler = handler;
       if (typeof mediaEl.addEventListener === "function") {
         mediaEl.addEventListener("error", handler);
+      }
+    }
+
+    function loadBlobIntoElement({
+      mediaEl, fullSrc, mediaUrl, kind, opts, fetcher,
+      resumeAt = 0, autoResume = Boolean(opts.autoplay),
+      errorFallback = "Media fetch failed", reattachError = false
+    }) {
+      const bindEpoch = cacheEpoch;
+      const elController = typeof AbortController === "function" ? new AbortController() : null;
+      if (elController) {
+        elementControllers.set(mediaEl, elController);
+        activeControllers.add(elController);
+      }
+      const untrack = () => {
+        if (elementControllers.get(mediaEl) === elController) elementControllers.delete(mediaEl);
+        if (elController) activeControllers.delete(elController);
+      };
+      const isStale = () => (
+        destroyed || bindEpoch !== cacheEpoch || elController?.signal?.aborted || mediaEl.dataset?.vctMediaSrc !== fullSrc
+      );
+
+      fetcher(bindEpoch, elController?.signal || null)
+        .then((objUrl) => {
+          untrack();
+          if (isStale()) {
+            if (kind !== "image") revokeUrlSafe(objUrl);
+            return;
+          }
+          if (reattachError) attachElementErrorListener(mediaEl, fullSrc, mediaUrl, opts);
+          if (kind !== "image") {
+            releaseElementUrl(mediaEl);
+            activeElementUrls.set(mediaEl, objUrl);
+          }
+          if (resumeAt > 0 && typeof mediaEl.addEventListener === "function") {
+            mediaEl.addEventListener("loadedmetadata", () => {
+              if (mediaEl.dataset?.vctMediaSrc !== fullSrc) return;
+              const dur = Number.isFinite(mediaEl.duration) ? mediaEl.duration : resumeAt;
+              mediaEl.currentTime = Math.max(0, Math.min(resumeAt, dur));
+              if (autoResume && typeof mediaEl.play === "function") mediaEl.play().catch(() => {});
+            }, { once: true });
+          }
+          mediaEl.src = objUrl;
+          mediaEl.load?.();
+          if (resumeAt <= 0 && autoResume) playWithErrorSurface(mediaEl, mediaUrl, { ...opts, autoplay: true });
+        })
+        .catch((err) => {
+          untrack();
+          if (isStale()) return;
+          showMediaError(mediaEl, err?.message || errorFallback, () => {
+            if (mediaEl.dataset) {
+              delete mediaEl.dataset.vctMediaSrc;
+              delete mediaEl.dataset.vctBlobFallback;
+            }
+            bindMediaSource(mediaEl, mediaUrl, opts);
+          });
+          if (typeof opts.onError === "function") opts.onError(err);
+        });
+    }
+
+    function bindChunkedBlobFallback(mediaEl, fullSrc, mediaUrl, kind, opts) {
+      const clearTimer = () => {
+        if (mediaEl._vctStallTimer) {
+          clearTimeout(mediaEl._vctStallTimer);
+          mediaEl._vctStallTimer = null;
+        }
+      };
+
+      const triggerBlobFallback = () => {
+        clearTimer();
+        if (destroyed || mediaEl.dataset?.vctMediaSrc !== fullSrc || mediaEl.dataset?.vctBlobFallback === "1") return;
+        if (mediaEl.dataset) mediaEl.dataset.vctBlobFallback = "1";
+        detachPlaybackListeners(mediaEl);
+        loadBlobIntoElement({
+          mediaEl,
+          fullSrc,
+          mediaUrl,
+          kind,
+          opts,
+          fetcher: (epoch, signal) => fetchChunkedBlobUrl(fullSrc, epoch, signal),
+          resumeAt: Number.isFinite(mediaEl.currentTime) ? mediaEl.currentTime : 0,
+          autoResume: Boolean(opts.autoplay || !mediaEl.paused),
+          errorFallback: "Media playback stalled",
+          reattachError: true
+        });
+      };
+
+      const scheduleStallCheck = () => {
+        if (mediaEl.paused || mediaEl.ended || mediaEl.dataset?.vctBlobFallback === "1") return;
+        clearTimer();
+        mediaEl._vctStallTimer = setTimeout(() => {
+          if (!mediaEl.paused && !mediaEl.ended && Number(mediaEl.readyState || 0) < 3) triggerBlobFallback();
+        }, 1800);
+      };
+
+      const handlers = {
+        error: triggerBlobFallback,
+        stalled: scheduleStallCheck,
+        waiting: scheduleStallCheck,
+        playing: clearTimer,
+        timeupdate: clearTimer,
+        ended: clearTimer,
+        pause: clearTimer
+      };
+      mediaEl._vctPlaybackHandlers = handlers;
+      if (typeof mediaEl.addEventListener === "function") {
+        for (const [ev, fn] of Object.entries(handlers)) mediaEl.addEventListener(ev, fn);
       }
     }
 
@@ -330,71 +415,34 @@
         return;
       }
 
+      detachPlaybackListeners(mediaEl);
       abortElementController(mediaEl);
-      if (mediaEl.dataset) mediaEl.dataset.vctMediaSrc = fullSrc;
-      attachElementErrorListener(mediaEl, fullSrc, mediaUrl, opts);
+      if (mediaEl.dataset) {
+        mediaEl.dataset.vctMediaSrc = fullSrc;
+        delete mediaEl.dataset.vctBlobFallback;
+      }
 
       const tag = String(mediaEl.tagName || "").toUpperCase();
       const kind = tag === "VIDEO" ? "video" : tag === "AUDIO" ? "audio" : "image";
 
       if (!isBlobMode()) {
+        if (kind === "video" || kind === "audio") bindChunkedBlobFallback(mediaEl, fullSrc, mediaUrl, kind, opts);
+        else attachElementErrorListener(mediaEl, fullSrc, mediaUrl, opts);
         releaseElementUrl(mediaEl);
         mediaEl.src = fullSrc;
         mediaEl.load?.();
         playWithErrorSurface(mediaEl, mediaUrl, opts);
         return;
       }
-
-      const elController = typeof AbortController === "function" ? new AbortController() : null;
-      if (elController) {
-        elementControllers.set(mediaEl, elController);
-        activeControllers.add(elController);
-      }
-      const bindEpoch = cacheEpoch;
-      resolveMediaObjectUrl(fullSrc, { kind, signal: elController?.signal || null })
-        .then((objUrl) => {
-          if (elementControllers.get(mediaEl) === elController) {
-            elementControllers.delete(mediaEl);
-          }
-          if (elController) activeControllers.delete(elController);
-          if (
-            destroyed ||
-            bindEpoch !== cacheEpoch ||
-            elController?.signal?.aborted ||
-            mediaEl.dataset?.vctMediaSrc !== fullSrc
-          ) {
-            if (kind !== "image") revokeUrlSafe(objUrl);
-            return;
-          }
-          if (kind !== "image") {
-            releaseElementUrl(mediaEl);
-            activeElementUrls.set(mediaEl, objUrl);
-          }
-          mediaEl.src = objUrl;
-          mediaEl.load?.();
-          playWithErrorSurface(mediaEl, mediaUrl, opts);
-        })
-        .catch((err) => {
-          if (elementControllers.get(mediaEl) === elController) {
-            elementControllers.delete(mediaEl);
-          }
-          if (elController) activeControllers.delete(elController);
-          if (
-            destroyed ||
-            bindEpoch !== cacheEpoch ||
-            elController?.signal?.aborted ||
-            mediaEl.dataset?.vctMediaSrc !== fullSrc
-          ) {
-            return;
-          }
-          showMediaError(mediaEl, err?.message || "Media fetch failed", () => {
-            if (mediaEl.dataset) delete mediaEl.dataset.vctMediaSrc;
-            bindMediaSource(mediaEl, mediaUrl, opts);
-          });
-          if (typeof opts.onError === "function") {
-            opts.onError(err);
-          }
-        });
+      attachElementErrorListener(mediaEl, fullSrc, mediaUrl, opts);
+      loadBlobIntoElement({
+        mediaEl,
+        fullSrc,
+        mediaUrl,
+        kind,
+        opts,
+        fetcher: (_epoch, signal) => resolveMediaObjectUrl(fullSrc, { kind, signal })
+      });
     }
 
     function invalidateCache() {
