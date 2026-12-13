@@ -2,6 +2,11 @@
 
 All notable changes to `antigravity-plugin-video-creation-toolkit` will be documented in this file.
 
+## [0.4.1] - 2026-12-12
+
+### Fixed
+- **Cross-Platform Hardware Probe Path Handling:** Used platform-explicit Windows and Linux path formatting when probing Windows Vulkan drivers and Linux GPU memory entries so hardware detection and cross-platform tests pass consistently regardless of host OS.
+
 ## [0.4.0] - 2026-12-12
 
 ### Added
