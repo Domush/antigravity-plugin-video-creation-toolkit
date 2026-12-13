@@ -19,7 +19,6 @@ export default function RouterPlayground() {
   const [runtimes, setRuntimes] = useState({
     ffmpeg: true,
     hyperframes: true,
-    remotion: true,
     browser: true,
     blender: false,
   });
@@ -112,7 +111,6 @@ export default function RouterPlayground() {
                 {[
                   ['ffmpeg', 'FFmpeg'],
                   ['hyperframes', 'HyperFrames'],
-                  ['remotion', 'Remotion'],
                   ['browser', 'Chrome/Edge'],
                   ['blender', 'Blender'],
                 ].map(([key, label]) => (

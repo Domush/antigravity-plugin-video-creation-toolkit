@@ -1,10 +1,138 @@
 {
-  "version": "0.3.0",
+  "version": "1.0.0",
   "changelog": [
+    {
+      "version": "1.0.0",
+      "date": "2026-12-13",
+      "isLatest": true,
+      "added": [],
+      "changed": [
+        {
+          "title": "**Focused Three-Engine Architecture (`HyperFrames`, `FFmpeg`, `Blender`):** Standardized all video routing, curated style/shot presets, brand templates, runtime diagnostics, and Studio sidebar controls around **HyperFrames** for HTML/CSS/SVG/GSAP/Canvas motion graphics, **FFmpeg** for rough cuts and broadcast audio/video processing, and **Blender** for offline 3D CGI scenes.",
+          "desc": ""
+        },
+        {
+          "title": "**Zero-Intrusion Sessions & Explicit Workspace Initialization:** Removed pre-session and mid-session prompt injection hooks so unrelated Antigravity chats stay completely clean, and ensured `.vct/` directories and workspace databases are only created once a project explicitly starts or saves video production artifacts.",
+          "desc": ""
+        },
+        {
+          "title": "**Streamlined Studio Sidebar & Presets:** Updated the Studio runtime health panel, Brand overview specs, and all 35 brand, style, and shot presets around HyperFrames, FFmpeg, and Blender workflows.",
+          "desc": ""
+        }
+      ],
+      "fixed": []
+    },
+    {
+      "version": "0.4.3",
+      "date": "2026-12-13",
+      "isLatest": false,
+      "added": [
+        {
+          "title": "**Workspace Store & Storyboard Integration Exports:** Exposed workspace storage and storyboard persistence helpers through the toolkit package entry point for external studio-synced production pipelines.",
+          "desc": ""
+        }
+      ],
+      "changed": [
+        {
+          "title": "**Faster Deterministic Canvas Rendering:** Switched browser frame capture for deterministic HTML canvas rendering to high-quality JPEG by default while preserving targeted PNG verification on quality-assurance sample frames, dramatically reducing full-length video render times.",
+          "desc": ""
+        }
+      ],
+      "fixed": []
+    },
+    {
+      "version": "0.4.2",
+      "date": "2026-12-12",
+      "isLatest": false,
+      "added": [],
+      "changed": [],
+      "fixed": [
+        {
+          "title": "**Voiceover Server Shutdown Event-Loop Stability:** Kept the graceful shutdown escalation timer referenced while awaiting server stop so mocked and background daemon terminations reliably complete instead of allowing Node.js to exit early with a pending Promise.",
+          "desc": ""
+        }
+      ]
+    },
+    {
+      "version": "0.4.1",
+      "date": "2026-12-12",
+      "isLatest": false,
+      "added": [],
+      "changed": [],
+      "fixed": [
+        {
+          "title": "**Cross-Platform Hardware Probe Path Handling:** Used platform-explicit Windows and Linux path formatting when probing Windows Vulkan drivers and Linux GPU memory entries so hardware detection and cross-platform tests pass consistently regardless of host OS.",
+          "desc": ""
+        }
+      ]
+    },
+    {
+      "version": "0.4.0",
+      "date": "2026-12-12",
+      "isLatest": false,
+      "added": [
+        {
+          "title": "**Headless CLI & Reusable Node SDK:** Exposed a standalone command-line tool (`vct`) and programmatic Node package entry point covering script quality checks, timeline resolution, broadcast audio mastering, deterministic HTML template rendering, media QA verification, tactile sound-effect generation, reusable voice profile management, preflight validation, audio waveform extraction, and smart cover thumbnail selection.",
+          "desc": ""
+        },
+        {
+          "title": "**Deterministic Template Rendering & Layout Verification:** Promoted the HTML canvas template engine to a first-class render target with direct video frame piping, injected episode data payloads, safe-zone overlay validation (`shorts`, `reels`, or custom margins), clipped/overlapping layout checks, web animation scrubbing, and BT.709 web/mobile color tagging.",
+          "desc": ""
+        },
+        {
+          "title": "**Broadcast Two-Pass Audio Mastering & Tactile SFX Pack:** Added automated voice polish, sidechain-ducked background music, timestamped sound-effect mixing, two-pass linear loudness normalization, silence-trimmed segment concatenation, and a built-in generator for 9 clean procedural UI/telemetry sound effects.",
+          "desc": ""
+        },
+        {
+          "title": "**Reusable Global Voice Library & Technical Lexicon:** Added 6 curated voice archetypes stored globally for cross-project consistency, interactive auditioning, boundary-safe technical pronunciation hints, and improved speech alignment with optional VAD bypass and initial prompt guidance.",
+          "desc": ""
+        },
+        {
+          "title": "**Anti-Slop Craft & Developer Presets:** Added anti-cliché narration linting, a new `Developer Technical` brand template, `Editorial Dark UI`, `Dev Editorial Telemetry`, and `Print Paper Essay` visual styles, plus `Annotated Terminal`, `Score Verdict Dial`, and `Changelog Diff` shot recipes while tuning pacing and motion curves for crisp developer content.",
+          "desc": ""
+        },
+        {
+          "title": "**Preflight & Smart Thumbnail Extraction:** Added pre-render checks for missing assets, stale voiceover segments, Shorts duration budgets, and missing fonts, alongside automated sharpest-frame cover image extraction.",
+          "desc": ""
+        }
+      ],
+      "changed": [
+        {
+          "title": "**Studio Preview Pane 4-Tab QC Workspace:** Redesigned the Studio sidecar around a compact top header, on-demand Runtime Health drawer, pinned video QC monitor (`MM:SS:FF` readout, frame stepping, playback speed toggle, safe-zone grid overlay, A/B compare, and timestamped revision notes), and 4 focused tabs (`Timeline`, `Review`, `Brand`, `Activity`) backed by live SSE updates, adaptive fallback polling, inline segment editing, waveform visualizations, voice selection, and approve/reject review actions.",
+          "desc": ""
+        }
+      ],
+      "fixed": []
+    },
+    {
+      "version": "0.3.1",
+      "date": "2026-12-07",
+      "isLatest": false,
+      "added": [],
+      "changed": [],
+      "fixed": [
+        {
+          "title": "**Studio Sidebar Config & Workspace Resilience:** Prevented malformed configuration files, missing `.vct/` directories, or concurrent workspace switches from breaking Studio sidebar loading, while surfacing actionable config warnings directly in Runtime Health.",
+          "desc": ""
+        },
+        {
+          "title": "**Working `Open` & `Open Preview` Buttons:** Fixed `Open Preview` and job log `Open` buttons inside the Antigravity sidebar so approved media files and HTML comparison sheets open reliably in the system viewer or default browser.",
+          "desc": ""
+        },
+        {
+          "title": "**Inline HTML Preview & `Media & Asset Approval`:** Fixed inline HTML preview rendering (displaying relative images and audio inside dark-themed preview cards instead of blank white frames) and expanded `media-review.json` candidate discovery.",
+          "desc": ""
+        },
+        {
+          "title": "**Automatic Video Preview Refresh:** Fixed `Latest Rendered Video` staying pinned to a previously played clip so newer renders and smoke tests appear automatically.",
+          "desc": ""
+        }
+      ]
+    },
     {
       "version": "0.3.0",
       "date": "2026-12-07",
-      "isLatest": true,
+      "isLatest": false,
       "added": [
         {
           "title": "Detached Async Job Worker & Upgraded `vct_status`",

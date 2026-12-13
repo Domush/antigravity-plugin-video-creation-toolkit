@@ -21,9 +21,9 @@ export const PIPELINE_STAGES = [
   },
   {
     num: '04',
-    title: 'Multi-Engine Motion Router',
+    title: 'Three-Engine Motion Router',
     tool: 'vct_route',
-    desc: 'Automatically pick HyperFrames, Remotion ShotCraft, p5.brush/PixelFX, Three.js/Rapier, Blender, or FFmpeg alongside 29 curated style and shot presets.',
+    desc: 'Automatically pick HyperFrames (HTML/CSS/GSAP/Canvas/WebGL), FFmpeg, or Blender alongside curated style and shot presets.',
   },
   {
     num: '05',
@@ -63,7 +63,7 @@ export const SKILLS = [
   {
     id: 'motion-director',
     title: 'Motion & Engine Director',
-    desc: 'Script-to-voiceover duration sync with pauseAfterMs parity, 29-preset routing, librosa beat-sync, ephemeral 127.0.0.1 capture, and embedded-media guards.',
+    desc: 'Script-to-voiceover duration sync with pauseAfterMs parity, HyperFrames/FFmpeg/Blender preset routing, librosa beat-sync, and embedded-media guards.',
   },
   {
     id: 'visual-qa-learner',
@@ -74,19 +74,9 @@ export const SKILLS = [
 
 export const LIFECYCLE_HOOKS = [
   {
-    hook: 'SessionStart',
-    file: 'hooks/session-start.js',
-    desc: 'Records the session-scoped active workspace, caches vct_doctor runtimes (FFmpeg capabilities & Vulkan/Higgs Audio v3), and reports brand, storyboard, and rule counts.',
-  },
-  {
-    hook: 'PreInvocation',
-    file: 'hooks/pre-invocation.js',
-    desc: 'Tracks active workspace changes per session and emits concise delta notices when brand config, learned rules, or runtime availability changes.',
-  },
-  {
     hook: 'PreToolUse',
     file: 'hooks/pre-tool-use.js',
-    desc: 'Guards against unapproved media overwrites and enforces Brand-First and Storyboard-Before-Render gates across shell commands, file writes, and vct_render.',
+    desc: 'Guards against unapproved media overwrites and enforces Brand-First and Storyboard-Before-Render gates across shell commands, file writes, and vct_render without creating .vct/ files in non-video workspaces.',
   },
 ];
 
@@ -132,7 +122,7 @@ export const PRODUCTION_GATES = [
 export const FAQ_ITEMS = [
   {
     q: 'Does Video Creation Toolkit require cloud APIs or paid video subscriptions?',
-    a: 'No. Everything runs locally on your machine using Node.js 22+, capability-probed FFmpeg/ffprobe, Python (faster-whisper, librosa, yt-dlp, opencv-python-headless, pillow, numpy), Higgs Audio v3 (audio.cpp v0.9.7), Chromium/Edge, and optional Blender or npm renderers (HyperFrames, Remotion). Zero cloud video subscriptions or telemetry.',
+    a: 'No. Everything runs locally on your machine using Node.js 22+, capability-probed FFmpeg/ffprobe, Python (faster-whisper, librosa, yt-dlp, opencv-python-headless, pillow, numpy), Higgs Audio v3 (audio.cpp v0.9.7), Chromium/Edge, HyperFrames, and optional Blender. Zero cloud video subscriptions or telemetry.',
   },
   {
     q: 'How do Higgs Audio v3 local voiceovers and zero-shot cloning work?',
@@ -140,11 +130,11 @@ export const FAQ_ITEMS = [
   },
   {
     q: 'How do detached async jobs and project-local .vct/ isolation work?',
-    a: 'Seven long-running tools (vct_render, vct_voiceover, vct_storyboard, vct_transcribe, vct_beat_sync, vct_research, vct_brand) accept async: true to spawn a detached background worker and return a jobId immediately. Poll progress, tail .vct/logs/ lines, or cancel with live PID reconciliation via vct_status. Every tool also accepts projectDir so state, renders, and logs stay strictly isolated inside each project’s .vct/ folder.',
+    a: 'Seven long-running tools (vct_render, vct_voiceover, vct_storyboard, vct_transcribe, vct_beat_sync, vct_research, vct_brand) accept async: true to spawn a detached background worker and return a jobId immediately. Poll progress, tail .vct/logs/ lines, or cancel with live PID reconciliation via vct_status. Read-only diagnostics and unrelated workspaces never create .vct/ directories — workspace state initializes only once you explicitly start or save a video project.',
   },
   {
-    q: 'What happens if Remotion, HyperFrames, or Blender is not installed yet?',
-    a: 'vct_doctor probes FFmpeg (libx264, aac, subtitles), Vulkan/Metal GPUs, Python modules, browsers, and npm/3D runtimes, returning OS-specific install commands. Meanwhile, vct_route computes a deterministic fallback chain (for example Blender -> Three.js -> HyperFrames -> FFmpeg) so your workflow keeps moving.',
+    q: 'What happens if HyperFrames or Blender is not installed yet?',
+    a: 'vct_doctor probes FFmpeg (libx264, aac, subtitles), Vulkan/Metal GPUs, Python modules, browsers, HyperFrames, and Blender, returning OS-specific install commands. Meanwhile, vct_route computes a deterministic fallback chain (for example Blender -> HyperFrames -> FFmpeg) so your workflow keeps moving.',
   },
   {
     q: 'How do Media & Asset Approval and Storyboard gates protect renders?',

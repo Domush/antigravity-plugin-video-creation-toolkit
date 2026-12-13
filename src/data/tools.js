@@ -14,7 +14,7 @@ const BASE_MCP_TOOLS = [
     name: 'vct_doctor',
     category: 'Diagnostics',
     description:
-      'Check local video creation runtimes (Node, capability-probed FFmpeg with libx264/aac/subtitles, ffprobe, Python, Whisper, librosa, yt-dlp, Higgs Audio v3 via audio.cpp v0.9.7, Vulkan/Metal GPU, HyperFrames, Remotion, Chrome/Edge, Blender) and workspace readiness.',
+      'Check local video creation runtimes (Node, capability-probed FFmpeg with libx264/aac/subtitles, ffprobe, Python, Whisper, librosa, yt-dlp, Higgs Audio v3 via audio.cpp v0.9.7, Vulkan/Metal GPU, HyperFrames, Chrome/Edge, Blender) and workspace readiness.',
     params: [],
     example: `// Call
 {}
@@ -30,7 +30,7 @@ const BASE_MCP_TOOLS = [
     "gpu": "Vulkan GPU detected (8.0 GB VRAM)",
     "browser": "Chrome 133",
     "hyperframes": "installed",
-    "remotion": "missing -> npm install --save-dev @remotion/cli remotion"
+    "blender": "4.2"
   }
 }`,
   },
@@ -46,13 +46,13 @@ const BASE_MCP_TOOLS = [
       { name: 'config', type: 'object (colors, fonts, captions, pacing, sfx, script, voiceover, resolution, fps)', req: false },
       { name: 'referenceVideos', type: 'string[] (1-3 paths or URLs for clone_style)', req: false },
       { name: 'sourceVideos', type: 'string[] (optional reference paths/URLs for init/set)', req: false },
-      { name: 'activeEngine', type: 'enum: ffmpeg | hyperframes | remotion | p5 | threejs | blender', req: false },
+      { name: 'activeEngine', type: 'enum: ffmpeg | hyperframes | blender', req: false },
     ],
     example: `// Call
 {
   "action": "init",
   "templateId": "tech-promo",
-  "activeEngine": "remotion"
+  "activeEngine": "hyperframes"
 }
 
 // Output -> .vct/brand-design-system.json + .vct/BRAND.md
@@ -210,7 +210,7 @@ const BASE_MCP_TOOLS = [
       { name: 'inputs', type: 'object | string[] (input signals or file paths)', req: false },
       { name: 'aspectRatio', type: 'enum: 16:9 | 9:16 | 1:1 | 4:5', req: false },
       { name: 'category', type: 'enum: all | brand-template | style | shot', req: false },
-      { name: 'engine', type: 'enum: ffmpeg | hyperframes | remotion | p5 | threejs | blender', req: false },
+      { name: 'engine', type: 'enum: ffmpeg | hyperframes | blender', req: false },
       { name: 'tag', type: 'string (filter presets by tag)', req: false },
       { name: 'query', type: 'string (free-text search for list_presets)', req: false },
       { name: 'id', type: 'string (preset ID for get_preset)', req: false },
@@ -333,17 +333,17 @@ const BASE_MCP_TOOLS = [
     name: 'vct_render',
     category: 'Rendering',
     description:
-      'Execute a deterministic local video render across FFmpeg, HyperFrames, Remotion, p5, Three.js, or Blender using capability-probed FFmpeg, ephemeral 127.0.0.1 browser capture, embedded audio/caption guards, and optional JianYing draft export (supports async: true).',
+      'Execute a deterministic local video render across HyperFrames, FFmpeg, or Blender using capability-probed FFmpeg, safe-zone verification, embedded audio/caption guards, and optional JianYing draft export (supports async: true).',
     params: [
-      { name: 'engine', type: 'enum: ffmpeg | hyperframes | remotion | p5 | threejs | blender', req: false },
-      { name: 'entry', type: 'string (video, image, .html/.js/.mjs, Remotion entry, or .blend/.py)', req: false },
+      { name: 'engine', type: 'enum: ffmpeg | hyperframes | blender', req: false },
+      { name: 'entry', type: 'string (video, image, HyperFrames dir/composition, or .blend/.py)', req: false },
       { name: 'inputs', type: 'string[] (media files for FFmpeg concatenation)', req: false },
       { name: 'outPath', type: 'string (defaults to .vct/renders/<name>.mp4)', req: false },
       { name: 'previewSeconds', type: 'number (smoke-test slice before full render)', req: false },
-      { name: 'durationSec', type: 'number (target duration for image/canvas/3D renders)', req: false },
+      { name: 'durationSec', type: 'number (target duration for image/HyperFrames/3D renders)', req: false },
       { name: 'resolution', type: 'string (WxH, defaults to active brand resolution)', req: false },
       { name: 'fps', type: 'number (defaults to active brand fps)', req: false },
-      { name: 'composition', type: 'string (Remotion composition ID, default: Main)', req: false },
+      { name: 'composition', type: 'string (optional HyperFrames composition HTML path or name)', req: false },
       { name: 'audioPath', type: 'string (defaults to .vct/voiceover/voiceover.wav when present)', req: false },
       { name: 'captionsPath', type: 'string (defaults to .vct/voiceover/captions.srt when present)', req: false },
       { name: 'useVoiceover', type: 'boolean (auto-attach voiceover & captions unless composition embeds media, default: true)', req: false },
@@ -352,9 +352,8 @@ const BASE_MCP_TOOLS = [
     ],
     example: `// Call
 {
-  "engine": "remotion",
-  "entry": "./src/Root.tsx",
-  "composition": "LaunchPromo",
+  "engine": "hyperframes",
+  "entry": ".vct/hyperframes",
   "previewSeconds": 8,
   "exportJianying": true,
   "async": true

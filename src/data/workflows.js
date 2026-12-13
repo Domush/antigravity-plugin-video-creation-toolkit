@@ -9,7 +9,7 @@ export const ONBOARDING_STEPS = [
     step: '02',
     title: 'Open any Antigravity folder',
     command: 'Project-local .vct/ workspace isolation',
-    desc: 'Start from scratch or drop in footage, voice samples, and music beds. SessionStart records the active workspace and caches vct_doctor checks automatically.',
+    desc: 'Start from scratch or drop in footage, voice samples, and music beds. Read-only inspection leaves unrelated projects untouched until you initialize .vct/ state.',
   },
   {
     step: '03',
@@ -24,9 +24,9 @@ export const EXAMPLE_WORKFLOWS = [
     id: 'indie-game-teaser',
     shortLabel: 'Indie Game Teaser',
     title: 'Indie Game Teaser (15s Retro Pixel Reveal)',
-    badge: 'p5 / PixelFX + Beat Sync',
+    badge: 'HyperFrames PixelFX + Beat Sync',
     formatMeta: '15s • 16:9 (1920×1080) @ 60fps',
-    primaryEngine: 'p5',
+    primaryEngine: 'hyperframes',
     brandTemplates: ['tech-promo', 'creator'],
     stylePresets: ['pixelfx-arcade-crt', 'pixelfx-glitch-hud'],
     shotPresets: ['particle-reveal', 'beat-montage', 'word-screen'],
@@ -50,10 +50,10 @@ export const EXAMPLE_WORKFLOWS = [
       },
       {
         stage: '3. Engine & Presets',
-        userSays: 'Approve the recommended p5 PixelFX scene plan.',
+        userSays: 'Approve the recommended HyperFrames PixelFX scene plan.',
         pluginRuns:
-          'vct_route -> p5 (pixelfx-arcade-crt, pixelfx-glitch-hud; shots: particle-reveal, beat-montage, word-screen)',
-        artifacts: ['.vct/scenes/teaser-p5.html'],
+          'vct_route -> hyperframes (pixelfx-arcade-crt, pixelfx-glitch-hud; shots: particle-reveal, beat-montage, word-screen)',
+        artifacts: ['.vct/hyperframes/index.html'],
       },
       {
         stage: '4. Storyboard Gate',
@@ -65,8 +65,8 @@ export const EXAMPLE_WORKFLOWS = [
         stage: '5. Smoke Test -> Async Render',
         userSays: 'Approve the 7-second smoke test before the full 15s detached render.',
         pluginRuns:
-          'vct_render(engine: "p5", previewSeconds: 7) -> vct_render(engine: "p5", outPath: ".vct/renders/teaser.mp4", async: true) -> vct_status(action: "get", jobId)',
-        artifacts: ['.vct/renders/p5_smoke.mp4', '.vct/renders/teaser.mp4'],
+          'vct_render(engine: "hyperframes", previewSeconds: 7) -> vct_render(engine: "hyperframes", outPath: ".vct/renders/teaser.mp4", async: true) -> vct_status(action: "get", jobId)',
+        artifacts: ['.vct/renders/hyperframes_smoke.mp4', '.vct/renders/teaser.mp4'],
       },
       {
         stage: '6. Visual & Audio QA',
@@ -79,7 +79,7 @@ export const EXAMPLE_WORKFLOWS = [
       timestamp: '0:06',
       note: 'At 0:06 snap the title glitch to the beat drop and boost CRT scanlines.',
       pluginAction:
-        'visual-qa-learner patches only shot S02 (0:06 beat drop frame) in the p5 scene, re-renders, and saves a dated rule via vct_learn.',
+        'visual-qa-learner patches only shot S02 (0:06 beat drop frame) in the HyperFrames composition, re-renders, and saves a dated rule via vct_learn.',
       learnedRule:
         'vct_learn(action: "add", scope: "project", category: "pacing", timestamp: "0:06", rule: "Align pixelfx-glitch-hud title bursts to nearest librosa downbeat with stronger CRT scanline contrast.")',
     },
@@ -88,9 +88,9 @@ export const EXAMPLE_WORKFLOWS = [
     id: 'antigravity-plugin-release',
     shortLabel: 'Antigravity Plugin Release',
     title: 'Antigravity Plugin Release (20s Developer Launch)',
-    badge: 'Higgs Audio v3 + Remotion + Async',
+    badge: 'Higgs Audio v3 + HyperFrames + Async',
     formatMeta: '20s • 16:9 (1920×1080) @ 60fps',
-    primaryEngine: 'remotion',
+    primaryEngine: 'hyperframes',
     brandTemplates: ['tech-promo'],
     stylePresets: ['opus-saas-glassmorphism'],
     shotPresets: ['word-screen', 'browser-tour', 'kinetic-chart'],
@@ -103,7 +103,7 @@ export const EXAMPLE_WORKFLOWS = [
       {
         stage: '1. Brand, Voice & Asset Approval',
         userSays: 'Pick tech-promo (60fps), approve screenshots/studio-pane.png, and pair founder-voice.wav + verbatim transcript.',
-        pluginRuns: 'brand-griller -> vct_brand(action: "init", templateId: "tech-promo", activeEngine: "remotion") + .vct/media-review.json',
+        pluginRuns: 'brand-griller -> vct_brand(action: "init", templateId: "tech-promo", activeEngine: "hyperframes") + .vct/media-review.json',
         artifacts: ['.vct/brand-design-system.json', '.vct/BRAND.md', '.vct/media-review.json'],
       },
       {
@@ -115,17 +115,17 @@ export const EXAMPLE_WORKFLOWS = [
       },
       {
         stage: '3. Engine Routing & Storyboard Sync',
-        userSays: 'Approve Remotion ShotCraft (or HyperFrames fallback) and inspect the aspect-aware 4-shot contact sheet.',
+        userSays: 'Approve HyperFrames (and inspect the aspect-aware 4-shot contact sheet).',
         pluginRuns:
-          'vct_route -> remotion (opus-saas-glassmorphism) -> vct_storyboard(action: "contact_sheet", async: true)',
-        artifacts: ['.vct/remotion/src/Root.tsx', '.vct/storyboard.json', '.vct/storyboard_contact_sheet.png'],
+          'vct_route -> hyperframes (opus-kinetic-editorial, dev-editorial-telemetry) -> vct_storyboard(action: "contact_sheet", async: true)',
+        artifacts: ['.vct/hyperframes/index.html', '.vct/storyboard.json', '.vct/storyboard_contact_sheet.png'],
       },
       {
         stage: '4. Smoke Test -> Async Auto-Mux & QA',
         userSays: 'Verify the 8s smoke test, then render async with voiceover & captions auto-attached plus JianYing draft.',
         pluginRuns:
-          'vct_render(engine: "remotion", previewSeconds: 8) -> vct_render(engine: "remotion", outPath: ".vct/renders/release-promo.mp4", exportJianying: true, async: true) -> vct_status -> vct_qa',
-        artifacts: ['.vct/renders/remotion_smoke.mp4', '.vct/renders/release-promo.mp4', '.vct/renders/release-promo.jianying/', '.vct/qa_frames/qa_frame_1.png'],
+          'vct_render(engine: "hyperframes", previewSeconds: 8) -> vct_render(engine: "hyperframes", outPath: ".vct/renders/release-promo.mp4", exportJianying: true, async: true) -> vct_status -> vct_qa',
+        artifacts: ['.vct/renders/hyperframes_smoke.mp4', '.vct/renders/release-promo.mp4', '.vct/renders/release-promo.jianying/', '.vct/qa_frames/qa_frame_1.png'],
       },
     ],
     revisionExample: {
@@ -239,7 +239,7 @@ export const EXAMPLE_WORKFLOWS = [
         stage: '3. Telemetry Routing & Storyboard Gate',
         userSays: 'Approve the telemetry HUD style preview and inspect aspect-aware chart legibility on the contact sheet.',
         pluginRuns:
-          'vct_route -> hyperframes / remotion (lemo-cyber-telemetry, opus-kinetic-editorial) -> vct_storyboard(action: "contact_sheet", async: true)',
+          'vct_route -> hyperframes (lemo-cyber-telemetry, opus-kinetic-editorial) -> vct_storyboard(action: "contact_sheet", async: true)',
         artifacts: ['.vct/scenes/gemini-explainer.html', '.vct/STORYBOARD.md', '.vct/storyboard_contact_sheet.png'],
       },
       {

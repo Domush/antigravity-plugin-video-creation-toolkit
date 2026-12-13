@@ -79,7 +79,7 @@ export default function StudioPreviewSection() {
         <div className="text-center max-w-3xl mx-auto mb-10">
           <div className="inline-flex items-center gap-2 bg-cyan-500/10 text-cyan-300 border border-cyan-500/20 px-3 py-1 rounded-full text-xs font-mono mb-3">
             <LayoutDashboard className="w-3.5 h-3.5" />
-            Sidecar Studio Aux Pane (v0.3.0)
+            Sidecar Studio Aux Pane (v1.0.0)
           </div>
           <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
             Live Studio Inspection Inside Antigravity
@@ -100,13 +100,13 @@ export default function StudioPreviewSection() {
                 Video Creation Studio
               </span>
               <span className="px-2 py-0.5 rounded-full bg-slate-900 border border-slate-700 text-[10px] font-mono text-emerald-300">
-                v0.3.0
+                v1.0.0
               </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
               <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                Engine: remotion
+                Engine: hyperframes
               </span>
               <span className="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
                 {ACTIVE_BRAND.resolution.replace('x', '×')} @ {ACTIVE_BRAND.fps}fps

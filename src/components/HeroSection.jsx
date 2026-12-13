@@ -44,7 +44,7 @@ export default function HeroSection({ latestVersion, navigateTo, copiedText, onC
             <strong className="text-slate-200">chat in plain English inside any Antigravity workspace</strong>{' '}
             — with project-local <code className="text-emerald-300 text-sm">.vct/</code> isolation and detached async workers. Research YouTube outliers, lock your brand, write timed scripts, synthesize{' '}
             <strong className="text-slate-200">Higgs Audio v3</strong> voiceovers with zero-shot cloning, rough-cut speech with Whisper, beat-sync with librosa, and render across{' '}
-            <strong className="text-slate-200">6 local engines</strong> and{' '}
+            <strong className="text-slate-200">3 focused local engines</strong> and{' '}
             <strong className="text-slate-200">29 curated presets</strong>, verified via Studio Media Approval and storyboard contact sheets.
           </p>
 
@@ -154,8 +154,8 @@ export default function HeroSection({ latestVersion, navigateTo, copiedText, onC
               <span className="text-xs font-mono text-slate-400 uppercase tracking-wider">Render Engines</span>
               <Film className="w-4 h-4 text-cyan-400" />
             </div>
-            <div className="text-3xl font-extrabold text-white">6 Engines</div>
-            <p className="text-xs text-slate-400 mt-1">HyperFrames, Remotion, p5, Three.js, Blender, FFmpeg</p>
+            <div className="text-3xl font-extrabold text-white">3 Engines</div>
+            <p className="text-xs text-slate-400 mt-1">HyperFrames (HTML/Canvas/WebGL), FFmpeg, Blender</p>
           </div>
 
           <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-5 backdrop-blur-sm hover:border-emerald-500/50 transition-colors">

@@ -198,9 +198,9 @@ export default function InstallAndFaqSection({ copiedText, onCopy }) {
                   </p>
                 </div>
                 <div>
-                  <div className="font-mono text-slate-400 mb-1.5">Motion Engines (HyperFrames / Remotion)</div>
+                  <div className="font-mono text-slate-400 mb-1.5">Motion Engine (HyperFrames CLI)</div>
                   <CopyCommandBox
-                    cmd="npm install --save-dev hyperframes @remotion/cli remotion"
+                    cmd="npm install --save-dev hyperframes"
                     copiedText={copiedText}
                     onCopy={onCopy}
                   />
