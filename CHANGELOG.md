@@ -9,6 +9,9 @@ All notable changes to `antigravity-plugin-video-creation-toolkit` will be docum
 - **Zero-Intrusion Sessions & Explicit Workspace Initialization:** Removed pre-session and mid-session prompt injection hooks so unrelated Antigravity chats stay completely clean, and ensured `.vct/` directories and workspace databases are only created once a project explicitly starts or saves video production artifacts.
 - **Streamlined Studio Sidebar & Presets:** Updated the Studio runtime health panel, Brand overview specs, and all 35 brand, style, and shot presets around HyperFrames, FFmpeg, and Blender workflows.
 
+### Fixed
+- **Stage Monitor Continuous Video Playback & A/B Compare:** Switched Sidecar audio and video loading to bounded chunked range requests with `Vary: Range` cache isolation and automatic stream-stall recovery, eliminated duplicate A/B candidates for repeated renders of the same file, and sequenced timestamp seeking before playback resumption when toggling A/B Compare.
+
 ## [0.4.3] - 2026-12-13
 
 ### Changed
