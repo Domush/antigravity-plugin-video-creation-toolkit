@@ -124,7 +124,7 @@ Long-running MCP tools accept `async: true` to spawn a detached worker (`lib/job
 
 The **Video Creation Studio** sidecar provides live project-local workspace sync inside a compact 4-tab layout (`Timeline`, `Review`, `Brand`, `Activity`) paired with a sticky header, on-demand Runtime Health drawer, and pinned **Stage Monitor** featuring `MM:SS:FF` timecode scrubbing, frame-by-frame stepping, speed cycling, safe-zone overlays, A/B comparison, and timestamped revision notes that can be promoted into permanent editing rules:
 
-- **`Timeline` & `Brand`:** Inspect audio waveforms, switch or audition reusable voice profiles, edit script segments inline, inspect beat markers, and review brand palettes and typography tokens.
+- **`Timeline` & `Brand`:** Inspect audio waveforms, switch or audition reusable voice profiles, edit script segments inline (automatically marking edited segments stale for voiceover re-synthesis), inspect beat markers, and review brand palettes and typography tokens.
 - **`Review` & `Media & Asset Approval`:** Discovers candidate review manifests and temporary HTML comparison sheets in your workspace `.vct/` directory, rendering dark-themed inline HTML, image, audio, and video preview cards with approve/reject controls, QA frame inspection, and OS-native `Open` and `Open Preview` actions.
 - **Media Playback & `Activity`:** Streams audio and video inside the sandboxed sidebar with seeking support, live job log viewing, background job cancellation, automatic `Latest Rendered Video` updates whenever newer renders or smoke tests complete, and live change notifications.
 

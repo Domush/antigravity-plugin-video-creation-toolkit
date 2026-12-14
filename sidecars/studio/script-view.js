@@ -56,9 +56,10 @@
 
     let cursor = 0;
     return baseList.map((item, idx) => {
-      const segId = item.segmentId || item.id || `seg_${String(idx + 1).padStart(2, "0")}`;
-      const s = scriptById.get(segId) || scriptSegs[idx] || null;
-      const v = voById.get(segId) || voSegs[idx] || null;
+      const candidateId = item.segmentId || item.id || null;
+      const s = (candidateId && scriptById.get(candidateId)) || scriptSegs[idx] || null;
+      const segId = s?.id || candidateId || `seg_${String(idx + 1).padStart(2, "0")}`;
+      const v = voById.get(segId) || (candidateId && voById.get(candidateId)) || voSegs[idx] || null;
       const shot = shots[idx] || null;
       const durationSec = Number(
         v?.durationSec ?? shot?.durationSec ?? s?.actualDurationSec ?? s?.estimatedDurationSec ?? item.durationSec ?? 3
@@ -281,14 +282,24 @@
           cancelBtn.addEventListener("click", () => form.replaceWith(editBtn));
           form.addEventListener("submit", async (e) => {
             e.preventDefault();
+            const trimmedText = ta.value.trim();
+            if (!trimmedText) {
+              deps.setStatusText?.("Edit failed: narration text cannot be empty");
+              ta.focus();
+              return;
+            }
             saveBtn.disabled = true;
             try {
               const res = await deps.apiFetch(deps.buildUrl("/api/script/segment"), {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ segmentId: scene.id, text: ta.value })
+                body: JSON.stringify({ segmentId: scene.id, text: trimmedText })
               });
-              if (!res.ok) throw new Error(`HTTP ${res.status}`);
+              if (!res.ok) {
+                let detail = "";
+                try { detail = (await res.json())?.error || ""; } catch { /* ignore */ }
+                throw new Error(detail ? `HTTP ${res.status}: ${detail}` : `HTTP ${res.status}`);
+              }
               deps.setStatusText?.(`Patched ${scene.id} (marked stale)`);
               deps.onRefreshRequested?.();
             } catch (err) {

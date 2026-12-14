@@ -61,6 +61,15 @@ class MockElement {
     }
   }
   removeChild(n) { const i = this.children.indexOf(n); if (i >= 0) { this.children.splice(i, 1); n.parentNode = null; } return n; }
+  replaceWith(n) {
+    if (!this.parentNode) return;
+    const idx = this.parentNode.children.indexOf(this);
+    if (idx < 0) return;
+    if (n.parentNode) n.parentNode.removeChild(n);
+    n.parentNode = this.parentNode;
+    this.parentNode.children.splice(idx, 1, n);
+    this.parentNode = null;
+  }
   remove() { this.parentNode?.removeChild(this); }
   replaceChildren(...nodes) { for (const old of this.children) old.parentNode = null; this.children = []; this._text = ""; this.append(...nodes); }
   addEventListener(type, fn) { if (!this._listeners.has(type)) this._listeners.set(type, new Set()); this._listeners.get(type).add(fn); }
@@ -505,4 +514,94 @@ test("VctStudioJobs & VctStudioMonitor - hides duplicate-file A/B toggle and seq
   assert.equal(playerB.playCount, 0, "play() waits for seeked event when seeking to resumeTime");
   playerB.dispatchEvent({ type: "seeked" });
   assert.equal(playerB.playCount, 1);
+});
+
+test("VctStudioScript - inline Save (mark stale) sends script segment id even when storyboard shots omit segmentId", async () => {
+  const doc = createMockDocument();
+  const addNode = (tag, id, cls = "") => {
+    const n = doc.createElement(tag);
+    if (id) n.id = id;
+    if (cls) n.className = cls;
+    doc.body.append(n);
+  };
+  addNode("div", "pacing-bar");
+  addNode("span", "pacing-summary");
+  addNode("span", "voiceover-summary-pill");
+  addNode("span", "voiceover-model-pill");
+  addNode("div", "voiceover-brand-specs");
+  addNode("div", "voiceover-master-box");
+  addNode("span", "script-summary-pill");
+  addNode("span", "script-stale-pill");
+  addNode("div", "timeline-scene-list");
+
+  const calls = [];
+  const statuses = [];
+  let refreshes = 0;
+  let nextResponse = { ok: true, status: 200, async json() { return { ok: true }; } };
+
+  const sandbox = {
+    window: null,
+    document: doc,
+    Math,
+    Map,
+    Set,
+    Array,
+    Object,
+    String,
+    Number,
+    Boolean,
+    JSON
+  };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(REPO_ROOT, "sidecars", "studio", "script-view.js"), "utf8"), sandbox, { filename: "script-view.js" });
+
+  sandbox.window.VctStudioScript.renderUnifiedTimeline(
+    {
+      brandSystem: { brand: { aspectRatio: "9:16" } },
+      storyboard: { shots: [{ index: 1, title: "Hook", durationSec: 4.0, kind: "infographic", notes: "Hook line" }] },
+      script: { exists: true, totalWordCount: 5, targetWpm: 160, staleCount: 0, segments: [{ id: "scene_01_hook", index: 1, title: "Hook", text: "Original hook text.", visualCue: "HeroCard", shotKind: "infographic", estimatedDurationSec: 4.0, stale: false }] },
+      voiceover: { exists: false, segments: [] }
+    },
+    {
+      buildUrl: (p) => `${p}?workspace=test`,
+      apiFetch: async (url, init) => {
+        calls.push({ url, body: JSON.parse(init.body) });
+        return nextResponse;
+      },
+      setStatusText: (msg) => statuses.push(msg),
+      onRefreshRequested: () => { refreshes += 1; }
+    }
+  );
+
+  const editBtn = doc.getElementById("timeline-scene-list").findAll((n) => n.tagName === "BUTTON" && n.textContent === "Edit")[0];
+  assert.ok(editBtn);
+  editBtn.click();
+
+  const form = doc.getElementById("timeline-scene-list").findAll((n) => n.tagName === "FORM")[0];
+  const ta = form.findAll((n) => n.tagName === "TEXTAREA")[0];
+
+  // Empty/whitespace submission is rejected cleanly without calling API
+  ta.value = "   ";
+  await form.dispatchEvent({ type: "submit" });
+  assert.equal(calls.length, 0);
+  assert.equal(statuses.at(-1), "Edit failed: narration text cannot be empty");
+
+  // Failed HTTP response surfaces backend JSON error message
+  ta.value = "Updated hook copy.";
+  nextResponse = { ok: false, status: 404, async json() { return { error: "Script missing" }; } };
+  await form.dispatchEvent({ type: "submit" });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].body, { segmentId: "scene_01_hook", text: "Updated hook copy." });
+  assert.equal(statuses.at(-1), "Edit failed: HTTP 404: Script missing");
+
+  // Valid submission resolves authoritative script segment id (not "seg_01")
+  nextResponse = { ok: true, status: 200, async json() { return { ok: true }; } };
+  await form.dispatchEvent({ type: "submit" });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].body.segmentId, "scene_01_hook");
+  assert.equal(statuses.at(-1), "Patched scene_01_hook (marked stale)");
+  assert.equal(refreshes, 1);
 });

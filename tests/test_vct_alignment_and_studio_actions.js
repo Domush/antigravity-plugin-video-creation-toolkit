@@ -29,6 +29,7 @@ import {
   readJobLogTail,
   selectWorkspaceVoice
 } from "../lib/studio-actions.js";
+import { collectStoryboardAndQaSection } from "../lib/studio-media.js";
 
 test("timeline-resolver - aligns display tokens, builds caption chunks, and resolves word-anchored/relative cues", () => {
   const words = normalizeTimedWords([
@@ -355,6 +356,15 @@ test("studio-actions - review decisions, notes lifecycle, rule promotion, inline
     const env = { VCT_VOICES_DIR: path.join(tmpRoot, "voices") };
     const voiceSel = selectWorkspaceVoice({ workspaceRoot: tmpRoot, voiceId: "engineer-dry", env });
     assert.equal(voiceSel.voiceId, "engineer-dry");
+
+    fs.writeFileSync(path.join(vctDir, "storyboard.json"), JSON.stringify({
+      updatedAt: "2026-12-13T10:00:00.000Z",
+      totalDurationSec: 4.5,
+      shots: [{ index: 1, id: "shot_01", segmentId: "hook", title: "Hook", durationSec: 4.5, kind: "infographic", notes: "Hook" }]
+    }), "utf8");
+    const sbSection = collectStoryboardAndQaSection(vctDir, tmpRoot, { listJobs: () => [] });
+    assert.equal(sbSection.storyboard.shots[0].segmentId, "hook");
+    assert.equal(sbSection.storyboard.shots[0].id, "shot_01");
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }

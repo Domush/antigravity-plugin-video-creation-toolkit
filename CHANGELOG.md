@@ -2,6 +2,11 @@
 
 All notable changes to `antigravity-plugin-video-creation-toolkit` will be documented in this file.
 
+## [1.1.1] - 2026-12-13
+
+### Fixed
+- **Studio Inline Script Editing (`Save (mark stale)`):** Aligned storyboard timeline scenes with their matching script segments so saving edited narration in Video Creation Studio updates the intended segment and marks it stale, while blocking empty edits and displaying clear error details.
+
 ## [1.1.0] - 2026-12-13
 
 ### Added
