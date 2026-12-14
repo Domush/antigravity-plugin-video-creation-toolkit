@@ -5,9 +5,9 @@ description: Pre-render storyboard still/contact-sheet inspection (vct_storyboar
 
 # Visual QA & Self-Learning Loop (`visual-qa-learner`)
 
-Verify every composition visually before and after rendering, fix timestamped notes surgically, and compound editing preferences into dated rules.
+Verify every composition visually before and after rendering, fix timestamped notes surgically, and persist user preferences into dated rules.
 
-## 1. Pre-Render Storyboard Gate (`vct_storyboard`)
+## 1. Pre-Render Storyboard Check (`vct_storyboard`)
 
 1. Save the structured shot list (`title`, `durationSec`, `kind`, `notes`, and optional `videoPath`/`htmlPath`/`imagePath`/`timestampSec`):
    ```json
@@ -28,11 +28,10 @@ Verify every composition visually before and after rendering, fix timestamped no
      "rows": 3
    }
    ```
-3. **Inspect with `read_file` & Visual/Audio-First Selection:** Open `sheetPath` (or `stillPaths`) and check:
-   - Text readability, contrast, and safe-zone margins (no clipped edges or overlapping captions).
-   - Brand alignment (correct palette, fonts, aspect ratio from `.vct/BRAND.md`).
+3. **Inspect with `read_file`:** Open `sheetPath` (or `stillPaths`) and verify:
+   - Text legibility, contrast, proper glyph rendering for the project's language, and safe-zone margins (no clipped edges or overlapping captions).
+   - Alignment with the active brand design system in `.vct/BRAND.md` and any user-requested overrides.
    - Subject framing and pacing progression across shots.
-   - When presenting alternative shot compositions, palettes, or audio/voice takes to the user, pair `ask_question` with concrete `.vct/previews/*.html` / `.vct/media-review.json` visual or audio previews (or contact sheets) rather than text-only questions. For multi-shot browser captures, pass `async: true` and poll with `schedule` sleep/wake + `vct_status({ action: "get", jobId })`.
 
 ---
 
@@ -45,18 +44,18 @@ Run `vct_qa` on every smoke-test or final MP4:
   "sampleCount": 4
 }
 ```
-- Verify `passed: true` and zero brand/resolution/FPS mismatches.
-- Check `audioVolume.meanDb` and `maxDb`: ensure dialogue sits near the brand target (typically `-18 dB` to `-14 dB`, no clipping near `0 dB`, and not overly quiet `< -30 dB`).
-- Inspect every extracted image in `framePaths` (`.vct/qa_frames/qa_frame_*.png`) via `read_file` to catch black frames, frozen overlays, or layout drift.
+- Confirm `passed: true` and verify resolution and FPS match the project target.
+- Check `audioVolume.meanDb` and `maxDb`: verify levels match the project's intended loudness (typically `-18 dB` to `-14 dB` for narrated content, with clean headroom below `0 dB`, unless the user requested quieter/ambient audio).
+- Inspect every extracted image in `framePaths` (`.vct/qa_frames/qa_frame_*.png`) via `read_file` to catch black frames, frozen overlays, text clipping, or layout drift.
 
 ---
 
 ## 3. Surgical Patching & Rule Persistence (`vct_learn`)
 
-When the user gives timestamped feedback (e.g., `"at 0:23 center the title and lower music"`):
+When the user gives timestamped feedback (for example, `"at 0:23 center the title and lower music"`):
 1. Locate the exact shot in `.vct/storyboard.json` or scene file covering that timestamp.
-2. Patch **only** the affected shot/segment, re-generate its still via `vct_storyboard`, and verify with a short preview or targeted re-render.
-3. Persist a concise, dated rule so future shots and sessions avoid repeating the mistake:
+2. Patch **only** the affected shot or segment, regenerate its still via `vct_storyboard`, and verify with a short preview or targeted re-render.
+3. Persist a concise, dated rule so future shots and sessions honor the preference:
    ```json
    {
      "action": "add",
@@ -66,5 +65,5 @@ When the user gives timestamped feedback (e.g., `"at 0:23 center the title and l
      "rule": "Center main callout titles vertically and keep background music ducked -18 dB under voiceover."
    }
    ```
-   - Use `scope: "global"` when the user states a permanent channel-wide preference, or `scope: "project"` for video-specific direction.
+   - Use `scope: "global"` for permanent cross-project preferences, or `scope: "project"` for video-specific direction.
    - Review active rules anytime with `vct_learn(action: "list")`.

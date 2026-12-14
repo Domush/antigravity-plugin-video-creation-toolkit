@@ -384,7 +384,7 @@ test("lib/script.js and lib/research.js - hashing, stale retention, and forbidde
   assert.throws(() => scriptToStoryboardShots({ segments: [] }), { name: "TypeError", message: /non-empty segments array/ });
 });
 
-test("targetAudience normalization and audience-calibrated jargon warnings across linter and analyzeScript", () => {
+test("targetAudience normalization, custom audiences, multilingual timing, and grammar-respecting linter", () => {
   assert.equal(DEFAULT_TARGET_AUDIENCE, "end-users");
   assert.deepEqual(TARGET_AUDIENCES, ["general-public", "end-users", "technical", "experts"]);
   assert.equal(normalizeTargetAudience("General public"), "general-public");
@@ -392,13 +392,49 @@ test("targetAudience normalization and audience-calibrated jargon warnings acros
   assert.equal(normalizeTargetAudience("TECHNICAL"), "technical");
   assert.equal(normalizeTargetAudience("Experts"), "experts");
   assert.equal(normalizeTargetAudience(undefined), "end-users");
-  assert.throws(() => normalizeTargetAudience("alien-audience"), { name: "TypeError", message: /Invalid targetAudience/ });
+  assert.equal(normalizeTargetAudience("Medical Students"), "Medical Students");
+  assert.throws(() => normalizeTargetAudience("   "), { name: "TypeError", message: /Invalid targetAudience/ });
 
   const jargonText = "Our fast C99 hook clamps CLI payloads using SQLite FTS5 and BM25 without external deps.";
   assert.ok(detectAudienceJargon(jargonText, "end-users").length >= 4);
   assert.ok(detectAudienceJargon("It formats JSON via API.", "general-public").includes("api"));
   assert.deepEqual(detectAudienceJargon(jargonText, "technical"), []);
   assert.deepEqual(detectAudienceJargon(jargonText, "experts"), []);
+  assert.deepEqual(detectAudienceJargon(jargonText, "Backend Engineers"), []);
+
+  // Everyday words and grammatical English never false-positive
+  const everydayGrammatical = "Keep the audio clean so there is no manual work on your project timeline, which renders the final review effortless.";
+  assert.deepEqual(detectAudienceJargon(everydayGrammatical, "end-users"), []);
+  assert.deepEqual(detectTelegraphicPhrasing(everydayGrammatical), []);
+  const cleanEverydayLint = lintScriptQuality([{ id: "s1", text: everydayGrammatical }], { targetAudience: "end-users" });
+  assert.equal(cleanEverydayLint.ok, true);
+  assert.equal(cleanEverydayLint.warnings.length, 0);
+
+  // 30-word natural compound sentence does not trigger premature brevity warnings
+  const naturalSentence = "When you prepare a thoughtful documentary script for viewers across the world, keeping complete clauses and natural transitions makes every complex historical shift much easier to follow.";
+  const naturalAnalysis = analyzeScript(naturalSentence, { targetAudience: "general-public" });
+  assert.deepEqual(naturalAnalysis.longSentences, []);
+
+  // Multilingual scripts (CJK and Spanish) segment accurately without English-only contraction warnings
+  const jaDoc = buildScriptDocument({
+    title: "日本語ガイド",
+    language: "ja",
+    targetAudience: "Small Business Owners",
+    segments: [{ title: "導入", text: "このツールを使うと、毎日の動画編集作業を驚くほど簡単に自動化できます。音声と字幕も自動で揃います。" }]
+  });
+  assert.equal(jaDoc.language, "ja");
+  assert.equal(jaDoc.targetAudience, "Small Business Owners");
+  assert.ok(jaDoc.totalWordCount > 10);
+  const jaLint = lintScriptQuality(jaDoc.segments, { language: "ja", targetAudience: "Small Business Owners" });
+  assert.equal(jaLint.ok, true);
+  assert.equal(jaLint.warnings.length, 0);
+
+  const esAnalysis = analyzeScript(
+    "Cuando grabas un tutorial paso a paso para tus clientes, explicar cada paso con claridad marca la diferencia desde el primer segundo.",
+    { language: "es", targetAudience: "end-users", forbiddenPhrases: ["paso a paso"] }
+  );
+  assert.equal(esAnalysis.language, "es");
+  assert.deepEqual(esAnalysis.forbiddenPhrasesFound, ["paso a paso"]);
 
   const endUserCheck = analyzeScript(jargonText, { targetAudience: "end-users" });
   assert.equal(endUserCheck.targetAudience, "end-users");
@@ -417,9 +453,10 @@ test("targetAudience normalization and audience-calibrated jargon warnings acros
   const ctx = createScriptEnv("vct-script-audience-");
   return (async () => {
     try {
-      await ctx.tools.vct_brand({ action: "init", templateId: "creator", targetAudience: "general-public" });
+      await ctx.tools.vct_brand({ action: "init", templateId: "creator", targetAudience: "general-public", language: "en" });
       const gotBefore = await ctx.tools.vct_script({ action: "get" });
       assert.equal(gotBefore.targetAudience, "general-public");
+      assert.equal(gotBefore.language, "en");
       assert.equal(gotBefore.audienceProfile.label, "General Public");
 
       const saved = await ctx.tools.vct_script({
@@ -430,20 +467,20 @@ test("targetAudience normalization and audience-calibrated jargon warnings acros
       assert.equal(saved.script.targetAudience, "general-public");
       assert.ok(saved.analysis.warnings.some((w) => w.includes("General Public")));
 
-      await ctx.tools.vct_brand({ action: "set", targetAudience: "technical" });
+      await ctx.tools.vct_brand({ action: "set", targetAudience: "High School Students", language: "es" });
       const brandAfter = await ctx.tools.vct_brand({ action: "get" });
-      assert.equal(brandAfter.brand.script.targetAudience, "technical");
+      assert.equal(brandAfter.brand.script.targetAudience, "High School Students");
+      assert.equal(brandAfter.brand.script.language, "es");
       assert.throws(() => normalizeTargetAudience(123), TypeError);
 
-      // Telegraphic shorthand, exclusionary wording, and newcomer production jargon detection
-      assert.ok(detectTelegraphicPhrasing("Match viewer tone clean with no manual resync work.").length >= 1);
-      const badStyle = lintScriptQuality(
-        [{ id: "s1", text: "Match viewer tone clean with no manual resync work on your timeline with our plain-English tool." }],
+      // Placeholder text detection works across languages
+      assert.ok(detectTelegraphicPhrasing("Introduce {{product_name}} here [insert demo].").length >= 2);
+      const placeholderLint = lintScriptQuality(
+        [{ id: "s1", text: "Introduce {{product_name}} here before concluding." }],
         { targetAudience: "end-users" }
       );
-      assert.ok(badStyle.warnings.some((w) => w.code === "excessive_jargon" && w.terms.includes("timeline")));
-      assert.ok(badStyle.warnings.some((w) => w.code === "telegraphic_shorthand"));
-      assert.ok(badStyle.warnings.some((w) => w.code === "exclusionary_language_label"));
+      assert.equal(placeholderLint.ok, false);
+      assert.ok(placeholderLint.issues.some((i) => i.code === "placeholder_in_speech"));
     } finally {
       ctx.cleanup();
     }

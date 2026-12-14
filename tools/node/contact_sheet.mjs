@@ -14,20 +14,32 @@ function findSystemFontFile() {
   const candidates =
     process.platform === "win32"
       ? [
-          "C:\\Windows\\Fonts\\arial.ttf",
           "C:\\Windows\\Fonts\\segoeui.ttf",
+          "C:\\Windows\\Fonts\\msyh.ttc",
+          "C:\\Windows\\Fonts\\YuGothR.ttc",
+          "C:\\Windows\\Fonts\\malgun.ttf",
+          "C:\\Windows\\Fonts\\arial.ttf",
           "C:\\Windows\\Fonts\\consola.ttf"
         ]
       : process.platform === "darwin"
         ? [
+            "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+            "/System/Library/Fonts/PingFang.ttc",
             "/System/Library/Fonts/Helvetica.ttc",
             "/Library/Fonts/Arial.ttf"
           ]
         : [
+            "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+            "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
             "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
             "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"
           ];
   return candidates.find((p) => fs.existsSync(p)) || null;
+}
+
+function truncateCodePoints(str, maxLen) {
+  const chars = Array.from(String(str || ""));
+  return chars.length > maxLen ? `${chars.slice(0, Math.max(1, maxLen - 1)).join("")}…` : chars.join("");
 }
 
 function escapeFfmpegPath(filePath) {
@@ -171,7 +183,7 @@ async function renderShotStill({
         dataPayload
       });
     } else {
-      const titleFile = writeTempText("title", (shot.title || `Shot ${shotId}`).slice(0, 32));
+      const titleFile = writeTempText("title", truncateCodePoints(shot.title || `Shot ${shotId}`, 32));
       const kindFile = writeTempText("kind", `${shot.kind || "scene"} | ${shot.durationSec ?? 3}s`);
       const cardVf = [
         `drawtext=${fontOpt}textfile='${escapeFfmpegPath(titleFile)}':expansion=none:fontcolor=#F8FAFC:fontsize=18:x=(w-text_w)/2:y=(h-text_h)/2-12`,
@@ -184,7 +196,7 @@ async function renderShotStill({
       );
     }
 
-    const labelFile = writeTempText("label", `#${shotId} ${formatTs(cumSec)} ${(shot.title || "").slice(0, 22)}`.trim());
+    const labelFile = writeTempText("label", `#${shotId} ${formatTs(cumSec)} ${truncateCodePoints(shot.title || "", 22)}`.trim());
     const safeBoxes = buildSafeZoneDrawboxes(safeZone, tileWidth, tileHeight, shotViewport || viewport);
     const labelVf = [
       `scale=${tileWidth}:${tileHeight}:force_original_aspect_ratio=decrease`,

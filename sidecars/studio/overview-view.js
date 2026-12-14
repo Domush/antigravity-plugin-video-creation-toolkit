@@ -204,6 +204,8 @@
       ["Safe Zones", safe],
       ["Captions", brand.captions?.enabled ? (brand.captions.position || "on") : "off"],
       ["Audience", brand.script?.targetAudience || "end-users"],
+      ...(brand.script?.language ? [["Language", brand.script.language]] : []),
+      ...(brand.maxDurationSec ? [["Max Duration", `${brand.maxDurationSec}s`]] : []),
       ["Target WPM", brand.script?.targetWpm ? `${brand.script.targetWpm} wpm` : "--"],
       ["Loudness", brand.voiceover?.targetLufs !== undefined ? `${brand.voiceover.targetLufs} LUFS` : "--"]
     ];

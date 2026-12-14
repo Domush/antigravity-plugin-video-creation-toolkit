@@ -222,18 +222,28 @@ test("qa-media - probes stream specs, resolution, duration, and EBU R128 loudnes
   }
 });
 
-test("script-linter - catches AI clichés, markup, generic openers, and missing contractions", () => {
+test("script-linter - catches AI clichés, markup, placeholders, generic openers, and opt-in contractions", () => {
   assert.ok(DEFAULT_AI_CLICHES.includes("game-changer"));
-  const bad = lintScriptQuality([
-    { id: "hook", text: "Hey guys, today we are going to unlock the power of this **game-changer** https://example.com tool." },
-    { id: "b2", text: "One two three four five. Six seven eight nine ten. One two three four five. Six seven eight nine ten." },
-    { id: "b3", text: "One two three four five six. Seven eight nine ten eleven twelve. One two three four five six. Seven eight nine ten eleven twelve." }
-  ]);
+  const bad = lintScriptQuality(
+    [
+      { id: "hook", text: "Hey guys, today we are going to unlock the power of this **game-changer** https://example.com tool." },
+      { id: "b2", text: "One two three four five. Six seven eight nine ten. One two three four five. Six seven eight nine ten." },
+      { id: "b3", text: "One two three four five six. Seven eight nine ten eleven twelve. One two three four five six. Seven eight nine ten eleven twelve." }
+    ],
+    { requireContractionsWhenWordsAtLeast: 55 }
+  );
   assert.equal(bad.ok, false);
   assert.ok(bad.issues.some((i) => i.code === "cliche_phrase"));
   assert.ok(bad.issues.some((i) => i.code === "raw_markup_in_speech"));
   assert.ok(bad.warnings.some((w) => w.code === "generic_opener"));
   assert.ok(bad.warnings.some((w) => w.code === "zero_contractions"));
+
+  // Formal English or non-English scripts do not get forced into contractions by default
+  const formal = lintScriptQuality([
+    { id: "s1", text: "Across the twentieth century, urban transit systems evolved through deliberate municipal investment and careful long-term engineering across dozens of growing metropolitan regions." }
+  ]);
+  assert.equal(formal.ok, true);
+  assert.equal(formal.warnings.some((w) => w.code === "zero_contractions"), false);
 
   const clean = lintScriptQuality([
     { id: "hook", text: "This plugin cuts token waste fast." },
@@ -280,6 +290,20 @@ test("sfx-synth, waveform, voice-library, and preflight work deterministically",
     });
     assert.equal(pre.passed, false);
     assert.ok(pre.errors.some((w) => w.includes("59s")));
+
+    // 9:16 brands without an explicit maxDurationSec do not trigger an arbitrary 59s error
+    fs.writeFileSync(
+      path.join(tmpRoot, "brand-9x16.json"),
+      JSON.stringify({ aspectRatio: "9:16", fonts: { heading: "Space Grotesk" } }),
+      "utf8"
+    );
+    const preUnbounded = runPreflight({
+      cwd: tmpRoot,
+      entry: htmlPath,
+      brandPath: "brand-9x16.json",
+      storyboardPath: "sb.json"
+    });
+    assert.equal(preUnbounded.passed, true);
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }

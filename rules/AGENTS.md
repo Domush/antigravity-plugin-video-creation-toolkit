@@ -1,42 +1,42 @@
 # Video Creation Toolkit — Always-On Production Standards
 
-When `video-creation-toolkit` is active, agents MUST enforce these production gates across the **Script -> Voiceover -> Storyboard -> Smoke Test -> Render** pipeline:
+When `video-creation-toolkit` is active, honor **user direction first**: any audience, language, tone, style, pacing, duration, engine, or visual preference specified by the user always takes precedence. Apply the standards below as smart defaults across the **Script -> Voiceover -> Storyboard -> Smoke Test -> Render** pipeline whenever the user leaves those choices open.
+
+## Core Production Gates
 
 1. **Brand-First Gate:**
-   - Never guess colors, fonts, caption placement, aspect ratio, target audience depth, script tone/WPM, voiceover model, or SFX levels.
-   - Check the workspace brand system via `vct_brand(action: "get")` before styling, scripting, synthesizing voiceovers, or rendering.
-   - If `.vct/brand-design-system.json` is missing or lacks an explicit target audience selection, prompt the user via `ask_question` (`brand-griller`) for **Target Audience** (`End-Users (Default — plain everyday language, minimal technical jargon)`, `General Public`, `Technical`, or `Experts`) before saving via `vct_brand(action: "init" | "set")` or authoring scripts.
+   - Load `.vct/brand-design-system.json` with `vct_brand(action: "get")` before styling, scripting, synthesizing narration, or rendering.
+   - If no brand system is configured yet: initialize directly via `vct_brand(action: "init" | "set")` when the user has already provided their style, audience, and language; otherwise invoke `brand-griller` (`ask_question`) to confirm **Target Audience** (starter presets `End-Users`, `General Public`, `Technical`, `Experts`, or any custom audience), language, format, visual tokens, and audio targets.
 
 2. **Script & Voiceover Gate:**
-   - Author structured spoken segments via `vct_script(action: "save" | "patch_segment")` before synthesizing narration, respecting `brand.script` (`targetAudience`, `targetWpm`, `forbiddenPhrases`, `instructions`) and learned script rules. Write both spoken narration and visual card copy in complete, natural, grammatical sentences accessible to an international audience—never drop articles, verbs, or connecting words into clipped shorthand (`"Match viewer tone clean"`), and represent broad multi-mode features at their true scope. Calibrate terminology strictly to `targetAudience`: use approachable everyday concepts free of insider coding or video-production lingo (`timeline`, `resync`, `inline`, `renders`, `loudnorm`) when targeting `general-public` or `end-users` newcomers; lean into authentic engineering, architecture, and domain terminology when targeting `technical` practitioners or `experts`.
-   - For zero-shot voice cloning in `vct_brand` or `vct_voiceover`, always pair `referenceAudio` (`.wav`) with its verbatim `referenceText` transcript.
-   - Synthesize narration via `vct_voiceover` (Higgs Audio v3 via `audio.cpp`, `quantization: "auto" | "q8_0" | "bf16"`) so Whisper caption alignment and storyboard `durationSec` sync complete before rendering.
+   - Author structured segments via `vct_script(action: "save" | "patch_segment")` guided by `brand.script` (`language`, `targetAudience`, `targetWpm`, `tone`, `style`, `detailLevel`, `forbiddenPhrases`, `instructions`) and active `vct_learn` rules.
+   - Write spoken narration as complete, grammatical, natural human prose in the project's chosen language and register—preserve articles, connectors, nuance, and full meaning rather than clipping words for arbitrary brevity. Keep on-screen labels and UI badges concise, legible, and free of truncation.
+   - Match vocabulary and explanation depth to the chosen `targetAudience` across any domain (everyday concepts for general or newcomer viewers; authentic specialist precision for technical or expert viewers).
+   - Support the project's chosen audio path: synthesize narration with `vct_voiceover` (Higgs Audio v3 via `audio.cpp`, pairing `referenceAudio` + `referenceText` when zero-shot cloning) so Whisper captions and storyboard durations stay synced, or assemble user-recorded dialogue, music-led, or silent visual edits directly.
 
-3. **Storyboard-Before-Render Gate:**
-   - Always author and save a structured shot plan (`vct_storyboard(action: "save_shots")` or `vct_script(action: "to_storyboard")`), generate per-shot stills or a labeled contact sheet (`vct_storyboard(action: "contact_sheet")`), and visually inspect the generated PNG(s) with `read_file` before rendering full-length MP4s.
+3. **Asset Consent & Interactive Preview Gate:**
+   - Present candidate workspace images, clips, logos, music tracks, or voice samples to the user for explicit approval before embedding—stage candidates in `.vct/media-review.json` or `.vct/previews/*.html` (for the Studio `Media & Asset Approval` panel) or display contact sheets in chat alongside `ask_question`.
+   - Pair creative decisions (palettes, typography, caption styling, voice samples, music cuts, shot layouts) with concrete visual or audio previews so the user chooses from real examples.
 
-4. **Smoke-Test First:**
-   - Validate new motion templates, shader/3D scenes, or heavy compositions with a short slice (`vct_render` with `previewSeconds: 7–10`) before launching full-duration renders.
+4. **Storyboard-Before-Render Gate:**
+   - Save a structured shot plan (`vct_storyboard(action: "save_shots")` or `vct_script(action: "to_storyboard")`), render per-shot stills or a contact sheet (`vct_storyboard(action: "contact_sheet")`), and inspect the generated PNG(s) with `read_file` before running full-length renders (unless the user explicitly asks to skip storyboarding for a quick utility edit).
 
-5. **Timestamped Feedback & Rule Persistence:**
-   - When the user gives timestamped revision notes (for example, `"at 0:23 center text"`), patch only the affected shot(s) or script segments (`vct_script(action: "patch_segment")` + `vct_voiceover(action: "synthesize_segment")`) rather than regenerating unaffected scenes, and persist a dated editing rule via `vct_learn(action: "add", scope: "project" | "global", category: "...", timestamp: "...", rule: "...")`.
+5. **Smoke-Test First:**
+   - Validate new motion templates, 3D scenes, or complex compositions with a short slice (`vct_render` with `previewSeconds: 7–10`) before full-duration rendering.
 
-6. **No Raw Binary Dumps:**
-   - Never dump massive FFmpeg stderr logs, full Whisper word-level JSON payloads, or raw binary outputs into chat.
-   - Use compact summaries from `vct_doctor`, `vct_probe`, `vct_script`, `vct_voiceover`, `vct_transcribe`, `vct_beat_sync`, `vct_route`, `vct_qa`, and `vct_status`, and inspect generated images (`contact_sheet`, `qa_frames`) directly with `read_file`.
+6. **Timestamped Feedback & Rule Persistence:**
+   - On timestamped revision notes (for example, `"at 0:23 center text"`), patch only the affected shot(s) or script segments (`vct_script(action: "patch_segment")` + `vct_voiceover(action: "synthesize_segment")`) and save a dated editing rule via `vct_learn(action: "add", scope: "project" | "global", category: "...", timestamp: "...", rule: "...")`.
 
-7. **Async Background Jobs & `vct_status` Polling:**
-   - For long-running tasks (`vct_render`, `vct_voiceover` setup/synthesis, `vct_transcribe`, `vct_storyboard` contact sheets, `vct_beat_sync`, `vct_research` downloads, `vct_brand` style cloning), pass `async: true` to return a `jobId` immediately without blocking MCP tool calls.
-   - Pair `async: true` with `schedule` sleep/wake polling and `vct_status({ action: "get", jobId })` (or `action: "logs"` / `action: "cancel"`) until `status` reaches `"ok"`, `"warn"`, `"error"`, or `"cancelled"`.
+## Tool Execution Hygiene
 
-8. **Media & Asset Consent Gate:**
-   - Never silently choose, copy, or embed workspace images, screenshots, video clips, logos, music tracks, or voice reference WAVs that the user did not explicitly supply or approve.
-   - Before using any discovered or candidate media/audio file, present all candidate assets to the user for explicit approval—either by writing a candidate preview manifest (`.vct/media-review.json`) / temporary HTML preview sheet (`.vct/previews/*.html`) surfaced in the Studio sidebar's `Media & Asset Approval` panel, or by displaying visual contact sheets / previews directly in chat alongside `ask_question` multi-select confirmation.
+7. **No Raw Binary Dumps:**
+   - Present concise summaries from `vct_doctor`, `vct_probe`, `vct_script`, `vct_voiceover`, `vct_transcribe`, `vct_beat_sync`, `vct_route`, `vct_qa`, and `vct_status` rather than raw FFmpeg logs or full word-level JSON payloads, and inspect generated PNGs (`contact_sheet`, `qa_frames`) directly with `read_file`.
 
-9. **Visual/Audio-First Interactive Selection Gate:**
-   - Creative questions and style/asset decisions (palettes, typography/caption treatments, reference styles, candidate B-roll/screenshots, voice samples, music cuts, storyboard compositions) MUST be paired with concrete **visual or audio previews** (Studio sidebar preview cards via `.vct/media-review.json`, temporary `.vct/previews/*.html` comparison sheets, or contact-sheet PNGs inspected/shown before selection) rather than guessing or asking abstract text-only `ask_question` prompts.
+8. **Async Background Jobs & `vct_status` Polling:**
+   - Pass `async: true` on long-running calls (`vct_render`, `vct_voiceover` setup/synthesis, `vct_transcribe`, `vct_storyboard` captures, `vct_beat_sync`, `vct_research` downloads, `vct_brand` style cloning) to get an immediate `jobId`, then poll with `schedule` sleep/wake and `vct_status({ action: "get", jobId })` (or `"logs"` / `"cancel"`).
 
-10. **Anti-Slop Craft Standard:**
-   - **Audio:** Keep neural TTS `speed: 1.0` (control pacing via `targetWpm` and per-segment `pauseAfterMs`, never `atempo` shimmer). Trim dead air, master mixes with `sidechaincompress` music ducking + two-pass linear `loudnorm` (`-14 LUFS` Shorts / `-16 LUFS` long-form), and prefer subtle tactile foley (`lib/sfx-synth.js`) over loud stock whooshes.
-   - **Copy:** Lint narration with `lintScriptQuality()` and `analyzeScript()` against the selected `targetAudience` (`general-public`, `end-users` default, `technical`, `experts`)—ban AI buzzword clichés, generic filler intros, telegraphic/word-dropped shorthand, regionally exclusionary language labels, and raw URLs/markdown in spoken text; write complete idiomatic sentences suited for an international audience; match terminology accurately to `targetAudience` (accessible everyday concepts for `general-public`/`end-users`, authentic specialist precision for `technical`/`experts`); represent capabilities at their full scope; require natural contractions and varied sentence rhythm.
-   - **Visuals & Motion:** Avoid purple-cyan radial glows, heavy glassmorphism blur, linear UI transitions, and bouncy rainbow captions. Use matte surface hierarchy or print-paper editorial palettes, `window.__VCT__.ease` physical curves, `tabular-nums` for counters, real domain artifacts, and `--safe-zone` / `--check-layout` QA before final render.
+## Default Craft Standards (When Unspecified)
+
+- **Audio:** Default neural TTS `speed` to `1.0` and shape pacing via `targetWpm` and per-segment `pauseAfterMs`. Duck background music under speech, normalize mixes linearly to target loudness (`-14 LUFS` short-form / `-16 LUFS` long-form), and favor subtle tactile sound design over overpowering transitions.
+- **Copy:** Write specific, human-sounding narration in the project's language, speaking URLs and references naturally (no raw URLs or markdown syntax in spoken text) and honoring `brand.script.forbiddenPhrases`.
+- **Visuals & Motion:** Start from the matched brand template or curated style recipe (`vct_route`), using clear surface hierarchy, physical easing curves, `tabular-nums` for changing numbers, authentic domain visuals, and safe-zone layout verification before final export.

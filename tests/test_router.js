@@ -318,6 +318,10 @@ test("lib/router.js - recommendRoute maps all content types, aesthetics, fallbac
   assert.equal(docRoute.suggestedBrandTemplate, "documentary");
   assert.equal(docRoute.stylePresets[0].id, "lemo-neo-noir");
 
+  // Explicit documentary signal takes priority even on 9:16 vertical aspect ratio
+  const docVerticalRoute = recommendRoute({ contentType: "documentary", aspectRatio: "9:16" });
+  assert.equal(docVerticalRoute.suggestedBrandTemplate, "documentary");
+
   // Fallback chain when primary runtime is unavailable
   assert.deepEqual(FALLBACK_CHAINS.blender, ["hyperframes", "ffmpeg"]);
   const blenderMissingReport = {

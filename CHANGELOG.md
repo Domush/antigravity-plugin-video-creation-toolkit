@@ -2,6 +2,12 @@
 
 All notable changes to `antigravity-plugin-video-creation-toolkit` will be documented in this file.
 
+## [2.0.0] - 2026-12-14
+
+### Changed
+- **User-First Creative Control & Streamlined Production Standards:** Organized the toolkit's production guidelines and guided workflows around user direction—supporting full customization of visual style, audio levels, voiceover speed, pacing, and video length across both horizontal and vertical formats.
+- **Custom Target Audiences & Multilingual Script Authoring:** Expanded brand profiles, script authoring, and speech alignment to support any custom audience alongside the four starter profiles, with language-aware word and sentence timing across Latin and non-Latin scripts and natural, grammatical script checks without rigid word-count or phrasing constraints.
+
 ## [1.1.1] - 2026-12-13
 
 ### Fixed

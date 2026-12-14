@@ -91,11 +91,11 @@
     const summaryEl = document.getElementById("pacing-summary");
     if (!barEl) return;
     const totalSec = scenes.reduce((acc, s) => acc + s.durationSec, 0);
-    const isVertical = brandSystem?.brand?.aspectRatio === "9:16";
-    const overShorts = isVertical && totalSec > 59;
+    const maxDur = Number(brandSystem?.brand?.maxDurationSec);
+    const overLimit = Number.isFinite(maxDur) && maxDur > 0 && totalSec > maxDur;
     if (summaryEl) {
-      summaryEl.textContent = `${scenes.length} scene${scenes.length === 1 ? "" : "s"} · ${totalSec.toFixed(1)}s${overShorts ? " (>59s!)" : ""}`;
-      summaryEl.style.color = overShorts ? "var(--err)" : "";
+      summaryEl.textContent = `${scenes.length} scene${scenes.length === 1 ? "" : "s"} · ${totalSec.toFixed(1)}s${overLimit ? ` (>${maxDur}s!)` : ""}`;
+      summaryEl.style.color = overLimit ? "var(--err)" : "";
     }
     if (scenes.length === 0 || totalSec <= 0) {
       barEl.replaceChildren();
@@ -103,7 +103,7 @@
     }
     const segBtns = scenes.map((scene, idx) => {
       const pct = Math.max(4, (scene.durationSec / totalSec) * 100);
-      const btn = el("button", `pacing-seg pacing-seg-${idx % 6}${overShorts ? " pacing-seg-over" : ""}`, `#${scene.index}`);
+      const btn = el("button", `pacing-seg pacing-seg-${idx % 6}${overLimit ? " pacing-seg-over" : ""}`, `#${scene.index}`);
       btn.type = "button";
       btn.style.flex = `0 0 ${pct.toFixed(2)}%`;
       btn.title = `#${scene.index} ${scene.title} (${formatTs(scene.startSec)} – ${formatTs(scene.endSec)} · ${scene.durationSec.toFixed(1)}s)`;

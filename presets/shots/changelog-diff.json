@@ -32,5 +32,5 @@
     "changes",
     "brandTokens"
   ],
-  "notes": "Keep each diff row under 48 characters so lines never wrap awkwardly inside 9:16 safe zones."
+  "notes": "Default layout fits roughly 48 characters per diff row cleanly inside 9:16 safe zones; adjust font size or wrapping if your content needs longer lines."
 }

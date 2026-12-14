@@ -446,8 +446,21 @@ test("vct_brand & vct_research expose targetAudience choices and default cleanly
     assert.equal(scriptCheck.analysis.targetAudience, "end-users");
     assert.ok(scriptCheck.analysis.warnings.some((w) => w.includes("End-Users")));
 
+    const customAudience = await ctx.tools.vct_brand({
+      action: "init",
+      templateId: "neutral",
+      targetAudience: "Medical Researchers",
+      language: "es"
+    });
+    assert.equal(customAudience.brand.script.targetAudience, "Medical Researchers");
+    assert.equal(customAudience.brand.script.language, "es");
+
     await assert.rejects(
-      () => ctx.tools.vct_brand({ action: "init", templateId: "neutral", targetAudience: "robots" }),
+      () => ctx.tools.vct_brand({ action: "init", templateId: "neutral", targetAudience: "   " }),
+      TypeError
+    );
+    await assert.rejects(
+      () => ctx.tools.vct_brand({ action: "init", templateId: "neutral", targetAudience: 42 }),
       TypeError
     );
   } finally {

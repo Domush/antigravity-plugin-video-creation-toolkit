@@ -33,12 +33,11 @@ Download a YouTube video, Short, Reel, or TikTok and generate an FFmpeg frame co
   "save": true
 }
 ```
-- Open the returned `contactSheetPath` with `read_file` to visually inspect shot framing, text placement, cut frequency, B-roll density, and color palette.
-- For large channel scans or video+contact-sheet downloads, pass `async: true` and poll via `schedule` sleep/wake + `vct_status({ action: "get", jobId })`.
-- Pass 1–3 downloaded or local reference paths directly into `vct_brand(action: "clone_style", referenceVideos: [...])` when the user wants to replicate a reference look.
+- Open `contactSheetPath` with `read_file` to inspect shot framing, text placement, cut frequency, B-roll density, and color palette.
+- Pass 1–3 downloaded or local reference paths into `vct_brand(action: "clone_style", referenceVideos: [...])` when replicating a reference look.
 
 ### 3. Transcript Extraction (`mode: "transcript"`)
-Pull timestamped captions and full spoken text without downloading full video files:
+Pull timestamped captions and full spoken text in the video's caption language (`lang` accepts any ISO code, e.g. `"en"`, `"es"`, `"ja"`, `"fr"`):
 ```json
 {
   "mode": "transcript",
@@ -47,21 +46,22 @@ Pull timestamped captions and full spoken text without downloading full video fi
   "save": true
 }
 ```
-- Inspect the first 15–30 seconds of `transcriptSegments` to score the **hook**:
-  - **Pattern interrupt / stakes:** Does the opening 5 seconds state a concrete conflict, transformation, or curiosity gap?
-  - **Zero throat-clearing:** Flag slow greetings (`"Hey guys"`, `"Welcome back"`) or generic preamble.
-  - **Open loop:** Confirm a clear payoff promise before the 15-second mark.
+- Inspect the first 15–30 seconds of `transcriptSegments` to evaluate the **hook**:
+  - **Pattern interrupt / stakes:** How quickly does the opening establish conflict, curiosity, or value?
+  - **Direct entry:** Notice whether the creator opens with immediate substance or slow preamble.
+  - **Open loop:** Identify the payoff promise that keeps viewers watching.
 
-### 4. Spoken Script Lint (`mode: "script_check"`)
-Check pacing, estimated runtime, sentence length, target-audience jargon fit, and AI-slop clichés on a draft script (`scriptPath` or inline `text`):
+### 4. Spoken Script Check (`mode: "script_check"`)
+Check estimated runtime, sentence flow, audience clarity, and configured forbidden phrases on a draft script (`scriptPath` or inline `text`) in any language:
 ```json
 {
   "mode": "script_check",
   "scriptPath": "scripts/draft.md",
-  "targetAudience": "end-users"
+  "targetAudience": "end-users",
+  "language": "en"
 }
 ```
-- Flag technical jargon and acronyms when targeting `"general-public"` or `"end-users"` so copy stays accessible in plain everyday language.
-- Flag sentences over ~25 words for split/rewrite so spoken delivery breathes cleanly.
-- Remove flagged cliché phrases (`clichesFound`) and verify estimated spoken duration (`~150 WPM`) matches target video length.
-- Present a concise research brief (outliers, hook teardown, pacing recommendations) rather than dumping raw transcript arrays into chat.
+- `targetAudience` accepts starter profiles (`"general-public"`, `"end-users"`, `"technical"`, `"experts"`) or any custom audience string.
+- Review any flagged `clichesFound`, `forbiddenPhrasesFound`, or `jargonFound` relative to the user's chosen audience—keep terms the user intentionally wants explained or preserved, and replace generic filler with specific human phrasing.
+- Check long run-on sentences (`longSentences`) for natural spoken breathability without sacrificing grammar, tone, or necessary nuance.
+- Confirm estimated spoken duration aligns with the user's pacing (`targetWpm`) and goals, and present a concise research brief in chat.

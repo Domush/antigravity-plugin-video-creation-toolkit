@@ -45,7 +45,7 @@
     "targetAudience": "end-users",
     "targetWpm": 170,
     "hookStyle": "concrete-problem",
-    "instructions": "Land a specific hook on frame 1 (under 8 words). Vary short punchy lines with concrete detail, use natural contractions, and skip generic intros.",
+    "instructions": "Open on frame 1 with a clear, grammatical, concrete hook in natural phrasing, vary rhythm with specific detail, and skip generic filler intros.",
     "forbiddenPhrases": [
       "game-changer",
       "supercharge",

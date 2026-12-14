@@ -32,5 +32,5 @@
     "attribution",
     "brandTokens"
   ],
-  "notes": "Use brand heading serif font for documentary styles and bold sans for creator styles."
+  "notes": "Use brand heading serif font for documentary styles and bold sans for creator styles; maxQuoteWords is a starting layout default and can be increased by scaling typography."
 }

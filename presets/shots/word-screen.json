@@ -32,5 +32,5 @@
     "transcriptWords",
     "brandTokens"
   ],
-  "notes": "Reserve subtle -18 dB foley accents for key structural pivots (max 1-2 per shot); avoid popping every word."
+  "notes": "Reserve subtle -18 dB foley accents for key structural pivots (max 1-2 per shot) rather than popping every word; maxWordsPerBeat is a visual pacing default."
 }
