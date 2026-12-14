@@ -14,6 +14,7 @@ import {
   computeSegmentHash,
   computeSegmentTextHash,
   detectAudienceJargon,
+  detectTelegraphicPhrasing,
   lintScriptQuality,
   markSegmentStale,
   normalizeTargetAudience,
@@ -433,6 +434,16 @@ test("targetAudience normalization and audience-calibrated jargon warnings acros
       const brandAfter = await ctx.tools.vct_brand({ action: "get" });
       assert.equal(brandAfter.brand.script.targetAudience, "technical");
       assert.throws(() => normalizeTargetAudience(123), TypeError);
+
+      // Telegraphic shorthand, exclusionary wording, and newcomer production jargon detection
+      assert.ok(detectTelegraphicPhrasing("Match viewer tone clean with no manual resync work.").length >= 1);
+      const badStyle = lintScriptQuality(
+        [{ id: "s1", text: "Match viewer tone clean with no manual resync work on your timeline with our plain-English tool." }],
+        { targetAudience: "end-users" }
+      );
+      assert.ok(badStyle.warnings.some((w) => w.code === "excessive_jargon" && w.terms.includes("timeline")));
+      assert.ok(badStyle.warnings.some((w) => w.code === "telegraphic_shorthand"));
+      assert.ok(badStyle.warnings.some((w) => w.code === "exclusionary_language_label"));
     } finally {
       ctx.cleanup();
     }

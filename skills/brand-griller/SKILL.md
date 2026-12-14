@@ -30,7 +30,7 @@ Lock a deterministic visual and audio design system before choosing colors, font
    When building a brand from scratch, pair creative choices with concrete **visual/audio previews** (render temporary swatch/typography/caption comparison cards under `.vct/previews/*.html` or `.vct/media-review.json` in the Studio sidebar alongside `ask_question`—never ask abstract text-only design questions) across **two focused rounds**:
    - **Round 1 — Target Audience, Format, Aesthetic, Script Tone & Engine:**
      - **Target Audience (`targetAudience`):** Always confirm with `ask_question` before finalizing brand/script tone (default: `end-users`):
-       - `(Recommended) End-Users` (`"end-users"`) — Plain, everyday language focused on practical benefits with very limited technical jargon.
+       - `(Recommended) End-Users` (`"end-users"`) — Clear, everyday language written for first-time viewers with complete sentences and minimal technical or production jargon.
        - `General Public` (`"general-public"`) — Broad everyday viewers; zero technical jargon or acronyms, relatable analogies.
        - `Technical` (`"technical"`) — Practical practitioners and builders comfortable with workflows and standard engineering terms.
        - `Experts` (`"experts"`) — Specialist audience welcoming deep internals, architecture trade-offs, and technical precision.
