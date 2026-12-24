@@ -2,6 +2,11 @@
 
 All notable changes to `antigravity-plugin-video-creation-toolkit` will be documented in this file.
 
+## [2.1.0] - 2026-12-23
+
+### Added
+- **HyperFrames Block & Component Registry Integration:** Search and install over 400 ready-made HyperFrames video blocks and effect components—including transitions, overlays, lower thirds, kinetic titles, captions, charts, maps, and 3D scenes—directly into your project workspace through guided video routing or the command-line tool, with variable customization and explicit opt-in support for on-device semantic search.
+
 ## [2.0.0] - 2026-12-14
 
 ### Changed

@@ -15,7 +15,7 @@ Coordinate every video project through a local-first pipeline backed by project-
 | **1. Research & Script** | Scan channel outliers, inspect reference contact sheets, author & check scripts | `yt-research` | `vct_research`, `vct_script` |
 | **2. Brand & Style Lock** | Build `.vct/brand-design-system.json` & `BRAND.md` (visual, script, language & voiceover tokens) | `brand-griller` | `vct_brand`, `ask_question` |
 | **3. Voiceover & Rough Cut** | Synthesize Higgs Audio v3 (`audio.cpp`) narration or cut talking-head dialogue & captions | `talking-head-cut` | `vct_voiceover`, `vct_transcribe`, `vct_probe` |
-| **4. Motion & Beat Sync** | Route to optimal engine/presets, extract BPM/onsets, smoke-test & render | `motion-director` | `vct_route`, `vct_beat_sync`, `vct_render` |
+| **4. Motion & Beat Sync** | Route to optimal engine/presets, install HyperFrames registry blocks/components, extract BPM/onsets, smoke-test & render | `motion-director` | `vct_route`, `vct_beat_sync`, `vct_render` |
 | **5. Storyboard, QA & Learn** | Inspect pre-render stills, audit rendered frames/loudness, persist rules | `visual-qa-learner` | `vct_storyboard`, `vct_qa`, `vct_learn` |
 
 ---
@@ -35,6 +35,7 @@ Coordinate every video project through a local-first pipeline backed by project-
    - **Music-driven or silent edits:** Run `vct_beat_sync(audioPath)` for BPM and frame-aligned beats, or proceed straight to storyboarding with `useVoiceover: false` on render when no narration is desired.
 5. **Route Engine & Storyboard (`vct_route`, `vct_storyboard`):**
    - Run `vct_route(action: "recommend", contentType, aesthetic, inputs, aspectRatio)` to select `hyperframes`, `ffmpeg`, or `blender` plus matching style/shot presets.
+   - When composing with HyperFrames, search and install ready-made blocks or effect components from the 400+ item registry via `vct_route(action: "registry_search", query)` and `vct_route(action: "registry_add", names)` before building custom effects from scratch.
    - Save shots with `vct_storyboard(action: "save_shots", shots)`, generate visuals with `vct_storyboard(action: "contact_sheet")`, and inspect the output PNG via `read_file`.
    - Read-only diagnostics (`vct_doctor`, `vct_route`, `vct_brand(action: "get")`) leave non-video repositories untouched; `.vct/` initializes only when a video project starts.
 6. **Smoke-Test, Full Render, QA & Learn:**

@@ -1,8 +1,8 @@
 {
   "name": "antigravity-plugin-video-creation-toolkit",
   "displayName": "Video Creation Toolkit: A plugin for Google Antigravity App",
-  "version": "2.0.0",
-  "description": "Unified AI video creation toolkit for Google Antigravity App: YouTube research, customizable brand design systems, multilingual script authoring for any audience, local neural voiceovers, Whisper rough cuts, HyperFrames motion graphics, Blender 3D, FFmpeg mastering, and librosa beat sync.",
+  "version": "2.1.0",
+  "description": "Unified AI video creation toolkit for Google Antigravity App: YouTube research, customizable brand design systems, multilingual script authoring for any audience, local neural voiceovers, Whisper rough cuts, HyperFrames motion graphics with 400+ ready-made blocks and components, Blender 3D, FFmpeg mastering, and librosa beat sync.",
   "type": "module",
   "license": "MIT",
   "author": "Phillip Webber <github@webbsense.com>",
@@ -24,6 +24,7 @@
     "ffmpeg",
     "whisper",
     "motion-graphics",
+    "video-templates",
     "blender",
     "librosa",
     "mcp",
@@ -34,7 +35,7 @@
   },
   "scripts": {
     "start": "node server.js",
-    "test": "node --test tests/test_cli.js tests/test_cli_edge.js tests/test_config.js tests/test_store.js tests/test_doctor.js tests/test_tools.js tests/test_pipelines.js tests/test_pipelines_edge.js tests/test_pipelines_node_cli.js tests/test_pipelines_python.js tests/test_mcp.js tests/test_research_format.js tests/test_router.js tests/test_render.js tests/test_hooks.js tests/test_sidecar.js tests/test_sidecar_ui.js tests/test_sidecar_app.js tests/test_sidecar_dynamic.js tests/test_phase5.js tests/test_script.js tests/test_tts_daemon.js tests/test_tts_hardware.js tests/test_voiceover.js tests/test_ffmpeg_and_capture.js tests/test_job_worker.js tests/test_studio_extensions.js tests/test_tts_resilience.js tests/test_studio_preview_open.js tests/test_vct_alignment_and_studio_actions.js"
+    "test": "node --test tests/test_cli.js tests/test_cli_edge.js tests/test_config.js tests/test_store.js tests/test_doctor.js tests/test_tools.js tests/test_pipelines.js tests/test_pipelines_edge.js tests/test_pipelines_node_cli.js tests/test_pipelines_python.js tests/test_mcp.js tests/test_research_format.js tests/test_router.js tests/test_render.js tests/test_hooks.js tests/test_sidecar.js tests/test_sidecar_ui.js tests/test_sidecar_app.js tests/test_sidecar_dynamic.js tests/test_phase5.js tests/test_script.js tests/test_tts_daemon.js tests/test_tts_hardware.js tests/test_voiceover.js tests/test_ffmpeg_and_capture.js tests/test_job_worker.js tests/test_studio_extensions.js tests/test_tts_resilience.js tests/test_studio_preview_open.js tests/test_vct_alignment_and_studio_actions.js tests/test_hyperframes_registry.js tests/test_hyperframes_registry_route_cli.js"
   },
   "bin": {
     "antigravity-plugin-video-creation-toolkit": "server.js",

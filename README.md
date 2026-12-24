@@ -48,7 +48,7 @@ Restart or open the **Google Antigravity App**, and Video Creation Toolkit loads
 │    • Automatic caption alignment, silence/retake removal, loudness   │
 ├──────────────────────────────────────────────────────────────────────┤
 │ 4. Code-Driven Video & Motion Graphics Router                        │
-│    • HyperFrames, FFmpeg, Blender, and curated style/shot presets    │
+│    • HyperFrames (400+ blocks/components), FFmpeg, Blender & presets │
 ├──────────────────────────────────────────────────────────────────────┤
 │ 5. Audio Beat Sync & Sound Design                                    │
 │    • Tempo/onset extraction to snap cuts, zooms, and overlays to beat │
@@ -72,7 +72,7 @@ Video Creation Toolkit organizes the workflows, skills, and open-source tools fr
 | **Brand & Style Lock** | Interactive choice-driven brand interviews inspired by `grill-me` and `ytb-edit-kit`, plus 3-video frame-by-frame style cloning into reusable brand config files. |
 | **Talking-Head Rough Cuts** | Zero-subscription local Whisper transcription (multilingual), automatic silence/retake trimming, subject cut-out overlays, and burned-in/ASS captions. |
 | **HTML & Promo Rendering** | Deterministic HTML/CSS/GSAP/Canvas motion graphics and product demos with **HyperFrames**, `hyperframes check` safe-zone/contrast gates, and modular multi-composition timelines. |
-| **Film Styles & Kinetic Presets** | Curated **HyperFrames** visual style and shot presets spanning editorial dark UI, kinetic typography, developer telemetry, CRT/glitch overlays, watercolor/chalk diagrams, and WebGL motion. |
+| **Film Styles & Kinetic Presets** | Curated **HyperFrames** visual style and shot presets plus searchable discovery and installation of over 400 ready-made **HyperFrames** blocks and components spanning transitions, overlays, lower thirds, editorial dark UI, kinetic typography, captions, developer telemetry, charts, CRT/glitch overlays, watercolor/chalk diagrams, and WebGL motion. |
 | **3D CGI & Direct Media Processing** | Headless **Blender** scenes for exploded hardware and 3D camera fly-throughs alongside **FFmpeg** rough-cut assembly, concat, and caption burn-in. |
 | **Beat Sync & Visual QA** | Audio beat/onset detection via `librosa`, mandatory pre-render storyboard contact sheets, frame-level self-checks, and persistent dated rules built from user notes. |
 
@@ -98,7 +98,7 @@ Video Creation Toolkit organizes the workflows, skills, and open-source tools fr
 | **Storyboard & Shot Stills** | Live | Saves structured shot lists and generates labeled per-shot preview stills or contact sheets before full rendering. |
 | **Quality Assurance** | Live | Checks rendered videos against your brand resolution and frame rate, measures audio loudness, and extracts sample review frames. |
 | **Workspace Status & Async Jobs** | Live | Summarizes workspace state in `.vct/`, runs 7 long-running operations (rendering, neural voiceover synthesis, storyboarding, transcription, beat sync, research, and brand style cloning) in detached `async: true` background workers, and lets `vct_status` inspect (`get`), list (`list`), tail logs (`logs` with `tailLines`), or cancel (`cancel`) jobs by `jobId` with live PID reconciliation. |
-| **Multi-Engine Video Rendering** | Live | Routes projects across **HyperFrames**, **FFmpeg**, and **Blender** with safe-zone layout verification, preflight checks, BT.709 color tagging, probed FFmpeg capability propagation, automatic voiceover/caption attachment, and optional editor project draft export. |
+| **Multi-Engine Video Rendering** | Live | Routes projects across **HyperFrames**, **FFmpeg**, and **Blender** with searchable **HyperFrames** block and component installation, safe-zone layout verification, preflight checks, BT.709 color tagging, probed FFmpeg capability propagation, automatic voiceover/caption attachment, and optional editor project draft export. |
 | **Guided Production Workflows & Guardrails** | Live | Provides step-by-step creative workflows for research, brand interviews, script and voiceover production, talking-head rough cuts, motion directing, and visual QA, backed by lazy `.vct/` workspace initialization, strict config validation, overwrite protection, the **Media & Asset Consent Gate**, and the **Visual/Audio-First Selection Gate**. |
 | **Interactive Studio Preview Pane** | Live | Provides a 4-tab QC Studio sidebar (`Timeline`, `Review`, `Brand`, `Activity`) with a pinned frame-stepping monitor, safe-zone overlay, A/B compare, timestamped revision notes with rule promotion, inline script editing, audio waveform previews, voice profile selector, on-demand Runtime Health drawer, inline `Media & Asset Approval`, and live background updates. |
 

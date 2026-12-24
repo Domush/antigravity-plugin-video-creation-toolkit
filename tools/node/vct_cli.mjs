@@ -13,6 +13,8 @@ import { ttsDaemon } from "../../lib/tts-daemon.js";
 import { extractWavWaveform } from "../../lib/waveform.js";
 import { runPreflight } from "../../lib/preflight.js";
 import { extractSmartThumbnail } from "../../lib/thumbnail.js";
+import { installHyperframesRegistryItem, searchHyperframesRegistry } from "../../lib/hyperframes-registry.js";
+import { formatRoute } from "../../lib/format-render.js";
 
 function readJson(filePath) {
   return JSON.parse(fs.readFileSync(path.resolve(filePath), "utf8"));
@@ -39,7 +41,9 @@ function printUsage() {
       "  voices           list | save --id <id> --ref <wav> --text <transcript> | audition --id <id> [--lock] [--text <sample>]",
       "  preflight        [--entry <html>] [--storyboard <json>] [--audio <wav>] [--max-duration 59]",
       "  waveform         --input <wav> [--bars 96]",
-      "  thumbnail        --video <mp4> --out <cover.png> [--samples 8]"
+      "  thumbnail        --video <mp4> --out <cover.png> [--samples 8]",
+      "  registry-search  [--query <text>] [--type block|component] [--tag <tag>] [--on-device] [--limit 25] [--cwd <dir>] [--json]",
+      "  registry-add     --names <a,b> [--vars <json>] [--force] [--cwd <dir>] [--json]"
     ].join("\n") + "\n"
   );
 }
@@ -284,6 +288,78 @@ async function main() {
     });
     const res = await extractSmartThumbnail({ videoPath: values.video, outPath: values.out, sampleCount: Number(values.samples) });
     process.stdout.write(JSON.stringify(res, null, 2) + "\n");
+    return;
+  }
+
+  if (cmd === "registry-search") {
+    const { values, positionals } = parseArgs({
+      args: rest,
+      options: {
+        query: { type: "string" },
+        type: { type: "string" },
+        tag: { type: "string" },
+        "on-device": { type: "boolean", default: false },
+        limit: { type: "string", default: "25" },
+        cwd: { type: "string" },
+        json: { type: "boolean", default: false }
+      },
+      allowPositionals: true,
+      strict: true
+    });
+    if (values.query !== undefined && positionals.length > 0) {
+      throw new TypeError("registry-search accepts either --query or positional search words, not both");
+    }
+    const resolvedQuery =
+      values.query !== undefined ? values.query : positionals.length > 0 ? positionals.join(" ") : null;
+    const res = await searchHyperframesRegistry({
+      cwd: values.cwd !== undefined ? values.cwd : process.cwd(),
+      query: resolvedQuery,
+      type: values.type ?? null,
+      tag: values.tag ?? null,
+      onDevice: Boolean(values["on-device"]),
+      limit: Number(values.limit)
+    });
+    if (values.json) {
+      process.stdout.write(JSON.stringify(res, null, 2) + "\n");
+    } else {
+      process.stdout.write(formatRoute({ action: "registry_search", ...res }) + "\n");
+    }
+    return;
+  }
+
+  if (cmd === "registry-add") {
+    const { values, positionals } = parseArgs({
+      args: rest,
+      options: {
+        names: { type: "string" },
+        vars: { type: "string" },
+        force: { type: "boolean", default: false },
+        cwd: { type: "string" },
+        json: { type: "boolean", default: false }
+      },
+      allowPositionals: true,
+      strict: true
+    });
+    const nameList = [];
+    if (typeof values.names === "string" && values.names.trim()) {
+      for (const part of values.names.split(",")) {
+        if (part.trim()) nameList.push(part.trim());
+      }
+    }
+    for (const pos of positionals) {
+      if (pos.trim()) nameList.push(pos.trim());
+    }
+    const res = await installHyperframesRegistryItem({
+      cwd: values.cwd !== undefined ? values.cwd : process.cwd(),
+      names: nameList,
+      vars: values.vars ?? null,
+      force: Boolean(values.force)
+    });
+    if (values.json) {
+      process.stdout.write(JSON.stringify(res, null, 2) + "\n");
+    } else {
+      process.stdout.write(formatRoute({ action: "registry_add", ...res }) + "\n");
+    }
     return;
   }
 
