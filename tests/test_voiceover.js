@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { resolveVideoPaths } from "../lib/library-paths.js";
 import { VctStore } from "../lib/store.js";
 import { createTools } from "../lib/tools.js";
 import { TOOL_DEFINITIONS } from "../lib/tool-schemas.js";
@@ -289,8 +290,9 @@ test("vct_voiceover - setup/status/stop, segment-0 voice-ref chaining, cache inv
     });
     await ctx.tools.vct_script({ action: "to_storyboard" });
 
+    const vp = resolveVideoPaths(ctx.worktree);
     // Edit a shot title/notes in storyboard to verify sync preserves non-duration fields
-    const sbPath = path.join(ctx.worktree, ".vct", "storyboard.json");
+    const sbPath = vp.storyboardPath;
     const sbBefore = JSON.parse(fs.readFileSync(sbPath, "utf8"));
     sbBefore.shots[0].title = "Custom Edited Hook Title";
     sbBefore.shots[0].sourcePath = "clips/hook.mp4";
@@ -308,7 +310,7 @@ test("vct_voiceover - setup/status/stop, segment-0 voice-ref chaining, cache inv
     assert.equal(ctx.synthCalls[0].referenceAudio, null);
     assert.equal(ctx.synthCalls[0].referenceText, null);
     assert.equal(ctx.synthCalls[0].speed, 1.1);
-    assert.equal(ctx.synthCalls[1].referenceAudio, path.join(ctx.worktree, ".vct", "voiceover", "segments", "seg_hook.wav"));
+    assert.equal(ctx.synthCalls[1].referenceAudio, path.join(vp.voiceoverDir, "segments", "seg_hook.wav"));
     assert.equal(ctx.synthCalls[1].referenceText, "First line using vee see tee tools.");
     assert.equal(fs.existsSync(firstSynth.captionsPath), true);
     assert.equal(firstSynth.storyboardSynced, true);
@@ -337,7 +339,7 @@ test("vct_voiceover - setup/status/stop, segment-0 voice-ref chaining, cache inv
     assert.equal(thirdSynth.synthesizedCount, 1);
     assert.equal(thirdSynth.cachedCount, 1);
     assert.equal(ctx.synthCalls.length, 3);
-    assert.equal(ctx.synthCalls[2].referenceAudio, path.join(ctx.worktree, ".vct", "voiceover", "segments", "seg_hook.wav"));
+    assert.equal(ctx.synthCalls[2].referenceAudio, path.join(vp.voiceoverDir, "segments", "seg_hook.wav"));
 
     // synthesize_segment updates only targeted segment and reuses sibling WAV
     const segOnly = await ctx.tools.vct_voiceover({ action: "synthesize_segment", segmentId: "hook" });
@@ -363,7 +365,7 @@ test("vct_voiceover - setup/status/stop, segment-0 voice-ref chaining, cache inv
     assert.equal(path.basename(reorderedSynth.segments[0].audioPath), "seg_teaser.wav");
     assert.equal(path.basename(reorderedSynth.segments[1].audioPath), "seg_body.wav");
     assert.equal(path.basename(reorderedSynth.segments[2].audioPath), "seg_hook.wav");
-    assert.equal(ctx.synthCalls[5].referenceAudio, path.join(ctx.worktree, ".vct", "voiceover", "segments", "seg_teaser.wav"));
+    assert.equal(ctx.synthCalls[5].referenceAudio, path.join(vp.voiceoverDir, "segments", "seg_teaser.wav"));
 
     // Unpaired referenceAudio / referenceText fails fast
     const refWav = path.join(ctx.worktree, "ref.wav");
@@ -422,7 +424,8 @@ test("lib/render-voiceover.js & vct_render - auto-attach, non-FFmpeg post-mux, T
     fs.mkdirSync(hfDir, { recursive: true });
     fs.writeFileSync(path.join(hfDir, "index.html"), "<html></html>", "utf8");
 
-    const voDir = path.join(ctx.worktree, ".vct", "voiceover");
+    const voDir = resolveVideoPaths(ctx.worktree).voiceoverDir;
+    fs.mkdirSync(voDir, { recursive: true });
     writePcmWav(path.join(voDir, "voiceover.wav"), 2.0, 24000);
     fs.writeFileSync(path.join(voDir, "captions.srt"), "1\n00:00:00,000 --> 00:00:01,500\nHi\n", "utf8");
 
@@ -439,7 +442,7 @@ test("lib/render-voiceover.js & vct_render - auto-attach, non-FFmpeg post-mux, T
     assert.equal(smokeRes.voiceover.postMuxed, true);
     assert.equal(smokeRes.ttsStopped, false);
     assert.equal(ctx.getStopCalls(), 0);
-    assert.equal(fs.existsSync(path.join(ctx.worktree, ".vct", "renders", "hf_scene_smoke.raw.mp4")), false);
+    assert.equal(fs.existsSync(path.join(resolveVideoPaths(ctx.worktree).rendersDir, "hf_scene_smoke.raw.mp4")), false);
 
     // Full render stops TTS daemon when ttsAutoStopAfterRender is true
     const fullRes = await ctx.tools.vct_render({ engine: "hyperframes", entry: "hf_scene", outPath: "renders/final.mp4" });

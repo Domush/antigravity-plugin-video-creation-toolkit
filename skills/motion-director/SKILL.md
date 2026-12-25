@@ -5,7 +5,7 @@ description: Intelligent video engine and 5-axis preset router (vct_route), Hype
 
 # Motion Director (`motion-director`)
 
-Select the optimal local rendering engine (`hyperframes`, `ffmpeg`, or `blender`), **Medium & Motion** preset, and **Shot Recipes** tailored to the active `.vct/profile.json` (`schemaVersion: 2`), and synchronize cuts or animations to music beats.
+Select the optimal local rendering engine (`hyperframes`, `ffmpeg`, or `blender`), **Medium & Motion** preset, and **Shot Recipes** tailored to the active resolved profile (`.vct/profile.json` + optional series/video overrides; inspect with `vct_library(action: "resolve_profile")`), and synchronize cuts or animations to music beats.
 
 ## Engine & Medium Selection Matrix (25 Mediums in `presets/mediums/`)
 
@@ -47,10 +47,10 @@ Select the optimal local rendering engine (`hyperframes`, `ffmpeg`, or `blender`
      "sensitivity": 0.5
    }
    ```
-   - Use the returned `bpm`, `downbeatsSec`, `beatFrames`, and `onsetFrames` (saved under `.vct/beat_sync/`) to snap shot boundaries, emphasis hits, and scene transitions to exact frames.
+   - Use the returned `bpm`, `downbeatsSec`, `beatFrames`, and `onsetFrames` (saved under `.vct/series/<seriesId>/videos/<videoId>/beat_sync/`) to snap shot boundaries, emphasis hits, and scene transitions to exact frames.
 
 3. **Compose Scenes & Sync Timing:**
-   - For narrated videos, convert `.vct/script.json` to shots via `vct_script(action: "to_storyboard")` and synthesize audio (or attach user audio) so shot `durationSec` values align with spoken segments.
+   - For narrated videos, convert `.vct/series/<seriesId>/videos/<videoId>/script.json` to shots via `vct_script(action: "to_storyboard")` and synthesize audio (or attach user audio) so shot `durationSec` values align with spoken segments.
    - Apply Theme, Format, Medium, and Editorial tokens from `.vct/profile.json` (plus any user-requested overrides). Mediums carry **motion grammar only**—never hardcode competing colors or fonts over the active `theme` axis.
    - For live-editable HyperFrames compositions, generate or sync `data-composition-variables` and matching CSS custom properties (`var(--color-ground)`, `var(--color-ink)`, `var(--color-accent)`, `var(--font-display)`) via `vct_brand(action: "export_hyperframes", outPath: "index.html")` so Studio's Variables panel stays wired to the project Theme.
    - Modularize HyperFrames shots into `compositions/*.html` mounted in `index.html`, verify safe zones and layout with `hyperframes check`, and save/inspect the storyboard (`vct_storyboard`) before rendering.
@@ -65,5 +65,5 @@ Select the optimal local rendering engine (`hyperframes`, `ffmpeg`, or `blender`
        "audioPath": "audio/track.mp3"
      }
      ```
-   - `vct_render` automatically attaches `.vct/voiceover/voiceover.wav` and `captions.srt` when present unless overridden or `useVoiceover: false` is passed.
+   - `vct_render` automatically attaches `.vct/series/<seriesId>/videos/<videoId>/voiceover/voiceover.wav` and `captions.srt` when present unless overridden or `useVoiceover: false` is passed.
    - After smoke-test verification, run the full `vct_render` (passing `exportJianying: true` if an editable timeline draft is requested).

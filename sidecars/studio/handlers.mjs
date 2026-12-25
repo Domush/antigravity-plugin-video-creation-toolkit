@@ -9,6 +9,7 @@ import { isPluginRootPath, normalizeWorktree } from "../../lib/store-schema.js";
 import { buildUnbufferedMediaResponse } from "../../lib/studio-http.js";
 import { launchSystemTarget, resolveOpenRequest } from "../../lib/studio-open.js";
 import { sanitizeAndRewritePreviewHtml } from "../../lib/studio-preview.js";
+import { resolveVideoPaths } from "../../lib/library-paths.js";
 import { createStudioActionHandlers, readReviewNotes } from "../../lib/studio-actions.js";
 import { sanitizeVoiceCatalog } from "../../lib/studio-brand-actions.js";
 import { extractWavWaveform } from "../../lib/waveform.js";
@@ -257,9 +258,12 @@ export function createStudioHandlers({
         await runDoctorOnce(workspaceRoot);
       }
 
+      const wsStore = getStoreForWorkspace(workspaceRoot);
       const state = await collectStudioState({
-        store: getStoreForWorkspace(workspaceRoot),
+        store: wsStore,
         cwd: workspaceRoot,
+        seriesId: params.seriesId || null,
+        videoId: params.videoId || null,
         doctorRunner: async (opts) => {
           const result = await runDoctorOnce(opts.cwd || workspaceRoot);
           return result.fullReport;
@@ -274,13 +278,16 @@ export function createStudioHandlers({
       if (_fullDoctorReport) {
         setBoundedReportCache(key, _fullDoctorReport);
       }
-      const masterWavPath = path.join(workspaceRoot, ".vct", "voiceover", "voiceover.wav");
+      const targetSeriesId = publicState.library?.targetSeriesId || publicState.library?.activeSeriesId || "default";
+      const targetVideoId = publicState.library?.targetVideoId || publicState.library?.activeVideoId || "default";
+      const targetVideoPaths = resolveVideoPaths(workspaceRoot, targetSeriesId, targetVideoId);
+      const masterWavPath = path.join(targetVideoPaths.voiceoverDir, "voiceover.wav");
       const waveform = fs.existsSync(masterWavPath) ? extractWavWaveform(masterWavPath, { barCount: 84 }) : null;
       return {
         ...publicState,
         voiceover: publicState.voiceover ? { ...publicState.voiceover, waveform } : publicState.voiceover,
         voices: sanitizeVoiceCatalog(env),
-        reviewNotes: readReviewNotes(workspaceRoot)
+        reviewNotes: readReviewNotes(workspaceRoot, { store: wsStore, seriesId: targetSeriesId, videoId: targetVideoId })
       };
     } finally {
       releaseWorkspaceRef(refKey);
@@ -390,8 +397,7 @@ export function createStudioHandlers({
       ok: true,
       opened: true,
       kind: resolved.kind,
-      path: resolved.relativePath,
-      target: resolved.target
+      path: resolved.relativePath
     };
   };
 
@@ -405,13 +411,17 @@ export function createStudioHandlers({
     "/index.html": { file: path.join(__dirname, "index.html"), contentType: "text/html; charset=utf-8", headers: HTML_SECURITY_HEADERS },
     "/styles.css": { file: path.join(__dirname, "styles.css"), contentType: "text/css; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/brand-styles.css": { file: path.join(__dirname, "brand-styles.css"), contentType: "text/css; charset=utf-8", headers: BASE_SECURITY_HEADERS },
+    "/library-styles.css": { file: path.join(__dirname, "library-styles.css"), contentType: "text/css; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/media-loader.js": { file: path.join(__dirname, "media-loader.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/sections.js": { file: path.join(__dirname, "sections.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/lightbox.js": { file: path.join(__dirname, "lightbox.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
+    "/brand-scope.js": { file: path.join(__dirname, "brand-scope.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/brand-preview.js": { file: path.join(__dirname, "brand-preview.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/brand-theme-panel.js": { file: path.join(__dirname, "brand-theme-panel.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/brand-editorial-panel.js": { file: path.join(__dirname, "brand-editorial-panel.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/brand-configurator.js": { file: path.join(__dirname, "brand-configurator.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
+    "/library-dialogs.js": { file: path.join(__dirname, "library-dialogs.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
+    "/library-switcher.js": { file: path.join(__dirname, "library-switcher.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/overview-view.js": { file: path.join(__dirname, "overview-view.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/media-review-view.js": { file: path.join(__dirname, "media-review-view.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/monitor-view.js": { file: path.join(__dirname, "monitor-view.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },

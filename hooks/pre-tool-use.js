@@ -2,19 +2,33 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadConfig } from "../lib/config.js";
-import { LEGACY_BRAND_FILENAME, PROFILE_FILENAME, validateProfile } from "../lib/profile-schema.js";
+import { loadConfig, readJsonObjectStrict } from "../lib/config.js";
+import { resolveSeriesPaths, resolveVideoPaths } from "../lib/library-paths.js";
+import { resolveRealContainedPath } from "../lib/theme-css-guard.js";
+import {
+  METADATA_FILE_KINDS,
+  classifyProtectedTarget,
+  detectInlineProtectedMutation,
+  findProtectedCopyOverwrite,
+  inspectGitSegment,
+  inspectTarSegment,
+  protectedDenyMessage,
+  validateProtectedJsonText
+} from "./hook-metadata-guard.js";
 import {
   extractHookCwd,
   openHookStoreWithStatus,
   parseHookPayload,
+  readActiveLibraryMetaReadOnly,
   readStdin,
   readWorkspaceStoryboard,
   recordActiveWorkspace,
   resolveSharedSessionId
 } from "./hook-utils.js";
 import {
+  extractInlineScript,
   extractLeadingCommand,
+  extractWrapperScript,
   normalizeCmdName,
   partitionRedirections,
   resolveCdTarget,
@@ -29,22 +43,19 @@ const BINARY_MEDIA_EXTENSIONS = new Set([
   ".blend"
 ]);
 const SPECIAL_OUTPUT_SINKS = new Set(["-", "nul", "/dev/null"]);
-const PROFILE_BASENAME_LOWER = PROFILE_FILENAME.toLowerCase();
-const LEGACY_BASENAME_LOWER = LEGACY_BRAND_FILENAME.toLowerCase();
-const PROTECTED_BASENAMES = new Set([PROFILE_BASENAME_LOWER, LEGACY_BASENAME_LOWER]);
 const DESTRUCTIVE_VERBS = new Set([
   "rm", "del", "erase", "rmdir", "rd", "ri", "remove-item", "clear-content", "clc",
   "set-content", "sc", "add-content", "ac", "out-file", "truncate", "mv", "move",
   "move-item", "mi", "rename-item", "rni", "ren", "rename", "tee-object", "tee",
-  "unlink", "shred"
+  "unlink", "shred", "new-item", "ni", "mklink", "ln", "touch", "expand-archive"
 ]);
-const COPY_VERBS = new Set(["cp", "copy", "copy-item", "ci"]);
+const COPY_VERBS = new Set(["cp", "copy", "copy-item", "ci", "robocopy", "xcopy"]);
 const CD_VERBS = new Set(["cd", "chdir", "set-location", "sl", "pushd", "push-location"]);
 const SHELL_WRAPPERS = new Set(["powershell", "pwsh", "cmd", "bash", "sh", "zsh"]);
 const POSIX_WRAPPERS = new Set(["bash", "sh", "zsh"]);
 const SCRIPT_RUNTIMES = new Set(["node", "python", "python3", "py", "perl", "ruby", "deno", "bun"]);
 const INLINE_MUTATION_RE =
-  /\b(?:unlink|unlinkSync|rm|rmSync|rmdir|rmdirSync|remove|rmtree|writeFile|writeFileSync|write_text|write_bytes|appendFile|appendFileSync|truncate|truncateSync|rename|renameSync|copyFile|copyFileSync|cpSync|openSync|copy2|copyfile|move)\b|\bos\.replace\b|\bPath\s*\([^)]*\)\.replace\b|\bshutil\.copy\w*\b|\bcopy\s*\(|\bopen\s*\([^)]*['"][rwxab+]*[wa+x]/i;
+  /\b(?:unlink|unlinkSync|rm|rmSync|rmdir|rmdirSync|remove|rmtree|writeFile|writeFileSync|writeSync|writevSync|write_text|write_bytes|appendFile|appendFileSync|truncate|truncateSync|ftruncate|ftruncateSync|rename|renameSync|copyFile|copyFileSync|cpSync|openSync|symlink|symlinkSync|linkSync|execSync|execFileSync|spawnSync|child_process|subprocess|copy2|copyfile|copytree|move)\b|\bos\.(?:replace|system|popen)\b|\bPath\s*\([^)]*\)\.replace\b|\bshutil\.copy\w*\b|\bcopy\s*\(|\bopen\s*\([^)]*['"][rwxab+]*[wa+x]/i;
 const FFMPEG_VALUE_OPTIONS = new Set([
   "-f", "-c", "-c:v", "-c:a", "-c:s", "-codec", "-vcodec", "-acodec", "-scodec",
   "-vf", "-af", "-filter_complex", "-filter_complex_script", "-filter:v", "-filter:a",
@@ -60,22 +71,6 @@ function normalizeComparablePath(targetPath, cwd) {
   if (!cleaned) return "";
   const resolved = path.isAbsolute(cleaned) ? path.normalize(cleaned) : path.resolve(cwd, cleaned);
   return process.platform === "win32" ? resolved.toLowerCase() : resolved;
-}
-
-function normalizeSlashAbs(rawTarget, cwd) {
-  const cleaned = String(rawTarget || "").trim().replace(/^["']|["']$/g, "");
-  if (!cleaned || cleaned === "-") return "";
-  const collapsed = cleaned.replace(/\\/g, "/").replace(/\/+/g, "/");
-  return path.resolve(cwd, collapsed).replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
-}
-
-function classifyProtectedTarget(rawTarget, cwd) {
-  const norm = normalizeSlashAbs(rawTarget, cwd);
-  if (!norm) return null;
-  if (norm.endsWith(`/.vct/${PROFILE_BASENAME_LOWER}`)) return { kind: "profile", relPath: `.vct/${PROFILE_FILENAME}` };
-  if (norm.endsWith(`/.vct/${LEGACY_BASENAME_LOWER}`)) return { kind: "legacy-backup", relPath: `.vct/${LEGACY_BRAND_FILENAME}` };
-  if (norm.endsWith("/.vct")) return { kind: "vct-dir", relPath: ".vct" };
-  return null;
 }
 
 function inspectFfmpegSegment(segment, cwd, parseOpts) {
@@ -107,67 +102,57 @@ function inspectFfmpegSegment(segment, cwd, parseOpts) {
     const lowerCand = cand.toLowerCase();
     if (SPECIAL_OUTPUT_SINKS.has(lowerCand) || lowerCand.startsWith("pipe:")) continue;
     if (inputPaths.has(normalizeComparablePath(cand, cwd))) {
-      return `[video-creation-toolkit guard] FFmpeg cannot overwrite input media file "${cand}" in-place. Write to a separate output path (e.g. under ".vct/renders/").`;
+      return `[video-creation-toolkit guard] FFmpeg cannot overwrite input media file "${cand}" in-place. Write to a separate output path (e.g. under ".vct/series/<seriesId>/videos/<videoId>/renders/").`;
     }
   }
   return null;
 }
 
-function protectedDenyMessage(target, actionDesc) {
-  const hint = target.kind === "legacy-backup"
-    ? `Legacy ${target.relPath} is a read-only v1 backup; update .vct/${PROFILE_FILENAME} via vct_brand(action: "set" | "init").`
-    : `Use vct_brand(action: "set" | "init") to update .vct/${PROFILE_FILENAME} safely.`;
-  return `[video-creation-toolkit guard] Direct ${actionDesc} of ${target.relPath} is blocked. ${hint}`;
-}
-
-function extractWrapperScript(cmd, rest) {
-  for (let i = 0; i < rest.length; i += 1) {
-    const tok = rest[i].toLowerCase();
-    if ((cmd === "powershell" || cmd === "pwsh") && (tok === "-command" || tok === "-c") && i + 1 < rest.length) {
-      return rest.slice(i + 1).join(" ");
-    }
-    if (cmd === "cmd" && (tok === "/c" || tok === "/k") && i + 1 < rest.length) {
-      return rest.slice(i + 1).join(" ");
-    }
-    if (POSIX_WRAPPERS.has(cmd) && (tok === "-c" || tok === "-lc") && i + 1 < rest.length) {
-      return rest[i + 1];
-    }
-  }
-  return null;
-}
-
-function extractInlineScript(rest) {
-  for (let i = 0; i < rest.length; i += 1) {
-    const tok = rest[i].toLowerCase();
-    if ((tok === "-e" || tok === "-c" || tok === "--eval") && i + 1 < rest.length) return rest[i + 1];
-    if (tok.startsWith("-e=") || tok.startsWith("--eval=")) return rest[i].slice(rest[i].indexOf("=") + 1);
-  }
-  return null;
-}
-
-function inspectCopyOverwrite(rest, cwd) {
+function inspectCopyOverwrite(rest, cwd, cmd = "cp") {
   let destArg = null;
+  let isRecursive = false;
   const positional = [];
+  if (cmd === "robocopy" || cmd === "xcopy") {
+    for (const tok of rest) {
+      const lower = tok.toLowerCase();
+      if (/^\/(?:s|e|mir|move)(?::|$)/.test(lower)) { isRecursive = true; continue; }
+      if (tok.startsWith("/") || tok.startsWith("-")) continue;
+      positional.push(tok);
+    }
+    const dest = positional.length >= 2 ? positional[1] : "";
+    const destTarget = classifyProtectedTarget(dest, cwd);
+    if (!destTarget) return null;
+    const sources = [positional[0], ...positional.slice(2)].filter(Boolean);
+    return findProtectedCopyOverwrite(destTarget, sources, { isRecursive: isRecursive || positional.length <= 2, cwd });
+  }
+  let afterDoubleDash = false;
   for (let i = 0; i < rest.length; i += 1) {
     const tok = rest[i];
+    if (afterDoubleDash) { positional.push(tok); continue; }
+    if (tok === "--") { afterDoubleDash = true; continue; }
+    const longTargetDir = /^--target-directory=(.+)$/i.exec(tok);
+    if (longTargetDir) { destArg = longTargetDir[1]; continue; }
+    if (/^--target-directory$/i.test(tok) && i + 1 < rest.length) { destArg = rest[i + 1]; i += 1; continue; }
+    if (tok === "--recursive" || tok === "--archive" || /^-r(?:ec(?:u(?:r(?:s(?:e)?)?)?)?)?$/i.test(tok)) { isRecursive = true; continue; }
     const inlineDest = /^-(?:destination|dest|d)[:=](.+)$/i.exec(tok);
     if (inlineDest) { destArg = inlineDest[1]; continue; }
     if (/^-(?:destination|dest|d)$/i.test(tok) && i + 1 < rest.length) { destArg = rest[i + 1]; i += 1; continue; }
+    const inlinePath = /^-(?:path|literalpath)[:=](.+)$/i.exec(tok);
+    if (inlinePath) { positional.push(inlinePath[1]); continue; }
     if (/^-(?:path|literalpath)$/i.test(tok) && i + 1 < rest.length) { positional.push(rest[i + 1]); i += 1; continue; }
+    if (cmd === "cp" && /^-t(.+)$/.test(tok)) { destArg = tok.slice(2); continue; }
+    if (cmd === "cp" && /^-[a-zA-Z]+$/.test(tok)) {
+      if (/[rRa]/.test(tok)) isRecursive = true;
+      if (tok.endsWith("t") && i + 1 < rest.length) { destArg = rest[i + 1]; i += 1; }
+      continue;
+    }
     if (!tok.startsWith("-")) positional.push(tok);
   }
   const dest = destArg || (positional.length >= 2 ? positional[positional.length - 1] : "");
   const destTarget = classifyProtectedTarget(dest, cwd);
   if (!destTarget) return null;
-  if (destTarget.kind !== "vct-dir") return protectedDenyMessage(destTarget, "shell copy overwrite");
   const sources = destArg ? positional : positional.slice(0, -1);
-  for (const src of sources) {
-    const base = path.basename(src.replace(/\\/g, "/"));
-    if (PROTECTED_BASENAMES.has(base.toLowerCase())) {
-      return protectedDenyMessage({ kind: "profile", relPath: `.vct/${base}` }, "shell copy overwrite into .vct/");
-    }
-  }
-  return null;
+  return findProtectedCopyOverwrite(destTarget, sources, { isRecursive, cwd });
 }
 
 function inspectShellSegment(segment, cwd, depth = 0, parseOpts = { posixQuoting: false }) {
@@ -191,18 +176,27 @@ function inspectShellSegment(segment, cwd, depth = 0, parseOpts = { posixQuoting
   }
 
   if (SHELL_WRAPPERS.has(cmd)) {
-    const inner = extractWrapperScript(cmd, rest);
-    if (inner) {
+    const wrapped = extractWrapperScript(cmd, rest);
+    if (wrapped?.script) {
       const innerOpts = { posixQuoting: POSIX_WRAPPERS.has(cmd) };
       let innerCwd = effectiveCwd;
-      for (const innerSeg of splitShellSegments(inner, innerOpts)) {
+      for (const innerSeg of splitShellSegments(wrapped.script, innerOpts)) {
         const res = inspectShellSegment(innerSeg, innerCwd, depth + 1, innerOpts);
         if (res.error) return res;
         innerCwd = res.nextCwd;
       }
     }
+    if (wrapped?.encoded) {
+      return {
+        error: "[video-creation-toolkit guard] Encoded PowerShell commands (-EncodedCommand / -enc) are blocked because they bypass .vct/ metadata inspection. Pass an explicit -Command string instead.",
+        nextCwd: cwd
+      };
+    }
     return { error: null, nextCwd: cwd };
   }
+
+  if (cmd === "tar") return { error: inspectTarSegment(rest, effectiveCwd), nextCwd: cwd };
+  if (cmd === "git") return { error: inspectGitSegment(rest, effectiveCwd), nextCwd: cwd };
 
   const isInPlaceEdit =
     (cmd === "sed" && rest.some((t) => t === "-i" || t.startsWith("-i") || t === "--in-place" || t.startsWith("--in-place="))) ||
@@ -222,20 +216,13 @@ function inspectShellSegment(segment, cwd, depth = 0, parseOpts = { posixQuoting
     const code = extractInlineScript(rest);
     if (code && INLINE_MUTATION_RE.test(code)) {
       const codeNorm = code.replace(/\\/g, "/").replace(/\/+/g, "/").replace(/\/\.\//g, "/").toLowerCase();
-      if (codeNorm.includes(`.vct/${PROFILE_BASENAME_LOWER}`)) {
-        return { error: protectedDenyMessage({ kind: "profile", relPath: `.vct/${PROFILE_FILENAME}` }, "inline script mutation"), nextCwd: cwd };
-      }
-      if (codeNorm.includes(`.vct/${LEGACY_BASENAME_LOWER}`)) {
-        return { error: protectedDenyMessage({ kind: "legacy-backup", relPath: `.vct/${LEGACY_BRAND_FILENAME}` }, "inline script mutation"), nextCwd: cwd };
-      }
-      if (/['"`][^'"`]*\.vct['"`/]/.test(codeNorm)) {
-        return { error: protectedDenyMessage({ kind: "vct-dir", relPath: ".vct" }, "inline script mutation"), nextCwd: cwd };
-      }
+      const err = detectInlineProtectedMutation(codeNorm);
+      if (err) return { error: err, nextCwd: cwd };
     }
     return { error: null, nextCwd: cwd };
   }
 
-  if (COPY_VERBS.has(cmd)) return { error: inspectCopyOverwrite(rest, effectiveCwd), nextCwd: cwd };
+  if (COPY_VERBS.has(cmd)) return { error: inspectCopyOverwrite(rest, effectiveCwd, cmd), nextCwd: cwd };
   return { error: null, nextCwd: cwd };
 }
 
@@ -244,24 +231,6 @@ function resolveToolTargetPath(args, cwd) {
   if (typeof rawPath !== "string" || !rawPath.trim()) return null;
   const trimmed = rawPath.trim();
   return { rawPath: trimmed, absTarget: path.isAbsolute(trimmed) ? path.normalize(trimmed) : path.resolve(cwd, trimmed) };
-}
-
-function validateProfileJsonText(content, relPath) {
-  if (typeof content !== "string" || !content.trim()) {
-    return `[video-creation-toolkit guard] Refusing to truncate ${relPath} with empty content. Use vct_brand(action: "set" | "init") instead.`;
-  }
-  let parsed;
-  try {
-    parsed = JSON.parse(content);
-  } catch (err) {
-    return `[video-creation-toolkit guard] Refusing to write invalid JSON to ${relPath}: ${err.message}`;
-  }
-  try {
-    validateProfile(parsed, relPath);
-  } catch (err) {
-    return `[video-creation-toolkit guard] Refusing to write schema-invalid profile to ${relPath}: ${err.message}`;
-  }
-  return null;
 }
 
 function applyEditsToText(original, toolName, args) {
@@ -289,14 +258,15 @@ function inspectFileMutationCall(toolName, args, cwd) {
   const target = classifyProtectedTarget(absTarget, cwd);
   if (toolName === "delete_file") return target ? protectedDenyMessage(target, "delete_file") : null;
   if (target?.kind === "legacy-backup") return protectedDenyMessage(target, `${toolName} write`);
-  if (target?.kind === "profile") {
-    if (toolName === "write_file") return validateProfileJsonText(args.Content ?? args.content ?? "", target.relPath);
+  if (target?.kind === "profile" || (target && METADATA_FILE_KINDS.has(target.kind))) {
+    if (toolName === "write_file") return validateProtectedJsonText(target, args.Content ?? args.content ?? "");
+    const initHint = target.kind === "profile" ? 'vct_brand(action: "init")' : "vct_library";
     if (!fs.existsSync(absTarget)) {
-      return `[video-creation-toolkit guard] Refusing to edit missing ${target.relPath}. Use vct_brand(action: "init") instead.`;
+      return `[video-creation-toolkit guard] Refusing to edit missing ${target.relPath}. Use ${initHint} instead.`;
     }
     const simulated = applyEditsToText(fs.readFileSync(absTarget, "utf8"), toolName, args);
     return simulated.ok
-      ? validateProfileJsonText(simulated.text, target.relPath)
+      ? validateProtectedJsonText(target, simulated.text)
       : `[video-creation-toolkit guard] Refusing to modify ${target.relPath}: ${simulated.error}.`;
   }
   if (toolName === "write_file" && BINARY_MEDIA_EXTENSIONS.has(path.extname(absTarget).toLowerCase()) && fs.existsSync(absTarget)) {
@@ -305,11 +275,34 @@ function inspectFileMutationCall(toolName, args, cwd) {
   return null;
 }
 
-function inspectVctRenderCall(args, cwd, sessionId, env) {
-  const projectDir = typeof args.projectDir === "string" && args.projectDir.trim()
-    ? path.resolve(cwd, args.projectDir.trim())
-    : path.resolve(cwd);
-  recordActiveWorkspace(projectDir, sessionId, env);
+function readTargetLibraryMetaError(projectDir, seriesId, videoId) {
+  const activeMeta = readActiveLibraryMetaReadOnly(projectDir);
+  if (activeMeta.libraryError) return activeMeta.libraryError;
+  const cleanSeries = typeof seriesId === "string" && seriesId.trim() ? seriesId.trim() : null;
+  const cleanVideo = typeof videoId === "string" && videoId.trim() ? videoId.trim() : null;
+  if (!cleanSeries && !cleanVideo) return null;
+  const targetSeries = cleanSeries || activeMeta.activeSeriesId;
+  const targetVideo = cleanVideo || (targetSeries === activeMeta.activeSeriesId ? activeMeta.activeVideoId : null);
+  if (targetSeries && targetSeries !== activeMeta.activeSeriesId) {
+    try {
+      const sp = resolveSeriesPaths(projectDir, targetSeries);
+      if (fs.existsSync(sp.seriesJsonPath)) readJsonObjectStrict(sp.seriesJsonPath, "series metadata");
+    } catch (err) {
+      return err?.message || String(err);
+    }
+  }
+  if (targetSeries && targetVideo && (targetSeries !== activeMeta.activeSeriesId || targetVideo !== activeMeta.activeVideoId)) {
+    try {
+      const vp = resolveVideoPaths(projectDir, targetSeries, targetVideo);
+      if (fs.existsSync(vp.videoJsonPath)) readJsonObjectStrict(vp.videoJsonPath, "video metadata");
+    } catch (err) {
+      return err?.message || String(err);
+    }
+  }
+  return null;
+}
+
+function inspectVctRenderCall(args, projectDir, env) {
   const outPath = typeof args.outPath === "string" && args.outPath.trim() ? args.outPath.trim() : "";
   if (outPath) {
     const normOut = normalizeComparablePath(outPath, projectDir);
@@ -328,20 +321,51 @@ function inspectVctRenderCall(args, cwd, sessionId, env) {
     return `[video-creation-toolkit guard] Workspace SQLite store failed to open/migrate (${storeError}); refusing vct_render until repaired.`;
   }
   try {
+    const libraryError = readTargetLibraryMetaError(projectDir, args.seriesId, args.videoId);
+    if (libraryError) {
+      return `[video-creation-toolkit guard] Library metadata check failed closed for vct_render: ${libraryError}`;
+    }
     const config = loadConfig({ cwd: projectDir, env, createGlobalIfMissing: false });
     if (!config.requireStoryboardGate) return null;
     const preview = args.previewSeconds;
     if (typeof preview === "number" && Number.isFinite(preview) && preview > 0 && preview <= config.smokeTestSeconds) return null;
-    const storyboard = readWorkspaceStoryboard(projectDir);
+    const storyboard = readWorkspaceStoryboard(projectDir, {
+      seriesId: args.seriesId,
+      videoId: args.videoId
+    });
+    if (storyboard.error) {
+      return `[video-creation-toolkit guard] Storyboard check failed closed for vct_render: ${storyboard.error}`;
+    }
     let hasExternalStoryboard = false;
     if (typeof args.storyboardPath === "string" && args.storyboardPath.trim()) {
-      const resolvedSb = path.isAbsolute(args.storyboardPath.trim())
-        ? args.storyboardPath.trim()
-        : path.resolve(projectDir, args.storyboardPath.trim());
-      hasExternalStoryboard = fs.existsSync(resolvedSb) && fs.statSync(resolvedSb).isFile() && fs.statSync(resolvedSb).size > 2;
+      const rawSb = args.storyboardPath.trim();
+      const candidateSb = path.isAbsolute(rawSb) ? path.normalize(rawSb) : path.resolve(projectDir, rawSb);
+      let safeSbPath;
+      try {
+        safeSbPath = resolveRealContainedPath(projectDir, candidateSb, {
+          rejectSymlinkTarget: true,
+          label: "storyboardPath"
+        });
+      } catch (err) {
+        return `[video-creation-toolkit guard] Storyboard gate rejected storyboardPath: ${err?.message || String(err)}`;
+      }
+      if (!fs.existsSync(safeSbPath) || !fs.statSync(safeSbPath).isFile()) {
+        return `[video-creation-toolkit guard] Storyboard gate rejected storyboardPath "${rawSb}": file does not exist or is not a regular file.`;
+      }
+      let parsedSb;
+      try {
+        parsedSb = readJsonObjectStrict(safeSbPath, "storyboard");
+      } catch (err) {
+        return `[video-creation-toolkit guard] Storyboard gate rejected storyboardPath "${rawSb}": ${err?.message || String(err)}`;
+      }
+      if (!Array.isArray(parsedSb.shots) || parsedSb.shots.length === 0) {
+        return `[video-creation-toolkit guard] Storyboard gate rejected storyboardPath "${rawSb}": expected a JSON object with a non-empty "shots" array.`;
+      }
+      hasExternalStoryboard = true;
     }
     if (!((storyboard.exists && storyboard.shotCount > 0) || hasExternalStoryboard)) {
-      return `[video-creation-toolkit guard] Storyboard gate blocked full vct_render: no storyboard shots found for this workspace. Run vct_storyboard(action: "save_shots") and vct_storyboard(action: "contact_sheet") first, or run a short smoke test with previewSeconds <= ${config.smokeTestSeconds}.`;
+      const targetDesc = storyboard.seriesId && storyboard.videoId ? `video "${storyboard.seriesId}/${storyboard.videoId}"` : "this workspace";
+      return `[video-creation-toolkit guard] Storyboard gate blocked full vct_render: no storyboard shots found for ${targetDesc}. Run vct_storyboard(action: "save_shots") and vct_storyboard(action: "contact_sheet") first, or run a short smoke test with previewSeconds <= ${config.smokeTestSeconds}.`;
     }
     return null;
   } finally {
@@ -384,8 +408,13 @@ export async function handlePreToolUse(payload = {}, { env = process.env } = {})
     return reason ? { decision: "deny", reason } : { decision: "allow" };
   }
   if (isVctRenderToolName(toolName)) {
-    const reason = inspectVctRenderCall(args, cwd, sessionId, env);
-    return reason ? { decision: "deny", reason } : { decision: "allow" };
+    const projectDir = typeof args.projectDir === "string" && args.projectDir.trim()
+      ? path.resolve(cwd, args.projectDir.trim())
+      : path.resolve(cwd);
+    const reason = inspectVctRenderCall(args, projectDir, env);
+    if (reason) return { decision: "deny", reason };
+    recordActiveWorkspace(projectDir, sessionId, env);
+    return { decision: "allow" };
   }
   return { decision: "allow" };
 }

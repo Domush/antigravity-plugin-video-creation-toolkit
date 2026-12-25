@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { resolveVideoPaths } from "../lib/library-paths.js";
 import { VctStore } from "../lib/store.js";
 import { createTools } from "../lib/tools.js";
 import { createFakeFfmpegShims, MINIMAL_PNG } from "./helpers/fake_ffmpeg.js";
@@ -166,10 +167,10 @@ test("lib/tools-pipeline.js - vct_transcribe validates model, booleans, language
     assert.equal(pyCalls[1].args[pyCalls[1].args.indexOf("--fps") + 1], "240");
     assert.equal(pyCalls[1].args[pyCalls[1].args.indexOf("--sensitivity") + 1], "1");
     await assert.rejects(() => ctx.tools.vct_transcribe({ inputPath: "   " }), TypeError);
-    await assert.rejects(() => ctx.tools.vct_transcribe({ inputPath: "../nonexistent-outside.mp4" }), /Input media file not found/);
+    await assert.rejects(() => ctx.tools.vct_transcribe({ inputPath: "../nonexistent-outside.mp4" }), /escapes base directory/);
     await assert.rejects(() => ctx.tools.vct_beat_sync({ audioPath: "   " }), TypeError);
-    await assert.rejects(() => ctx.tools.vct_beat_sync({ audioPath: "../nonexistent-outside.wav" }), /Audio file not found/);
-    await assert.rejects(() => ctx.tools.vct_storyboard({ action: "contact_sheet", videoPath: "../nonexistent-outside.mp4" }), /Video file not found/);
+    await assert.rejects(() => ctx.tools.vct_beat_sync({ audioPath: "../nonexistent-outside.wav" }), /escapes base directory/);
+    await assert.rejects(() => ctx.tools.vct_storyboard({ action: "contact_sheet", videoPath: "../nonexistent-outside.mp4" }), /escapes base directory/);
   } finally {
     ctx.cleanup();
   }
@@ -280,23 +281,24 @@ test("lib/tools-media.js - vct_storyboard stills vs contact_sheet, cwd forwardin
   const capturedCalls = [];
   const ctx = createEdgeEnv("vct-edge-sb-", {
     nodeRunner: async (scriptPath, args, opts) => {
+      const vp = resolveVideoPaths(ctx.worktree);
       capturedCalls.push({ script: path.basename(scriptPath), args, opts });
       if (args.includes("--mode") && args[args.indexOf("--mode") + 1] === "stills") {
         return {
           ok: true,
           mode: "shots_stills",
           outPath: null,
-          stillsDir: path.join(ctx.worktree, ".vct", "storyboard_stills"),
-          stillPaths: [path.join(ctx.worktree, ".vct", "storyboard_stills", "shot_01.png")],
+          stillsDir: vp.shotsDir,
+          stillPaths: [path.join(vp.shotsDir, "shot_01.png")],
           shotCount: 1
         };
       }
       return {
         ok: true,
         mode: "shots_contact_sheet",
-        outPath: path.join(ctx.worktree, ".vct", "storyboard_contact_sheet.png"),
-        stillsDir: path.join(ctx.worktree, ".vct", "storyboard_stills"),
-        stillPaths: [path.join(ctx.worktree, ".vct", "storyboard_stills", "shot_01.png")],
+        outPath: path.join(vp.shotsDir, "storyboard_contact_sheet.png"),
+        stillsDir: vp.shotsDir,
+        stillPaths: [path.join(vp.shotsDir, "shot_01.png")],
         shotCount: 1
       };
     }
@@ -328,7 +330,7 @@ test("lib/tools-media.js - vct_storyboard stills vs contact_sheet, cwd forwardin
       shots: [{ title: "Sheet Shot", durationSec: 2 }]
     });
     assert.equal(sheetRes.mode, "contact_sheet");
-    assert.equal(sheetRes.sheetPath, path.join(ctx.worktree, ".vct", "storyboard_contact_sheet.png"));
+    assert.equal(sheetRes.sheetPath, path.join(resolveVideoPaths(ctx.worktree).shotsDir, "storyboard_contact_sheet.png"));
     assert.equal(capturedCalls[1].opts.cwd, ctx.worktree);
     assert.equal(capturedCalls[1].args.includes("--out"), true);
     assert.equal(capturedCalls[1].args[capturedCalls[1].args.indexOf("--viewport") + 1], "1920x1080");
@@ -351,9 +353,9 @@ test("lib/tools-media.js - vct_storyboard stills vs contact_sheet, cwd forwardin
     nodeRunner: async () => ({ stdout: "", stderr: "process aborted" })
   });
   try {
-    const vctDir = path.join(staleCtx.worktree, ".vct");
-    fs.mkdirSync(vctDir, { recursive: true });
-    const stalePng = path.join(vctDir, "storyboard_contact_sheet.png");
+    const staleShotsDir = resolveVideoPaths(staleCtx.worktree).shotsDir;
+    fs.mkdirSync(staleShotsDir, { recursive: true });
+    const stalePng = path.join(staleShotsDir, "storyboard_contact_sheet.png");
     fs.writeFileSync(stalePng, "STALE_PNG_BYTES", "utf8");
 
     await assert.rejects(

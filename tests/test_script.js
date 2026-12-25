@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { DEFAULT_VIDEO_ID, resolveVideoPaths } from "../lib/library-paths.js";
 import { normalizeWorktree } from "../lib/store-schema.js";
 import { analyzeScript } from "../lib/research.js";
 import { createScriptEnv } from "./helpers/group-b-helpers.js";
@@ -203,19 +204,21 @@ test("vct_script save - validates segments, computes WPM timing, flags forbidden
     assert.deepEqual(saved.analysis.forbiddenPhrasesFound, ["magic bullet", "c++ hack?"]);
     assert.equal(saved.analysis.warnings.some((w) => w.includes("profile forbidden phrase(s): magic bullet, c++ hack?")), true);
 
-    const diskJson = JSON.parse(fs.readFileSync(path.join(ctx.worktree, ".vct", "script.json"), "utf8"));
+    const vp = resolveVideoPaths(ctx.worktree);
+    const diskJson = JSON.parse(fs.readFileSync(vp.scriptPath, "utf8"));
     assert.equal(diskJson.totalDurationSec, 9);
     assert.equal(diskJson.segments.length, 2);
 
-    const diskMd = fs.readFileSync(path.join(ctx.worktree, ".vct", "SCRIPT.md"), "utf8");
+    const diskMd = fs.readFileSync(vp.scriptMarkdownPath, "utf8");
     assert.match(diskMd, /# Script: Fast Build Demo/);
     assert.match(diskMd, /## 1\. Hook \(`hook`\)/);
     assert.match(diskMd, /Voiceover State:\*\* stale \(needs synthesis\)/);
     assert.match(diskMd, /magic bullet/);
 
     const expectedProjectId = normalizeWorktree(ctx.worktree);
-    const dbRow = ctx.store.db.prepare("SELECT project_id, script_json FROM project_scripts WHERE project_id = ?").get(expectedProjectId);
-    assert.equal(dbRow?.project_id, expectedProjectId);
+    const dbRow = ctx.store.db.prepare("SELECT worktree, video_id, script_json FROM video_scripts WHERE worktree = ? AND video_id = ?").get(expectedProjectId, DEFAULT_VIDEO_ID);
+    assert.equal(dbRow?.worktree, expectedProjectId);
+    assert.equal(dbRow?.video_id, DEFAULT_VIDEO_ID);
     assert.equal(JSON.parse(dbRow.script_json).segmentCount, 2);
 
     const fetched = await ctx.tools.vct_script({ action: "get" });
@@ -319,10 +322,11 @@ test("vct_script to_storyboard - uses voiceover manifest durations when present 
     assert.equal(fallbackRes.storyboard.shots[1].segmentId, "body");
     assert.equal(fallbackRes.storyboard.shots[1].durationSec, 3);
     assert.equal(fallbackRes.storyboard.totalDurationSec, 5.5);
-    assert.equal(fs.existsSync(path.join(ctx.worktree, ".vct", "storyboard.json")), true);
-    assert.equal(fs.existsSync(path.join(ctx.worktree, ".vct", "STORYBOARD.md")), true);
+    const vp = resolveVideoPaths(ctx.worktree);
+    assert.equal(fs.existsSync(vp.storyboardPath), true);
+    assert.equal(fs.existsSync(path.join(vp.videoDir, "STORYBOARD.md")), true);
 
-    const manifestDir = path.join(ctx.worktree, ".vct", "voiceover");
+    const manifestDir = vp.voiceoverDir;
     fs.mkdirSync(manifestDir, { recursive: true });
     fs.writeFileSync(
       path.join(manifestDir, "manifest.json"),

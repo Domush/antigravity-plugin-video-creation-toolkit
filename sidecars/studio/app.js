@@ -190,13 +190,25 @@
     else openLightbox(label, src);
   }
 
+  function resetVideoScopedViews() {
+    sectionSnapshots.clear();
+    window.VctStudioJobs?.closeVideoPreview?.();
+    window.VctStudioScript?.resetAudioState?.();
+    window.VctStudioMediaReview?.resetReviewState?.();
+    window.VctStudioLightbox?.close?.();
+    mediaLoader?.invalidateCache?.();
+  }
   function renderStateSections(state, { healthIsFresh }) {
     const overview = window.VctStudioOverview;
+    const library = state.library || null;
+    const wsKey = state.workspace?.path || activeWorkspaceUri || "default";
     const mediaDeps = { el, buildMediaSrc, bindMediaSource, openCarouselEntry, setStatusText };
-    const onRefreshRequested = () => {
-      sectionSnapshots.clear();
-      refreshState(false, { queueIfBusy: true });
-    };
+    const onRefreshRequested = () => { sectionSnapshots.clear(); refreshState(false, { queueIfBusy: true }); };
+    window.VctStudioLibrary?.render?.(library, {
+      el, apiFetch, buildUrl, setStatusText, workspaceKey: wsKey, workspaceMissing: Boolean(state.workspaceMissing),
+      onVideoSelected: () => { resetVideoScopedViews(); window.VctStudioBrand?.resetForVideoSwitch?.(); refreshState(false, { queueIfBusy: true }); },
+      onLibraryChanged: onRefreshRequested
+    });
 
     const jobItems = Array.isArray(state.jobs?.items) ? state.jobs.items : [];
     hasActiveJobs = jobItems.some((j) => j.status === "running" || j.status === "queued");
@@ -204,45 +216,32 @@
     if (healthIsFresh && hasSectionChanged("runtimeHealth", { health: state.runtimeHealth, hintsExpanded })) {
       overview?.renderRuntimeHealth?.(state.runtimeHealth, { el, hintsExpanded });
     }
-    if (hasSectionChanged("brandSystem", [state.brandSystem, state.voices])) {
+    if (hasSectionChanged("brandSystem", [state.brandSystem, state.voices, library])) {
       overview?.renderBrandSystem?.(state.brandSystem, {
         el, setStatusText, voices: state.voices ?? [], apiFetch, buildUrl, onRefreshRequested,
-        activeEngine: state.workspace?.activeEngine,
-        workspaceKey: state.workspace?.path || activeWorkspaceUri || "default"
+        activeEngine: state.workspace?.activeEngine, workspaceKey: wsKey, library
       });
     }
-    if (hasSectionChanged("learnedRules", state.learnedRules)) overview?.renderLearnedRules?.(state.learnedRules, { el });
+    if (hasSectionChanged("learnedRules", [state.learnedRules, library])) overview?.renderLearnedRules?.(state.learnedRules, { el });
     if (hasSectionChanged("beatSync", state.beatSync)) overview?.renderBeatSync?.(state.beatSync, { el });
     if (hasSectionChanged("storyboardGallery", [state.storyboard?.contactSheets, state.storyboard?.stills])) {
       overview?.renderStoryboardGallery?.(state.storyboard, mediaDeps);
     }
     if (hasSectionChanged("qa", state.qa)) overview?.renderQa?.(state.qa, mediaDeps);
-    if (hasSectionChanged("timeline", [state.brandSystem?.brand, state.storyboard?.shots, state.script, state.voiceover])) {
+    if (hasSectionChanged("timeline", [state.brandSystem?.brand, state.storyboard?.shots, state.script, state.voiceover, library])) {
       window.VctStudioScript?.renderUnifiedTimeline?.(
         { brandSystem: state.brandSystem, storyboard: state.storyboard, script: state.script, voiceover: state.voiceover },
-        {
-          el, buildMediaSrc, bindMediaSource, openLightbox, apiFetch, buildUrl, setStatusText, onRefreshRequested,
-          onSeekMonitor: (sec) => window.VctStudioJobs?.seekTo?.(sec)
-        }
+        { el, buildMediaSrc, bindMediaSource, openLightbox, apiFetch, buildUrl, setStatusText, onRefreshRequested, library, onSeekMonitor: (sec) => window.VctStudioJobs?.seekTo?.(sec) }
       );
     }
 
-    const actionDeps = {
-      el, buildMediaSrc, bindMediaSource, releaseMediaSource, resolveMediaObjectUrl,
-      openLightbox, openWorkspaceTarget, setStatusText, apiFetch, buildUrl, onRefreshRequested
-    };
-    if (hasSectionChanged("mediaReview", state.mediaReview)) {
-      window.VctStudioMediaReview?.renderMediaReview?.(state.mediaReview, actionDeps);
-    }
+    const actionDeps = { el, buildMediaSrc, bindMediaSource, releaseMediaSource, resolveMediaObjectUrl, openLightbox, openWorkspaceTarget, setStatusText, apiFetch, buildUrl, onRefreshRequested, library };
+    if (hasSectionChanged("mediaReview", [state.mediaReview, library])) window.VctStudioMediaReview?.renderMediaReview?.(state.mediaReview, actionDeps);
 
     const storyboardFallback = state.storyboard?.contactSheets?.[0] || state.storyboard?.stills?.[0] || null;
-    if (hasSectionChanged("jobs", [state.featuredVideo, state.jobs, storyboardFallback, state.reviewNotes])) {
+    if (hasSectionChanged("jobs", [state.featuredVideo, state.jobs, storyboardFallback, state.reviewNotes, library])) {
       window.VctStudioJobs?.renderJobs?.(state.jobs, {
-        ...actionDeps,
-        formatDuration,
-        featuredVideo: state.featuredVideo ?? null,
-        storyboardFallback,
-        reviewNotes: state.reviewNotes ?? [],
+        ...actionDeps, formatDuration, featuredVideo: state.featuredVideo ?? null, storyboardFallback, reviewNotes: state.reviewNotes ?? [],
         onSelectVideo: () => sectionManager?.openSection("latest-video"),
         onNotesChange: (notesCount) => updateReviewBadge(state.mediaReview?.pendingCount, state.qa?.latestJob?.warnings?.length, notesCount)
       });
@@ -416,13 +415,9 @@
     stateGeneration += 1;
     healthGeneration += 1;
     pendingManualRefresh = false;
-    sectionSnapshots.clear();
-    window.VctStudioJobs?.closeVideoPreview?.();
-    window.VctStudioScript?.resetAudioState?.();
-    window.VctStudioMediaReview?.resetReviewState?.();
+    resetVideoScopedViews();
+    window.VctStudioLibrary?.resetForWorkspace?.();
     window.VctStudioBrand?.resetForWorkspace?.();
-    window.VctStudioLightbox?.close?.();
-    mediaLoader?.invalidateCache?.();
     refreshState(false, { queueIfBusy: true });
     connectLiveEvents();
   }
@@ -450,6 +445,8 @@
     document.getElementById("doctor-btn")?.removeEventListener("click", runDoctorRefresh);
     document.getElementById("toggle-hints-btn")?.removeEventListener("click", onToggleHintsClick);
     sectionManager?.unbind();
+    window.VctStudioLibrary?.destroy?.();
+    window.VctStudioBrand?.resetForWorkspace?.();
     window.VctStudioLightbox?.destroy?.();
     mediaLoader?.destroy?.();
     mediaLoader = null;

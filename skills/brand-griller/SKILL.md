@@ -51,7 +51,7 @@ Starter Bundles (`presets/bundles/`: `neutral`, `creator`, `tech-promo`, `docume
       }
       ```
       (Or `action: "set"` for updating an existing profile.)
-   2. **Direct the user to Studio:** Instruct the user to open **Video Creation Studio → Brand** to preview the pinned live intersection mockup and customize all 6 sub-tabs (`Bundles`, `Format`, `Theme`, `Medium & Motion`, `Voice & Editorial`, `Shot Recipes`) with real color swatches, font specimens, and runtime badges.
+   2. **Direct the user to Studio:** Instruct the user to open **Video Creation Studio → Brand** to preview the pinned live intersection mockup, toggle the 3-way scope pill (**Workspace Base | Series | This Video**) with `Inherited` / `Overridden` badges and one-click `Reset axis` / `Reset` controls, and customize all 6 sub-tabs (`Bundles`, `Format`, `Theme`, `Medium & Motion`, `Voice & Editorial`, `Shot Recipes`) with real color swatches, font specimens, and runtime badges.
    3. **Emit one `ask_question` pause** with three clear options:
       - `(Recommended) I've saved my selections in Studio — proceed`
       - `Use the pre-selected defaults and proceed`

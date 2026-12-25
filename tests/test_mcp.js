@@ -31,13 +31,14 @@ test("MCP Server - JSON-RPC handshake, tools/list, and core vct_* tool calls", a
     send({ jsonrpc: "2.0", id: 2, method: "tools/list" });
     const listRes = await waitForResponse(2);
     const toolNames = listRes.result.tools.map((t) => t.name);
-    assert.equal(toolNames.length, 14, `Expected exactly 14 MCP tools, got ${toolNames.length}: ${toolNames.join(", ")}`);
+    assert.equal(toolNames.length, 15, `Expected exactly 15 MCP tools, got ${toolNames.length}: ${toolNames.join(", ")}`);
     const expectedTools = [
       "vct_doctor",
       "vct_brand",
       "vct_learn",
       "vct_probe",
       "vct_research",
+      "vct_library",
       "vct_script",
       "vct_voiceover",
       "vct_transcribe",
@@ -51,6 +52,26 @@ test("MCP Server - JSON-RPC handshake, tools/list, and core vct_* tool calls", a
     for (const expected of expectedTools) {
       assert.ok(toolNames.includes(expected), `Missing tool ${expected}`);
     }
+
+    const libraryTool = listRes.result.tools.find((t) => t.name === "vct_library");
+    assert.deepEqual(libraryTool.inputSchema.properties.action.enum, [
+      "series_list",
+      "series_get",
+      "series_create",
+      "series_update",
+      "series_archive",
+      "video_list",
+      "video_get",
+      "video_create",
+      "video_update",
+      "video_select",
+      "video_move",
+      "video_spawn_cut",
+      "video_archive",
+      "resolve_profile"
+    ]);
+    const learnTool = listRes.result.tools.find((t) => t.name === "vct_learn");
+    assert.deepEqual(learnTool.inputSchema.properties.scope.enum, ["project", "series", "global", "all"]);
 
     const brandTool = listRes.result.tools.find((t) => t.name === "vct_brand");
     assert.deepEqual(brandTool.inputSchema.properties.action.enum, [
@@ -213,7 +234,7 @@ test("MCP Server - setSessionId overrides initial env session IDs across subsequ
         jsonrpc: "2.0",
         id: 41,
         method: "tools/call",
-        params: { name: "vct_research", arguments: { mode: "script_check", text: "Initial env session check." } }
+        params: { name: "vct_learn", arguments: { action: "add", rule: "Initial env session check." } }
       });
       const r1 = await waitForResponse(41);
       assert.equal(r1.result.isError, false);
@@ -230,7 +251,7 @@ test("MCP Server - setSessionId overrides initial env session IDs across subsequ
         jsonrpc: "2.0",
         id: 43,
         method: "tools/call",
-        params: { name: "vct_research", arguments: { mode: "script_check", text: "After initialize override." } }
+        params: { name: "vct_learn", arguments: { action: "add", rule: "After initialize override." } }
       });
       const r2 = await waitForResponse(43);
       assert.equal(r2.result.isError, false);
@@ -240,9 +261,9 @@ test("MCP Server - setSessionId overrides initial env session IDs across subsequ
         id: 44,
         method: "tools/call",
         params: {
-          name: "vct_research",
+          name: "vct_learn",
           _meta: { conversationId: "override-meta-session" },
-          arguments: { mode: "script_check", text: "After _meta override." }
+          arguments: { action: "add", rule: "After _meta override." }
         }
       });
       const r3 = await waitForResponse(44);

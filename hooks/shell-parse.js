@@ -286,3 +286,63 @@ export function resolveCdTarget(rest) {
   }
   return null;
 }
+
+const POSIX_WRAPPER_NAMES = new Set(["bash", "sh", "zsh"]);
+const INLINE_SCRIPT_FLAGS = new Set(["-e", "-c", "-p", "-pe", "-ep", "--eval", "--print"]);
+
+/**
+ * Return true for PowerShell `-EncodedCommand` and its unique prefix abbreviations (`-e`, `-enc`, etc., plus `-ec`).
+ */
+export function isPowerShellEncodedFlag(lowerTok) {
+  return lowerTok === "-ec" || (lowerTok.startsWith("-e") && "-encodedcommand".startsWith(lowerTok));
+}
+
+/**
+ * Extract an inline command string (or base64-decoded PowerShell `-EncodedCommand` payload) from a shell wrapper.
+ */
+export function extractWrapperScript(cmd, rest) {
+  for (let i = 0; i < rest.length; i += 1) {
+    const tok = rest[i].toLowerCase();
+    if ((cmd === "powershell" || cmd === "pwsh") && isPowerShellEncodedFlag(tok)) {
+      const rawEncoded = i + 1 < rest.length ? rest[i + 1] : "";
+      let decoded = null;
+      if (rawEncoded && /^[A-Za-z0-9+/=\s]+$/.test(rawEncoded)) {
+        try {
+          decoded = Buffer.from(rawEncoded.replace(/\s+/g, ""), "base64").toString("utf16le");
+        } catch {
+          decoded = null;
+        }
+      }
+      return { encoded: true, script: decoded };
+    }
+    if ((cmd === "powershell" || cmd === "pwsh") && (tok === "-command" || tok === "-c") && i + 1 < rest.length) {
+      return { encoded: false, script: rest.slice(i + 1).join(" ") };
+    }
+    if (cmd === "cmd" && (tok === "/c" || tok === "/k") && i + 1 < rest.length) {
+      return { encoded: false, script: rest.slice(i + 1).join(" ") };
+    }
+    if (POSIX_WRAPPER_NAMES.has(cmd) && (tok === "-c" || tok === "-lc") && i + 1 < rest.length) {
+      return { encoded: false, script: rest[i + 1] };
+    }
+  }
+  return null;
+}
+
+/**
+ * Extract an inline script argument from runtime eval/print flags (`-e`, `-c`, `-p`, `-pe`, `-ep`, `--eval`, `--print`).
+ */
+export function extractInlineScript(rest) {
+  for (let i = 0; i < rest.length; i += 1) {
+    const tok = rest[i].toLowerCase();
+    if (INLINE_SCRIPT_FLAGS.has(tok)) {
+      if (i + 1 >= rest.length) return null;
+      if (INLINE_SCRIPT_FLAGS.has(rest[i + 1].toLowerCase())) continue;
+      return rest[i + 1];
+    }
+    const eqIdx = tok.indexOf("=");
+    if (eqIdx > 0 && INLINE_SCRIPT_FLAGS.has(tok.slice(0, eqIdx))) {
+      return rest[i].slice(eqIdx + 1);
+    }
+  }
+  return null;
+}

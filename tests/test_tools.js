@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { resolveVideoPaths } from "../lib/library-paths.js";
 import { VctStoreRegistry } from "../lib/store.js";
 import { PLUGIN_ROOT } from "../lib/store-schema.js";
 import { readActiveWorkspace } from "../hooks/hook-utils.js";
@@ -144,7 +145,7 @@ test("vct_qa - sampleCount: 0 disables extraction and cleans stale frames; valid
   });
 
   try {
-    const qaDir = path.join(ctx.worktree, ".vct", "qa_frames");
+    const qaDir = resolveVideoPaths(ctx.worktree).qaFramesDir;
     fs.mkdirSync(qaDir, { recursive: true });
     const staleFrame = path.join(qaDir, "qa_frame_1.png");
     const keepFile = path.join(qaDir, "notes.txt");
@@ -201,11 +202,11 @@ test("vct_learn - default scopes, category='general' filtering, and invalid scop
 
     await assert.rejects(
       () => ctx.tools.vct_learn({ action: "add", scope: "all", rule: "Invalid scope on add" }),
-      (err) => err instanceof TypeError && err.message.includes('expected "project" or "global"')
+      (err) => err instanceof TypeError && err.message.includes('expected "project", "series", or "global"')
     );
     await assert.rejects(
       () => ctx.tools.vct_learn({ action: "list", scope: "workspace" }),
-      (err) => err instanceof TypeError && err.message.includes('expected "project", "global", or "all"')
+      (err) => err instanceof TypeError && err.message.includes('expected "project", "series", "global", or "all"')
     );
   } finally {
     ctx.cleanup();

@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import vm from "node:vm";
 import { probeTtsAssets, runDoctor, summarizeDoctorReport } from "../lib/doctor.js";
+import { resolveVideoPaths } from "../lib/library-paths.js";
 import { resolveBundleProfile } from "../lib/presets.js";
 import { VctStore } from "../lib/store.js";
 import { collectScriptAndVoiceoverSection } from "../lib/studio-script.js";
@@ -197,23 +198,24 @@ test("Studio media audio streaming, collectStudioState script/voiceover, and scr
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-p5-studio-"));
   const workspace = path.join(tmpRoot, "workspace");
   const vctDir = path.join(workspace, ".vct");
+  const vp = resolveVideoPaths(workspace);
   let store = null;
   let server = null;
 
   try {
-    fs.mkdirSync(path.join(vctDir, "voiceover", "segments"), { recursive: true });
-    fs.writeFileSync(path.join(vctDir, "voiceover", "voiceover.wav"), "RIFF0000WAVEfmt ", "utf8");
-    fs.writeFileSync(path.join(vctDir, "voiceover", "segments", "seg_01.wav"), "RIFF1111WAVEfmt ", "utf8");
-    fs.writeFileSync(path.join(vctDir, "voiceover", "sample.mp3"), "mp3data", "utf8");
-    fs.writeFileSync(path.join(vctDir, "voiceover", "sample.m4a"), "m4adata", "utf8");
-    fs.writeFileSync(path.join(vctDir, "voiceover", "captions.srt"), "1\n00:00:00,000 --> 00:00:02,000\nWelcome back.\n", "utf8");
+    fs.mkdirSync(path.join(vp.voiceoverDir, "segments"), { recursive: true });
+    fs.writeFileSync(path.join(vp.voiceoverDir, "voiceover.wav"), "RIFF0000WAVEfmt ", "utf8");
+    fs.writeFileSync(path.join(vp.voiceoverDir, "segments", "seg_01.wav"), "RIFF1111WAVEfmt ", "utf8");
+    fs.writeFileSync(path.join(vp.voiceoverDir, "sample.mp3"), "mp3data", "utf8");
+    fs.writeFileSync(path.join(vp.voiceoverDir, "sample.m4a"), "m4adata", "utf8");
+    fs.writeFileSync(path.join(vp.voiceoverDir, "captions.srt"), "1\n00:00:00,000 --> 00:00:02,000\nWelcome back.\n", "utf8");
     fs.writeFileSync(path.join(workspace, "ref.wav"), "RIFFref", "utf8");
 
     assert.equal(ALLOWED_AUDIO_EXTENSIONS.get(".wav"), "audio/wav");
     assert.equal(ALLOWED_AUDIO_EXTENSIONS.get(".mp3"), "audio/mpeg");
     assert.equal(ALLOWED_AUDIO_EXTENSIONS.get(".m4a"), "audio/mp4");
 
-    const resolvedWav = resolveSafeMediaFile(workspace, "voiceover/voiceover.wav");
+    const resolvedWav = resolveSafeMediaFile(workspace, `${vp.relativeToVctDir}/voiceover/voiceover.wav`);
     assert.equal(resolvedWav.contentType, "audio/wav");
     assert.equal(resolvedWav.isAudio, true);
     assert.equal(resolvedWav.isVideo, false);
@@ -259,7 +261,7 @@ test("Studio media audio streaming, collectStudioState script/voiceover, and scr
     assert.equal(loadedProfile.schemaVersion, 2);
     assert.equal(loadedProfile.profile.editorial.script.tone, "conversational");
 
-    fs.writeFileSync(path.join(vctDir, "script.json"), JSON.stringify({
+    fs.writeFileSync(vp.scriptPath, JSON.stringify({
       version: 1,
       title: "Launch Walkthrough",
       targetWpm: 155,
@@ -272,7 +274,7 @@ test("Studio media audio streaming, collectStudioState script/voiceover, and scr
       ]
     }), "utf8");
 
-    fs.writeFileSync(path.join(vctDir, "voiceover", "manifest.json"), JSON.stringify({
+    fs.writeFileSync(path.join(vp.voiceoverDir, "manifest.json"), JSON.stringify({
       version: 1,
       updatedAt: "2026-12-06T10:01:00.000Z",
       quantization: "q8_0",
@@ -281,10 +283,10 @@ test("Studio media audio streaming, collectStudioState script/voiceover, and scr
       sampleRate: 24000,
       totalDurationSec: 5.4,
       targetLufs: -16,
-      voiceoverPath: path.join(vctDir, "voiceover", "voiceover.wav"),
-      captionsPath: path.join(vctDir, "voiceover", "captions.srt"),
+      voiceoverPath: path.join(vp.voiceoverDir, "voiceover.wav"),
+      captionsPath: path.join(vp.voiceoverDir, "captions.srt"),
       segments: [
-        { id: "seg_01", index: 1, title: "Hook", audioPath: path.join(vctDir, "voiceover", "segments", "seg_01.wav"), startSec: 0, endSec: 2.1, durationSec: 2.1, cached: false }
+        { id: "seg_01", index: 1, title: "Hook", audioPath: path.join(vp.voiceoverDir, "segments", "seg_01.wav"), startSec: 0, endSec: 2.1, durationSec: 2.1, cached: false }
       ]
     }), "utf8");
 
@@ -315,14 +317,14 @@ test("Studio media audio streaming, collectStudioState script/voiceover, and scr
     assert.equal(state.voiceover.quantization, "q8_0");
     assert.equal(state.voiceover.backend, "vulkan");
     assert.equal(state.voiceover.cloning.enabled, true);
-    const voStat = fs.statSync(path.join(vctDir, "voiceover", "voiceover.wav"));
-    const expectedMasterUrl = `/api/media?path=voiceover%2Fvoiceover.wav&v=${Math.trunc(voStat.mtimeMs)}-${Math.trunc(voStat.size)}`;
-    assert.match(state.voiceover.masterAudioUrl, /^\/api\/media\?path=voiceover%2Fvoiceover\.wav&v=\d+-\d+$/);
+    const voStat = fs.statSync(path.join(vp.voiceoverDir, "voiceover.wav"));
+    const voEnc = encodeURIComponent(`${vp.relativeToVctDir}/voiceover/voiceover.wav`);
+    const segEnc = encodeURIComponent(`${vp.relativeToVctDir}/voiceover/segments/seg_01.wav`);
+    const expectedMasterUrl = `/api/media?path=${voEnc}&v=${Math.trunc(voStat.mtimeMs)}-${Math.trunc(voStat.size)}`;
     assert.equal(state.voiceover.masterAudioUrl, expectedMasterUrl);
     assert.ok(state.voiceover.captionsPreview.includes("Welcome back."));
-    const seg01Stat = fs.statSync(path.join(vctDir, "voiceover", "segments", "seg_01.wav"));
-    assert.match(state.script.beats[0].audioUrl, /^\/api\/media\?path=voiceover%2Fsegments%2Fseg_01\.wav&v=\d+-\d+$/);
-    assert.equal(state.script.beats[0].audioUrl, `/api/media?path=voiceover%2Fsegments%2Fseg_01.wav&v=${Math.trunc(seg01Stat.mtimeMs)}-${Math.trunc(seg01Stat.size)}`);
+    const seg01Stat = fs.statSync(path.join(vp.voiceoverDir, "segments", "seg_01.wav"));
+    assert.equal(state.script.beats[0].audioUrl, `/api/media?path=${segEnc}&v=${Math.trunc(seg01Stat.mtimeMs)}-${Math.trunc(seg01Stat.size)}`);
 
     server = await startStudioServer({ cwd: workspace, store, port: 0, forceStandalone: true, env });
     const wavRes = await fetch(`${server.url}${state.voiceover.masterAudioUrl}`);

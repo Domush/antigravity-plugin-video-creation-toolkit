@@ -9,15 +9,16 @@ import { formatToolResultMarkdown } from "../lib/format.js";
 import { createFakeFfmpegShims, findPython3, MINIMAL_PNG } from "./helpers/fake_ffmpeg.js";
 import { createPipelineTestEnv } from "./helpers/group-b-helpers.js";
 
-test("TOOL_DEFINITIONS exposes all 14 vct_* tools including vct_transcribe, vct_beat_sync, vct_route, vct_render, vct_script, and vct_voiceover", () => {
+test("TOOL_DEFINITIONS exposes all 15 vct_* tools including vct_library, vct_transcribe, vct_beat_sync, vct_route, vct_render, vct_script, and vct_voiceover", () => {
   const names = TOOL_DEFINITIONS.map((t) => t.name);
-  assert.equal(names.length, 14);
+  assert.equal(names.length, 15);
   for (const expected of [
     "vct_doctor",
     "vct_brand",
     "vct_learn",
     "vct_probe",
     "vct_research",
+    "vct_library",
     "vct_transcribe",
     "vct_beat_sync",
     "vct_storyboard",

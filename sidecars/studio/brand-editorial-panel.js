@@ -16,9 +16,19 @@
   function renderEditorialPanel(ctx) {
     const {
       el, axes, profile, uiState, buildUrl, onRerender,
-      onProfileUpdate, onSelectVoice
+      onProfileUpdate, onSelectVoice, provCtx = null
     } = ctx;
     const root = el("div", "stack-sm");
+    const axisProvBar = provCtx && window.VctBrandScope?.renderAxisProvenanceBar?.({ ...provCtx, el, axis: "editorial" });
+    if (axisProvBar) root.append(axisProvBar);
+    const scopeHelper = provCtx ? window.VctBrandScope : null;
+    const mkFieldLabel = (text, fieldPath) => {
+      const row = el("span", "prov-field-row");
+      row.append(el("span", null, text));
+      const ctrl = scopeHelper?.renderFieldResetControl?.({ ...provCtx, el, axis: "editorial", fieldPath });
+      if (ctrl) row.append(ctrl);
+      return row;
+    };
     const ed = profile?.editorial || {};
     const sc = ed.script || {};
     const vo = ed.voiceover || {};
@@ -48,7 +58,9 @@
 
     // 2. Audience Selector Cards
     const audBox = el("div", "ed-section");
-    audBox.append(el("span", "spec-label", "Target Audience"));
+    const audLabel = mkFieldLabel("Target Audience", "script.targetAudience");
+    audLabel.classList.add("spec-label");
+    audBox.append(audLabel);
     const audGrid = el("div", "axis-grid-compact");
     for (const aud of AUDIENCE_OPTIONS) {
       const card = el("button", `axis-card${sc.targetAudience === aud.id ? " is-selected" : ""}`);
@@ -67,7 +79,7 @@
 
     const addTextField = (label, value, onCommit, opts = {}) => {
       const field = el("label", "ed-field");
-      field.append(el("span", null, label));
+      field.append(opts.fieldPath ? mkFieldLabel(label, opts.fieldPath) : el("span", null, label));
       const input = el("input", "cfg-input");
       input.type = opts.type || "text";
       if (opts.min !== undefined) input.min = String(opts.min);
@@ -87,33 +99,33 @@
       const clean = v.trim();
       if (!BCP47_RE.test(clean)) { showScriptErr("Language must be a valid BCP-47 tag (e.g. en, en-US, ja, es)."); return; }
       showScriptErr(""); patchEditorial({ script: { language: clean } });
-    });
+    }, { fieldPath: "script.language" });
     addTextField("Tone", sc.tone || "", (v) => {
       if (!v.trim()) { showScriptErr("Tone cannot be empty."); return; }
       showScriptErr(""); patchEditorial({ script: { tone: v.trim() } });
-    });
+    }, { fieldPath: "script.tone" });
     addTextField("Style", sc.style || "", (v) => {
       if (!v.trim()) { showScriptErr("Style cannot be empty."); return; }
       showScriptErr(""); patchEditorial({ script: { style: v.trim() } });
-    });
+    }, { fieldPath: "script.style" });
     addTextField("Detail Level", sc.detailLevel || "", (v) => {
       if (!v.trim()) { showScriptErr("Detail Level cannot be empty."); return; }
       showScriptErr(""); patchEditorial({ script: { detailLevel: v.trim() } });
-    });
+    }, { fieldPath: "script.detailLevel" });
     addTextField("Hook Style", sc.hookStyle || "", (v) => {
       if (!v.trim()) { showScriptErr("Hook Style cannot be empty."); return; }
       showScriptErr(""); patchEditorial({ script: { hookStyle: v.trim() } });
-    });
+    }, { fieldPath: "script.hookStyle" });
     addTextField("Target WPM", sc.targetWpm ?? 150, (v) => {
       const n = Number(v);
       if (!Number.isFinite(n) || n < 60 || n > 320) { showScriptErr("Target WPM must be between 60 and 320."); return; }
       showScriptErr(""); patchEditorial({ script: { targetWpm: n } });
-    }, { type: "number", min: 60, max: 320, step: 5 });
+    }, { type: "number", min: 60, max: 320, step: 5, fieldPath: "script.targetWpm" });
 
     scriptBox.append(grid, scriptErrEl);
 
     const instrLabel = el("label", "ed-field");
-    instrLabel.append(el("span", null, "Writing Instructions"));
+    instrLabel.append(mkFieldLabel("Writing Instructions", "script.instructions"));
     const instrTa = el("textarea", "cfg-textarea");
     instrTa.value = sc.instructions || "";
     instrTa.addEventListener("change", () => {
@@ -125,7 +137,9 @@
 
     // Forbidden Phrases Tag Editor
     const phrasesWrap = el("div", "stack-xs");
-    phrasesWrap.append(el("span", "spec-label", "Forbidden Phrases"));
+    const phrasesLabel = mkFieldLabel("Forbidden Phrases", "script.forbiddenPhrases");
+    phrasesLabel.classList.add("spec-label");
+    phrasesWrap.append(phrasesLabel);
     const chipsRow = el("div", "phrase-chips");
     const phrases = Array.isArray(sc.forbiddenPhrases) ? sc.forbiddenPhrases : [];
     for (const phrase of phrases) {
@@ -163,7 +177,21 @@
 
     // 4. Voice Selector + Audition Playback
     const voiceBox = el("div", "ed-section");
-    voiceBox.append(el("span", "spec-label", "Voice Library & Audition"));
+    const voiceLabel = mkFieldLabel("Voice Library & Audition", "voiceover.voiceName");
+    voiceLabel.classList.add("spec-label");
+    voiceBox.append(voiceLabel);
+    if (scopeHelper?.isFieldOverriddenInScope) {
+      const extraVoFields = ["voiceover.referenceAudio", "voiceover.referenceText", "voiceover.speed", "voiceover.pauseBetweenSegmentsMs", "voiceover.backend", "voiceover.quantization", "voiceover.autoTranscribe"];
+      const overriddenVo = extraVoFields.filter((fp) => scopeHelper.isFieldOverriddenInScope(provCtx.provenance, "editorial", fp, provCtx.scope, provCtx.seriesId, provCtx.videoId));
+      if (overriddenVo.length > 0) {
+        const voResetRow = el("div", "prov-meta-group");
+        for (const fp of overriddenVo) {
+          const ctrl = scopeHelper.renderFieldResetControl?.({ ...provCtx, el, axis: "editorial", fieldPath: fp });
+          if (ctrl) voResetRow.append(el("span", "mono-dim", fp.replace("voiceover.", "")), ctrl);
+        }
+        voiceBox.append(voResetRow);
+      }
+    }
     const voices = Array.isArray(axes?.voices) ? axes.voices : [];
     if (voices.length === 0) {
       voiceBox.append(el("div", "empty-note", "No voice profiles found."));
@@ -221,7 +249,7 @@
     const showPaceErr = (msg) => { paceErrEl.textContent = msg; paceErrEl.classList.toggle("hidden", !msg); };
     const addPaceNum = (label, key, min, max, step) => {
       const field = el("label", "ed-field");
-      field.append(el("span", null, label));
+      field.append(mkFieldLabel(label, `pacing.${key}`));
       const inp = el("input", "cfg-input");
       inp.type = "number"; inp.min = String(min); inp.max = String(max); inp.step = String(step);
       inp.value = pa[key] ?? "";
@@ -244,6 +272,8 @@
       cb.checked = Boolean(pa[key]);
       cb.addEventListener("change", () => patchEditorial({ pacing: { [key]: cb.checked } }));
       lbl.append(cb, el("span", null, label));
+      const ctrl = scopeHelper?.renderFieldResetControl?.({ ...provCtx, el, axis: "editorial", fieldPath: `pacing.${key}` });
+      if (ctrl) lbl.append(ctrl);
       checks.append(lbl);
     }
     paceBox.append(checks);
@@ -253,6 +283,7 @@
     const sfxBox = el("div", "ed-section");
     const sfxHead = el("div", "axis-card-head");
     sfxHead.append(el("span", "spec-label", "SFX Mix (dB)"));
+    const packWrap = el("div", "prov-meta-group");
     const packInput = el("input", "cfg-input");
     packInput.type = "text";
     packInput.placeholder = "SFX pack";
@@ -260,7 +291,10 @@
     packInput.addEventListener("change", () => {
       if (packInput.value.trim()) patchEditorial({ sfx: { pack: packInput.value.trim() } });
     });
-    sfxHead.append(packInput);
+    packWrap.append(packInput);
+    const packReset = scopeHelper?.renderFieldResetControl?.({ ...provCtx, el, axis: "editorial", fieldPath: "sfx.pack" });
+    if (packReset) packWrap.append(packReset);
+    sfxHead.append(packWrap);
     sfxBox.append(sfxHead);
     for (const spec of SFX_SLIDERS) {
       const row = el("div", "sfx-slider-row");
@@ -273,7 +307,7 @@
       range.value = String(valNum);
       range.addEventListener("input", () => { readout.textContent = `${range.value} dB`; });
       range.addEventListener("change", () => patchEditorial({ sfx: { [spec.key]: Number(range.value) } }));
-      row.append(el("span", null, spec.label), range, readout);
+      row.append(mkFieldLabel(spec.label, `sfx.${spec.key}`), range, readout);
       sfxBox.append(row);
     }
     root.append(sfxBox);

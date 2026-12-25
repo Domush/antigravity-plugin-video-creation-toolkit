@@ -2,6 +2,18 @@
 
 All notable changes to `antigravity-plugin-video-creation-toolkit` will be documented in this file.
 
+## [3.1.0] - 2026-12-25
+
+### Added
+- **Multi-Video & Series Library:** Organize workspaces into multiple series and videos. Series can inherit settings from a parent series and carry sparse 4-axis brand overrides over the workspace base profile, letting format cuts (such as vertical Shorts from horizontal reviews) and distinct visual styles coexist cleanly in one workspace.
+- **Per-Video Brand Overrides & 3-Way Studio Scope Pill:** Customize any 4-axis setting for an individual video without altering its parent series or workspace defaults. **Video Creation Studio → Brand** now includes a 3-way **Workspace Base | Series | This Video** scope pill with `Inherited` / `Overridden` badges and one-click override reset.
+- **Companion Cuts (**Spawn Cut**):** Spawn a derivative video cut directly from an existing video, linking lineage and referencing the original footage and transcript without duplicating large media files. Optionally copy the draft script and storyboard as an independent starting point.
+- **Series-Scoped Learned Rules:** Save and promote editing rules to **Global**, **Workspace**, or **This Series** inside **Video Creation Studio → Review** and through learned-rule tools, merging rules automatically from global through workspace and parent series down to the active series.
+- **Studio Series / Video Switcher & Activity Job Tags:** Switch active series and videos directly from the **Video Creation Studio** top header, reassign videos safely across series when no jobs are running, and track concurrent background jobs per video with series and video tags in the **Activity** panel.
+
+### Changed
+- **Automatic Library Migration:** Existing single-video workspaces migrate atomically into the nested library layout (`default` series and `default` video) while keeping shared workspace profiles and assets at the root.
+
 ## [3.0.0] - 2026-12-25
 
 ### Added

@@ -125,6 +125,14 @@
       const dotCls = job.status === "ok" ? "dot-ok" : job.status === "warn" ? "dot-warn" : job.status === "error" ? "dot-err" : "dot-muted";
       idGroup.append(el("span", `dot ${dotCls}`), el("span", "job-tool", job.tool));
       if (job.engine) idGroup.append(el("span", "mono-dim", job.engine));
+      if (job.seriesId || job.videoId) {
+        const sLbl = job.seriesName || job.seriesId || "";
+        const vLbl = job.videoTitle || job.videoId || "";
+        const tagText = sLbl && vLbl ? `${sLbl} / ${vLbl}` : (sLbl || vLbl);
+        const libTag = el("span", "job-lib-tag", tagText);
+        libTag.title = `Series: ${job.seriesId || "--"} / Video: ${job.videoId || "--"}`;
+        idGroup.append(libTag);
+      }
       if (job.modeBadge) idGroup.append(el("span", `badge ${job.isSmokeTest ? "badge-warn" : "badge-accent"}`, job.modeBadge));
       top.append(idGroup, el("span", "mono-dim", formatDuration(job.durationMs)));
       card.append(top);
@@ -181,7 +189,11 @@
           logBtn.disabled = true;
           logBtn.textContent = "...";
           try {
-            const res = await deps.apiFetch(deps.buildUrl("/api/jobs/logs", { logPath: job.logPath }));
+            const res = await deps.apiFetch(deps.buildUrl("/api/jobs/logs", {
+              logPath: job.logPath,
+              ...(job.seriesId ? { seriesId: job.seriesId } : {}),
+              ...(job.videoId ? { videoId: job.videoId } : {})
+            }));
             let data = null;
             try { data = await res.json(); } catch { data = null; }
             const text = res.ok ? (data?.content || "(empty log)") : (data?.error || `Failed to load log (HTTP ${res.status})`);
@@ -207,7 +219,11 @@
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ jobId: job.id })
             });
-            if (res && !res.ok) throw new Error(`HTTP ${res.status}`);
+            if (res && !res.ok) {
+              let detail = "";
+              try { detail = (await res.json())?.error || ""; } catch { /* ignore */ }
+              throw new Error(detail ? `HTTP ${res.status}: ${detail}` : `HTTP ${res.status}`);
+            }
             deps.setStatusText?.(`Cancel signal sent to ${job.tool}`);
             deps.onRefreshRequested?.();
           } catch (err) {

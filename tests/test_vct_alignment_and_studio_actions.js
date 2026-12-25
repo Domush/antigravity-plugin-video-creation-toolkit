@@ -19,6 +19,7 @@ import { extractWavWaveform } from "../lib/waveform.js";
 import { listVoiceProfiles, saveVoiceProfile, getVoiceProfile } from "../lib/voice-library.js";
 import { runPreflight } from "../lib/preflight.js";
 import { buildVctInitScript } from "../lib/vct-runtime-script.js";
+import { resolveVideoPaths } from "../lib/library-paths.js";
 import { resolveBundleProfile } from "../lib/presets.js";
 import { VctStore } from "../lib/store.js";
 import {
@@ -350,19 +351,20 @@ test("studio-actions - review decisions, corrupt manifest 409, notes lifecycle, 
   let store = null;
   try {
     const vctDir = path.join(tmpRoot, ".vct");
-    fs.mkdirSync(path.join(vctDir, "logs"), { recursive: true });
+    const vp = resolveVideoPaths(tmpRoot);
+    fs.mkdirSync(vp.logsDir, { recursive: true });
     fs.mkdirSync(otherWs, { recursive: true });
     store = new VctStore({ cwd: tmpRoot, dbPath: path.join(vctDir, "vct.db"), globalDbPath: isoEnv.VCT_GLOBAL_DB_PATH, env: isoEnv });
     const initialProfile = resolveBundleProfile("shorts-vertical");
     store.saveProfile(tmpRoot, initialProfile, { writeFiles: true });
-    fs.writeFileSync(path.join(vctDir, "script.json"), JSON.stringify({
+    fs.writeFileSync(vp.scriptPath, JSON.stringify({
       version: 1, targetWpm: 150,
       segments: [
         { id: "hook", index: 1, title: "Hook", text: "Old hook line", visualCue: "Hero card", stale: false },
         { id: "outro", index: 2, title: "Outro", text: "Final wrap up line", visualCue: "Outro card", stale: false }
       ]
     }), "utf8");
-    fs.writeFileSync(path.join(vctDir, "logs", "job.log"), `${"x".repeat(2048)}\nline1\nline2\nline3\n`, "utf8");
+    fs.writeFileSync(path.join(vp.logsDir, "job.log"), `${"x".repeat(2048)}\nline1\nline2\nline3\n`, "utf8");
     const assertHttp = (fn, status) => assert.throws(fn, (err) => err instanceof MediaSecurityError && err.statusCode === status);
 
     const dec = updateMediaReviewDecision({ workspaceRoot: tmpRoot, id: "shot_1", status: "approved", notes: "Clean" });
@@ -371,10 +373,10 @@ test("studio-actions - review decisions, corrupt manifest 409, notes lifecycle, 
     assertHttp(() => updateMediaReviewDecision({ workspaceRoot: tmpRoot, id: "shot_1", status: "maybe" }), 400);
 
     // Corrupt media-review.json must fail fast with 409 Conflict
-    fs.writeFileSync(path.join(vctDir, "media-review.json"), "{corrupt-json", "utf8");
+    fs.writeFileSync(vp.mediaReviewPath, "{corrupt-json", "utf8");
     assert.throws(() => updateMediaReviewDecision({ workspaceRoot: tmpRoot, id: "shot_1", status: "rejected" }),
       (err) => err instanceof MediaSecurityError && err.statusCode === 409 && /Malformed JSON/i.test(err.message));
-    fs.writeFileSync(path.join(vctDir, "media-review.json"), JSON.stringify({ version: 1, items: [] }), "utf8");
+    fs.writeFileSync(vp.mediaReviewPath, JSON.stringify({ version: 1, items: [] }), "utf8");
 
     assertHttp(() => addReviewNote({ workspaceRoot: tmpRoot, timeSec: 1, category: "pacing", text: "   " }), 400);
     assertHttp(() => deleteReviewNote({ workspaceRoot: tmpRoot, id: "" }), 400);
@@ -391,22 +393,23 @@ test("studio-actions - review decisions, corrupt manifest 409, notes lifecycle, 
     assertHttp(() => patchScriptSegmentInline({ workspaceRoot: tmpRoot, store, segmentId: "", text: "x" }), 400);
     assertHttp(() => patchScriptSegmentInline({ workspaceRoot: tmpRoot, store, segmentId: "unknown", text: "x" }), 404);
     assert.equal(patchScriptSegmentInline({ workspaceRoot: tmpRoot, store, segmentId: "hook", text: "New concise hook line", pauseAfterMs: 140 }).ok, true);
-    const updatedScript = JSON.parse(fs.readFileSync(path.join(vctDir, "script.json"), "utf8"));
+    const updatedScript = JSON.parse(fs.readFileSync(vp.scriptPath, "utf8"));
     assert.equal(updatedScript.segments[0].stale, true);
     assert.equal(updatedScript.segments[0].pauseAfterMs, 140);
-    fs.writeFileSync(path.join(vctDir, "script.json"), "{bad-script", "utf8");
+    fs.writeFileSync(vp.scriptPath, "{bad-script", "utf8");
     assertHttp(() => patchScriptSegmentInline({ workspaceRoot: tmpRoot, store, segmentId: "hook", text: "x" }), 409);
 
-    // readJobLogTail enforces relative path inside .vct/logs/ and clamps maxBytes to [1024, 262144]
+    // readJobLogTail enforces relative path inside video logs/ and clamps maxBytes to [1024, 262144]
+    const jobLogRel = `${vp.relativeVideoDir}/logs/job.log`;
     assertHttp(() => readJobLogTail({ workspaceRoot: tmpRoot, logPath: "" }), 400);
-    assertHttp(() => readJobLogTail({ workspaceRoot: tmpRoot, logPath: ".vct/logs/missing.log" }), 404);
-    const tail = readJobLogTail({ workspaceRoot: tmpRoot, logPath: ".vct/logs/job.log", maxBytes: 128 });
+    assertHttp(() => readJobLogTail({ workspaceRoot: tmpRoot, logPath: `${vp.relativeVideoDir}/logs/missing.log` }), 404);
+    const tail = readJobLogTail({ workspaceRoot: tmpRoot, logPath: jobLogRel, maxBytes: 128 });
     assert.ok(tail.content.includes("line3"));
-    assert.equal(tail.logPath, path.join(".vct", "logs", "job.log"));
+    assert.equal(tail.logPath, jobLogRel);
     assert.equal(tail.truncated, true);
     assert.equal(Buffer.byteLength(tail.content, "utf8"), 1024);
     assertHttp(() => readJobLogTail({ workspaceRoot: tmpRoot, logPath: ".vct/profile.json" }), 403);
-    assertHttp(() => readJobLogTail({ workspaceRoot: tmpRoot, logPath: path.join(vctDir, "logs", "job.log") }), 403);
+    assertHttp(() => readJobLogTail({ workspaceRoot: tmpRoot, logPath: path.join(vp.logsDir, "job.log") }), 403);
 
     // cancelWorkspaceJob strictly scopes to job.worktree and rejects invalid/missing/terminal jobs
     assertHttp(() => cancelWorkspaceJob({ workspaceRoot: tmpRoot, store, jobId: "not-an-id" }), 400);

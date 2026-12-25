@@ -97,26 +97,27 @@ Video Creation Toolkit organizes the workflows, skills, and open-source tools fr
 | **Audio Beat Sync** | Live | Detects song tempo, frame-aligned beat markers, downbeats, and musical onsets for rhythmic editing. |
 | **Storyboard & Shot Stills** | Live | Saves structured shot lists and generates labeled per-shot preview stills or contact sheets before full rendering. |
 | **Quality Assurance** | Live | Checks rendered videos against your brand resolution and frame rate, measures audio loudness, and extracts sample review frames. |
-| **Workspace Status & Async Jobs** | Live | Summarizes workspace state in `.vct/`, runs 7 long-running operations (rendering, neural voiceover synthesis, storyboarding, transcription, beat sync, research, and brand style cloning) in detached `async: true` background workers, and lets `vct_status` inspect (`get`), list (`list`), tail logs (`logs` with `tailLines`), or cancel (`cancel`) jobs by `jobId` with live PID reconciliation. |
+| **Multi-Video & Series Library** | Live | Organizes multiple series and videos inside one workspace with flat single-parent series inheritance, nested per-video storage, optional per-video brand overrides, zero-duplication companion cuts (**Spawn Cut**), safe atomic moves across series, and series-scoped learned rules. |
+| **Workspace Status & Background Jobs** | Live | Summarizes workspace state in `.vct/`, runs 7 long-running operations (rendering, neural voiceover synthesis, storyboarding, transcription, beat sync, research, and brand style cloning) in detached background workers, tags jobs by series and video for concurrent isolation, and lets you inspect status, list recent jobs, view worker logs, or cancel active jobs with live process tracking. |
 | **Multi-Engine Video Rendering** | Live | Routes projects across **HyperFrames**, **FFmpeg**, and **Blender** with searchable **HyperFrames** block and component installation, safe-zone layout verification, preflight checks, BT.709 color tagging, probed FFmpeg capability propagation, automatic voiceover/caption attachment, and optional editor project draft export. |
 | **Guided Production Workflows & Guardrails** | Live | Provides step-by-step creative workflows for research, brand interviews, script and voiceover production, talking-head rough cuts, motion directing, and visual QA, backed by lazy `.vct/` workspace initialization, strict config validation, overwrite protection, the **Media & Asset Consent Gate**, and the **Visual/Audio-First Selection Gate**. |
-| **Interactive Studio Preview Pane** | Live | Provides a 4-tab QC Studio sidebar (`Timeline`, `Review`, `Brand`, `Activity`) with a pinned frame-stepping monitor, safe-zone overlay, A/B compare, timestamped revision notes with rule promotion, inline script editing, audio waveform previews, voice profile selector, an interactive 5-axis **Brand** configurator with live preview across 6 sub-tabs, on-demand Runtime Health drawer, inline `Media & Asset Approval`, and live background updates. |
+| **Interactive Studio Preview Pane** | Live | Provides a 4-tab QC Studio sidebar (`Timeline`, `Review`, `Brand`, `Activity`) with a top header **Series / Video** switcher and **Spawn Cut** modal, a pinned frame-stepping monitor, safe-zone overlay, A/B compare, timestamped revision notes with **Global | Workspace | This Series** rule promotion, inline script editing, audio waveform previews, voice profile selector, an interactive 5-axis **Brand** configurator with a 3-way **Workspace Base | Series | This Video** scope pill across 6 sub-tabs, job video tags in **Activity**, on-demand Runtime Health drawer, inline `Media & Asset Approval`, and live background updates. |
 
 ---
 
 <img width="926" height="782" alt="image_20629481e5fa260c" src="https://github.com/user-attachments/assets/3a54c58b-dd99-4a2b-80dc-06652f6df6ca" />
 
 
-## Async Background Jobs & `vct_status`
+## Background Jobs & Activity Tracking
 
-Long-running MCP tools accept `async: true` to run in a detached background worker and return a `jobId` immediately for sleep/wake polling:
+Long-running operations can run in detached background workers, returning immediately so you can keep working while progress continues:
 
-- **Async-capable tools (7):** `vct_render`, neural voiceover synthesis, `vct_storyboard`, `vct_transcribe`, `vct_beat_sync`, `vct_research`, and `vct_brand`.
-- **`vct_status` actions & parameters:**
-  - `action: "list"` (default when `jobId` is omitted): lists workspace summary, recent jobs, and learned rules (filterable via `tool`, `status`, `limit`).
-  - `action: "get"` (default when `jobId` is provided): reconciles the worker OS PID, returns job progress/stage/output path, and includes trailing worker log lines (`tailLines`, default `25`).
-  - `action: "logs"`: returns trailing worker log lines from `.vct/logs/` for `jobId` (`tailLines`).
-  - `action: "cancel"`: terminates an active detached worker process for `jobId` and marks the job `cancelled`.
+- **Background-capable operations (7):** Video rendering, neural voiceover synthesis, storyboarding, speech transcription, beat sync, research downloads, and brand style cloning.
+- **Status actions:**
+  - **List jobs:** Displays a workspace summary, recent jobs, and learned rules, filterable by operation type, status, or count.
+  - **Inspect job:** Checks the active worker process, reports current progress, stage, and output location, and includes the most recent log lines.
+  - **View logs:** Returns trailing worker log lines from the active video's logs directory (`.vct/series/<seriesId>/videos/<videoId>/logs/`).
+  - **Cancel job:** Terminates an active background worker and marks the job as cancelled.
 
 ---
 

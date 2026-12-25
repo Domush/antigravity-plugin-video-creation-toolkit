@@ -293,7 +293,7 @@
               const res = await deps.apiFetch(deps.buildUrl("/api/script/segment"), {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ segmentId: scene.id, text: trimmedText })
+                body: JSON.stringify({ segmentId: scene.id, text: trimmedText, ...(deps.library?.targetSeriesId ? { seriesId: deps.library.targetSeriesId } : {}), ...(deps.library?.targetVideoId ? { videoId: deps.library.targetVideoId } : {}) })
               });
               if (!res.ok) {
                 let detail = "";

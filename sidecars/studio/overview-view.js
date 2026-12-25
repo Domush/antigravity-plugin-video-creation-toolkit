@@ -156,8 +156,10 @@
       ...rules.map((r) => {
         const row = el("div", "rule-row");
         const meta = el("div", "rule-meta");
+        const scopeCls = r.scope === "global" ? "badge-accent" : r.scope === "series" ? "badge-series" : "badge-ok";
+        const scopeLabel = r.scope === "project" ? "workspace" : r.scope === "series" ? `series: ${r.seriesId || "default"}` : r.scope;
         meta.append(
-          el("span", `badge ${r.scope === "global" ? "badge-accent" : "badge-ok"}`, r.scope),
+          el("span", `badge ${scopeCls}`, scopeLabel),
           el("span", "mono-dim", r.category || "general")
         );
         if (r.timestampRef) meta.append(el("span", "mono-dim", `@ ${r.timestampRef}`));

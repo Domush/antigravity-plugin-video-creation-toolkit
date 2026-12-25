@@ -2,20 +2,38 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadConfig, readJsonObjectStrict } from "../lib/config.js";
-import { DOCTOR_CACHE_KEY, DOCTOR_CACHE_TTL_MS, summarizeDoctorReport } from "../lib/doctor.js";
-import { LEGACY_BRAND_FILENAME, PROFILE_FILENAME, validateProfile } from "../lib/profile-schema.js";
 import { VctGlobalStore, VctStore } from "../lib/store.js";
 import { isPluginRootPath, resolveWorkspaceDbPath } from "../lib/store-schema.js";
+import {
+  DOCTOR_CACHE_KEY,
+  DOCTOR_CACHE_TTL_MS,
+  LEGACY_SINGLETON_ARTIFACTS,
+  buildSessionDeltaState,
+  collectWorkspaceSnapshot,
+  detectLibraryMigrationNeeded,
+  formatRuntimeLine,
+  logHookDiagnostic,
+  readActiveLibraryMetaReadOnly,
+  readWorkspaceStoryboard,
+  summarizeDoctorReport
+} from "./hook-snapshot.js";
 
-export { DOCTOR_CACHE_KEY, DOCTOR_CACHE_TTL_MS, summarizeDoctorReport };
+export {
+  DOCTOR_CACHE_KEY,
+  DOCTOR_CACHE_TTL_MS,
+  LEGACY_SINGLETON_ARTIFACTS,
+  buildSessionDeltaState,
+  collectWorkspaceSnapshot,
+  detectLibraryMigrationNeeded,
+  formatRuntimeLine,
+  logHookDiagnostic,
+  readActiveLibraryMetaReadOnly,
+  readWorkspaceStoryboard,
+  summarizeDoctorReport
+};
 export const SNAPSHOT_META_PREFIX = "vct_session_snapshot:";
 const PLUGIN_ROOT = path.resolve(import.meta.dirname, "..");
 export const ACTIVE_WORKSPACE_FILE = path.join(PLUGIN_ROOT, ".vct-active-workspace.json");
-
-function logHookDiagnostic(message) {
-  process.stderr.write(`[video-creation-toolkit hook] ${message}\n`);
-}
 
 /**
  * Resolve active workspace pointer file path (respects VCT_ACTIVE_WORKSPACE_FILE for test isolation).
@@ -242,192 +260,6 @@ export function openGlobalHookStoreWithStatus(env = process.env) {
  */
 export function openGlobalHookStore(env = process.env) {
   return openGlobalHookStoreWithStatus(env).store;
-}
-
-/**
- * Format cached runtime summary concisely for system messages.
- */
-export function formatRuntimeLine(summary) {
-  if (!summary || typeof summary !== "object") {
-    return "uncached (run vct_doctor to probe local runtimes)";
-  }
-  const avail = Array.isArray(summary.available) && summary.available.length > 0
-    ? summary.available.join(", ")
-    : "none";
-  const miss = Array.isArray(summary.missing) && summary.missing.length > 0
-    ? ` (missing: ${summary.missing.join(", ")})`
-    : "";
-  return `${avail}${miss}`;
-}
-
-/**
- * Inspect workspace .vct/storyboard.json safely.
- */
-export function readWorkspaceStoryboard(cwd) {
-  const storyboardPath = path.join(path.resolve(cwd), ".vct", "storyboard.json");
-  if (!fs.existsSync(storyboardPath)) {
-    return { exists: false, shotCount: 0, updatedAt: null, path: storyboardPath, error: null };
-  }
-  try {
-    const parsed = readJsonObjectStrict(storyboardPath, "storyboard");
-    const shots = Array.isArray(parsed.shots) ? parsed.shots : [];
-    return {
-      exists: true,
-      shotCount: shots.length,
-      updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : null,
-      path: storyboardPath,
-      error: null
-    };
-  } catch (err) {
-    return {
-      exists: true,
-      shotCount: 0,
-      updatedAt: null,
-      path: storyboardPath,
-      error: err?.message || String(err)
-    };
-  }
-}
-
-function readProfileFallbackFromDisk(cwd) {
-  const vctDir = path.join(path.resolve(cwd), ".vct");
-  const profilePath = path.join(vctDir, PROFILE_FILENAME);
-  if (fs.existsSync(profilePath)) {
-    try {
-      const raw = readJsonObjectStrict(profilePath, "profile");
-      return { source: "workspace-file", profile: validateProfile(raw, profilePath), profilePath, needsMigration: false, error: null, updatedAt: fs.statSync(profilePath).mtime.toISOString() };
-    } catch (err) {
-      return { source: "invalid", profile: null, profilePath, needsMigration: false, error: err?.message || String(err), updatedAt: null };
-    }
-  }
-  const legacyBrandPath = path.join(vctDir, LEGACY_BRAND_FILENAME);
-  if (fs.existsSync(legacyBrandPath)) {
-    return { source: "legacy-v1-pending-migration", profile: null, profilePath: null, legacyBrandPath, needsMigration: true, error: null, updatedAt: fs.statSync(legacyBrandPath).mtime.toISOString() };
-  }
-  return null;
-}
-
-/**
- * Collect fast, side-effect-free workspace state across config, profile, storyboard, learned rules, and cached runtimes.
- * Never triggers disk migrations or mutates SQLite during hook snapshots.
- */
-export function collectWorkspaceSnapshot({
-  cwd = process.cwd(),
-  store = null,
-  globalStore = null,
-  env = process.env
-} = {}) {
-  const resolvedCwd = path.resolve(cwd);
-  const inPluginRoot = isPluginRootPath(resolvedCwd);
-  const config = loadConfig({
-    cwd: inPluginRoot ? null : resolvedCwd,
-    env,
-    createGlobalIfMissing: false
-  });
-
-  let profileEntry = null;
-  if (!inPluginRoot) {
-    if (store) {
-      try {
-        profileEntry = typeof store.peekProfile === "function"
-          ? store.peekProfile(resolvedCwd)
-          : readProfileFallbackFromDisk(resolvedCwd);
-      } catch (err) {
-        profileEntry = {
-          source: "invalid",
-          profile: null,
-          profilePath: path.join(resolvedCwd, ".vct", PROFILE_FILENAME),
-          needsMigration: false,
-          error: err?.message || String(err),
-          updatedAt: null
-        };
-      }
-    } else {
-      profileEntry = readProfileFallbackFromDisk(resolvedCwd);
-    }
-  }
-  const project = !inPluginRoot && store ? store.getProject(resolvedCwd) : null;
-  const storyboard = inPluginRoot
-    ? { exists: false, shotCount: 0, updatedAt: null, path: null, error: null }
-    : readWorkspaceStoryboard(resolvedCwd);
-
-  let rulesCount = 0;
-  let rulesError = null;
-  try {
-    rulesCount = store
-      ? typeof store.countRules === "function"
-        ? store.countRules(resolvedCwd)
-        : 0
-      : globalStore
-        ? globalStore.countGlobalRules()
-        : 0;
-  } catch (err) {
-    rulesError = err?.message || String(err);
-    logHookDiagnostic(`Failed to count learned rules: ${rulesError}`);
-  }
-
-  let runtimeSummary = null;
-  let runtimeError = null;
-  const cacheSource = store || globalStore;
-  if (cacheSource) {
-    try {
-      runtimeSummary = cacheSource.getRuntimeCache(DOCTOR_CACHE_KEY);
-    } catch (err) {
-      runtimeError = err?.message || String(err);
-      logHookDiagnostic(`Failed to read doctor runtime cache: ${runtimeError}`);
-    }
-  }
-
-  const profile = profileEntry?.profile || null;
-  const profileConfigured = Boolean(profile);
-  const profileNeedsMigration = Boolean(profileEntry?.needsMigration);
-  const profileError = profileEntry?.error || null;
-  const profileName = profile?.name || profile?.activeBundle || "Custom Profile";
-  const profileRes = profile?.format?.resolution || config.defaultResolution;
-  const profileFps = profile?.format?.fps || config.defaultFps;
-  const profileAspect = profile?.format?.aspectRatio || "16:9";
-  const profileLabel = profileError
-    ? `Invalid .vct/${PROFILE_FILENAME}: ${profileError}`
-    : profileNeedsMigration
-      ? `Legacy .vct/${LEGACY_BRAND_FILENAME} detected (pending one-way migration to .vct/${PROFILE_FILENAME})`
-      : profileConfigured
-        ? `${profileName} (${profileRes} @ ${profileFps}fps, ${profileAspect})`
-        : "Not configured (run brand-griller / vct_brand before styling)";
-
-  const profileSig = profileError
-    ? `error:${crypto.createHash("sha1").update(profileError).digest("hex").slice(0, 8)}`
-    : profileNeedsMigration
-      ? `legacy-pending:${profileEntry?.updatedAt || ""}`
-      : profileConfigured
-        ? crypto
-            .createHash("sha1")
-            .update(JSON.stringify({ updatedAt: profileEntry?.updatedAt || "", profile }))
-            .digest("hex")
-            .slice(0, 12)
-        : "none";
-
-  const runtimeLabel = runtimeError ? `cache error (${runtimeError})` : formatRuntimeLine(runtimeSummary);
-  const runtimeSig = runtimeError
-    ? `error:${crypto.createHash("sha1").update(runtimeError).digest("hex").slice(0, 8)}`
-    : runtimeSummary
-      ? `${(runtimeSummary.available || []).join(",")}|${(runtimeSummary.missing || []).join(",")}`
-      : "uncached";
-
-  const activeEngine = project?.active_engine || config.defaultEngine;
-  const hasStoryboard = Boolean(storyboard.exists && storyboard.shotCount > 0);
-
-  return {
-    cwd: resolvedCwd, config, profileConfigured, profileNeedsMigration, profileError, profileLabel, profileSig,
-    activeEngine, hasStoryboard, storyboardShotCount: storyboard.shotCount, rulesCount, rulesError,
-    runtimeSummary, runtimeError, runtimeLabel, runtimeSig
-  };
-}
-
-/**
- * Extract the comparable delta signature tracked across PreInvocation checks.
- */
-export function buildSessionDeltaState(snapshot) {
-  return { profileSig: snapshot.profileSig, profileLabel: snapshot.profileLabel, rulesCount: snapshot.rulesCount, runtimeSig: snapshot.runtimeSig, runtimeLabel: snapshot.runtimeLabel };
 }
 
 /**

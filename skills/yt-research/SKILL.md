@@ -48,7 +48,7 @@ Download a YouTube video, Short, Reel, or TikTok and generate an FFmpeg frame co
     "applyAxes": ["editorial"]
   }
   ```
-  - `applyAxes` defaults to `["format", "theme", "editorial"]`. Pass a subset (for example `["editorial"]` or `["theme", "editorial"]`) to borrow specific axes while preserving the rest of your active `.vct/profile.json`.
+  - `applyAxes` defaults to `["format", "theme", "editorial"]`. Pass a subset (for example `["editorial"]` or `["theme", "editorial"]`) to borrow specific axes while preserving the rest of your active profile (workspace, series, or video scope via optional `seriesId` / `videoId`).
 
 ### 3. Transcript Extraction (`mode: "transcript"`)
 Pull timestamped captions and full spoken text in the video's caption language (`lang` accepts any ISO code, e.g. `"en"`, `"es"`, `"ja"`, `"fr"`):

@@ -158,40 +158,82 @@
       meta.append(tcBtn, el("span", "badge badge-accent", note.category));
       main.append(meta, el("div", "note-row-text", note.text));
       const actions = el("div", "job-actions");
+      const lib = ctxDeps?.library || null;
+      const targetSeriesId = lib?.targetSeriesId || lib?.activeSeriesId || null;
+      const targetVideoId = lib?.targetVideoId || lib?.activeVideoId || null;
       if (!note.promoted) {
+        const group = el("div", "note-promote-group");
+        const scopeSel = el("select", "note-scope-select");
+        scopeSel.setAttribute("aria-label", "Promote rule scope");
+        for (const [val, lbl] of [["global", "Global"], ["project", "Workspace"], ["series", "This Series"]]) {
+          const opt = el("option", null, lbl);
+          opt.value = val;
+          if (val === (targetSeriesId ? "series" : "project")) opt.selected = true;
+          scopeSel.append(opt);
+        }
         const promoteBtn = el("button", "btn btn-ghost btn-xs", "→ Rule");
         promoteBtn.type = "button";
-        promoteBtn.title = "Promote to project Learned Editing Rule";
+        promoteBtn.title = "Promote note to Learned Editing Rule";
         promoteBtn.addEventListener("click", async () => {
           promoteBtn.disabled = true;
+          scopeSel.disabled = true;
           try {
             const res = await ctxDeps?.apiFetch?.(ctxDeps.buildUrl("/api/notes/promote"), {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ id: note.id, scope: "project" })
+              body: JSON.stringify({
+                id: note.id,
+                scope: scopeSel.value,
+                ...(targetSeriesId ? { seriesId: targetSeriesId } : {}),
+                ...(targetVideoId ? { videoId: targetVideoId } : {})
+              })
             });
             if (res?.ok) {
-              ctxDeps?.setStatusText?.("Promoted note to Learned Rules");
+              ctxDeps?.setStatusText?.(`Promoted note (${scopeSel.value}) to Learned Rules`);
               ctxDeps?.onRefreshRequested?.();
+            } else {
+              let msg = res ? `HTTP ${res.status}` : "Unavailable";
+              try { msg = (await res?.json?.())?.error || msg; } catch { /* ignore */ }
+              ctxDeps?.setStatusText?.(`Promote failed: ${msg}`);
             }
-          } finally { promoteBtn.disabled = false; }
+          } catch (err) {
+            ctxDeps?.setStatusText?.(`Promote failed: ${err?.message || "error"}`);
+          } finally {
+            promoteBtn.disabled = false;
+            scopeSel.disabled = false;
+          }
         });
-        actions.append(promoteBtn);
+        group.append(scopeSel, promoteBtn);
+        actions.append(group);
       } else {
-        actions.append(el("span", "badge badge-ok", "rule"));
+        const pScope = note.promotedScope || "project";
+        const badgeCls = pScope === "global" ? "badge-accent" : pScope === "series" ? "badge-series" : "badge-ok";
+        const badgeText = pScope === "series"
+          ? `rule · series: ${note.promotedSeriesId || targetSeriesId || "default"}`
+          : pScope === "global" ? "rule · global" : "rule · workspace";
+        actions.append(el("span", `badge ${badgeCls}`, badgeText));
       }
       const delBtn = el("button", "btn btn-ghost btn-xs", "×");
       delBtn.type = "button";
       delBtn.title = "Remove note";
       delBtn.addEventListener("click", async () => {
-        await ctxDeps?.apiFetch?.(ctxDeps.buildUrl("/api/notes/delete"), {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id: note.id })
-        }).catch(() => {});
-        pinnedNotes = pinnedNotes.filter((n) => n.id !== note.id);
-        renderNotesList();
-        ctxDeps?.onNotesChange?.(pinnedNotes.length);
+        try {
+          const res = await ctxDeps?.apiFetch?.(ctxDeps.buildUrl("/api/notes/delete"), {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              id: note.id,
+              ...(targetSeriesId ? { seriesId: targetSeriesId } : {}),
+              ...(targetVideoId ? { videoId: targetVideoId } : {})
+            })
+          });
+          if (res && !res.ok) throw new Error(`HTTP ${res.status}`);
+          pinnedNotes = pinnedNotes.filter((n) => n.id !== note.id);
+          renderNotesList();
+          ctxDeps?.onNotesChange?.(pinnedNotes.length);
+        } catch (err) {
+          ctxDeps?.setStatusText?.(`Delete note failed: ${err?.message || "error"}`);
+        }
       });
       actions.append(delBtn);
       row.append(main, actions);
@@ -232,27 +274,41 @@
       const text = input?.value?.trim();
       if (!text) return;
       const timeSec = Number(bar?.dataset?.timeSec || 0);
-      const payload = { timeSec, timecode: formatShortTs(timeSec), category: cat?.value || "layout", text };
+      const lib = ctxDeps?.library || null;
+      const targetSeriesId = lib?.targetSeriesId || lib?.activeSeriesId || null;
+      const targetVideoId = lib?.targetVideoId || lib?.activeVideoId || null;
+      const payload = {
+        timeSec, timecode: formatShortTs(timeSec), category: cat?.value || "layout", text,
+        ...(targetSeriesId ? { seriesId: targetSeriesId } : {}),
+        ...(targetVideoId ? { videoId: targetVideoId } : {})
+      };
+      const submitBtn = bar?.querySelector?.('button[type="submit"]') || null;
+      if (submitBtn) submitBtn.disabled = true;
       try {
         const res = await ctxDeps?.apiFetch?.(ctxDeps.buildUrl("/api/notes"), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload)
         });
-        if (res?.ok) {
-          const data = await res.json();
-          if (Array.isArray(data.items)) pinnedNotes = data.items;
-        } else {
-          pinnedNotes.push({ id: `local_${Date.now()}`, ...payload });
+        if (!res) throw new Error("Notes API unavailable");
+        let data = null;
+        try { data = await res.json(); } catch { data = null; }
+        if (!res.ok) {
+          const detail = data?.error || "";
+          throw new Error(detail ? `HTTP ${res.status}: ${detail}` : `HTTP ${res.status}`);
         }
-      } catch {
-        pinnedNotes.push({ id: `local_${Date.now()}`, ...payload });
+        if (Array.isArray(data?.items)) pinnedNotes = data.items;
+        else if (data?.note) pinnedNotes = [...pinnedNotes, data.note];
+        input.value = "";
+        bar.classList.add("hidden");
+        renderNotesList();
+        ctxDeps?.onNotesChange?.(pinnedNotes.length);
+        ctxDeps?.setStatusText?.(`Saved note at ${formatShortTs(timeSec)}`);
+      } catch (err) {
+        ctxDeps?.setStatusText?.(`Save note failed: ${err?.message || "error"}`);
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
       }
-      input.value = "";
-      bar.classList.add("hidden");
-      renderNotesList();
-      ctxDeps?.onNotesChange?.(pinnedNotes.length);
-      ctxDeps?.setStatusText?.(`Saved note at ${formatShortTs(timeSec)}`);
     });
     document.getElementById("review-notes-copy-btn")?.addEventListener("click", async (e) => {
       const prompt = pinnedNotes.map((n) => `- at ${n.timecode} [${n.category}]: ${n.text}`).join("\n");

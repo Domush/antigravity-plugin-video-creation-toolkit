@@ -60,7 +60,7 @@ class MockElement {
   prepend(...nodes) { for (let i = nodes.length - 1; i >= 0; i -= 1) if (nodes[i]) { nodes[i].parentNode?.removeChild(nodes[i]); nodes[i].parentNode = this; this.children.unshift(nodes[i]); } }
   removeChild(n) { const i = this.children.indexOf(n); if (i >= 0) { this.children.splice(i, 1); n.parentNode = null; } return n; }
   replaceChildren(...nodes) { for (const old of this.children) old.parentNode = null; this.children = []; this._text = ""; this.append(...nodes); }
-  attachShadow({ mode } = {}) { const r = new MockElement("#SHADOW-ROOT", this.ownerDocument); r.mode = mode || "open"; r.host = this; this.shadowRoot = r; return r; }
+  attachShadow({ mode } = {}) { const r = new MockElement("#SHADOW-ROOT", this.ownerDocument); r.mode = mode || "open"; r.host = this; r.adoptedStyleSheets = []; this.shadowRoot = r; return r; }
   cloneNode(deep = false) {
     const copy = new MockElement(this.tagName, this.ownerDocument);
     for (const [k, v] of this._attrs.entries()) copy.setAttribute(k, v);
@@ -134,8 +134,9 @@ function createDomSandbox({ includeDomParser = false, blobMode = false } = {}) {
   class MockURL extends URL {}
   MockURL.createObjectURL = (blob) => { nextObjId += 1; const u = `blob:vct/${nextObjId}?size=${blob.size}`; createdUrls.add(u); return u; };
   MockURL.revokeObjectURL = (u) => { revokedUrls.push(u); createdUrls.delete(u); };
+  class MockCSSStyleSheet { replaceSync(css) { this.cssText = String(css || ""); } }
   const sandbox = {
-    window: null, document: doc, HTMLElement: MockElement, navigator: {}, URL: MockURL, Blob: MockBlob, AbortController: MockAbortController,
+    window: null, document: doc, HTMLElement: MockElement, CSSStyleSheet: MockCSSStyleSheet, navigator: {}, URL: MockURL, Blob: MockBlob, AbortController: MockAbortController,
     setTimeout, clearTimeout, Promise, Set, Map, Array, Number, String, Boolean, Math, Uint8Array, Error, TypeError, JSON,
     location: blobMode ? { protocol: "blob:", origin: "null" } : { protocol: "http:", origin: "http://127.0.0.1:8787" }
   };
@@ -181,24 +182,21 @@ test("POST /api/open - launches media and preview URLs via DI and rejects invali
     const realMedia = fs.realpathSync.native ? fs.realpathSync.native(demoMp4) : fs.realpathSync(demoMp4);
     const mediaRes = await postOpen({ path: ".vct/renders/demo.mp4", kind: "media" });
     assert.equal(mediaRes.status, 200);
-    assert.equal(mediaRes.body.ok, true);
-    assert.equal(mediaRes.body.kind, "media");
-    assert.equal(mediaRes.body.target, realMedia);
+    assert.deepEqual(mediaRes.body, { ok: true, opened: true, kind: "media", path: ".vct/renders/demo.mp4" });
+    assert.equal(Object.hasOwn(mediaRes.body, "target"), false);
     assert.equal(launches.length, 1);
     assert.equal(launches[0].target, realMedia);
     assert.equal(launches[0].isUrl, false);
-
     const previewRes = await postOpen({ path: "compare.html", kind: "preview" });
     assert.equal(previewRes.status, 200);
-    assert.equal(previewRes.body.ok, true);
-    assert.equal(previewRes.body.kind, "preview");
-    const previewUrl = new URL(previewRes.body.target);
+    assert.deepEqual(previewRes.body, { ok: true, opened: true, kind: "preview", path: ".vct/previews/compare.html" });
+    assert.equal(Object.hasOwn(previewRes.body, "target"), false);
+    assert.equal(launches.length, 2);
+    const previewUrl = new URL(launches[1].target);
     assert.equal(previewUrl.origin, `http://127.0.0.1:${server.port}`);
     assert.equal(previewUrl.pathname, "/api/preview");
     assert.equal(previewUrl.searchParams.get("path"), "compare.html");
-    assert.equal(launches.length, 2);
     assert.equal(launches[1].isUrl, true);
-    assert.equal(launches[1].target, previewRes.body.target);
 
     for (const [payload, expectedStatus] of [
       [{ path: "../x.mp4", kind: "media" }, 403],
@@ -476,7 +474,9 @@ test("media-review-view.js - Open Preview posts /api/open, Shadow DOM mounts & b
     const activeHost = activeHosts[0];
     assert.equal(activeHost.shadowRoot.mode, "open");
     assert.equal(activeHost.shadowRoot.querySelectorAll("script").length, 0);
-    assert.ok(activeHost.shadowRoot.querySelectorAll("style")[1].textContent.includes(":host") && activeHost.shadowRoot.querySelectorAll("style")[1].textContent.includes(".vct-preview-body"));
+    assert.equal(activeHost.shadowRoot.querySelectorAll("style").length, 0);
+    const adoptedCss = activeHost.shadowRoot.adoptedStyleSheets.map((s) => s.cssText).join("\n");
+    assert.ok(adoptedCss.includes(":host") && adoptedCss.includes(".vct-preview-body"));
     assert.deepEqual(boundCalls, [
       { tag: "IMG", url: "/api/media?workspace=ws&path=a.png" },
       { tag: "VIDEO", url: "/api/media?workspace=ws&path=b.mp4" }

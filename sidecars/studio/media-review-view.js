@@ -65,10 +65,7 @@
     if (typeof rawValue !== "string") return false;
     const trimmed = rawValue.trim();
     if (!trimmed || /[\u0000-\u0020\u007f]/.test(trimmed) || !/^https?:\/\//i.test(trimmed)) return false;
-    try {
-      const p = new URL(trimmed).protocol;
-      return p === "http:" || p === "https:";
-    } catch { return false; }
+    try { const p = new URL(trimmed).protocol; return p === "http:" || p === "https:"; } catch { return false; }
   }
 
   function isAllowedSanitizedUrl(tagName, attrName, rawValue) {
@@ -100,12 +97,7 @@
 
   function collectDeep(root, pred) {
     const found = [];
-    const walk = (node) => {
-      for (const child of Array.from(node?.children || [])) {
-        if (!pred || pred(child)) found.push(child);
-        walk(child);
-      }
-    };
+    const walk = (node) => { for (const child of Array.from(node?.children || [])) { if (!pred || pred(child)) found.push(child); walk(child); } };
     walk(root);
     return found;
   }
@@ -141,12 +133,22 @@
     return typeof node.cloneNode === "function" ? node.cloneNode(true) : node;
   }
 
+  function adoptPreviewStyles(mountRoot, cssChunks) {
+    if (!mountRoot || typeof CSSStyleSheet !== "function" || !("adoptedStyleSheets" in mountRoot)) return;
+    const sheets = [];
+    for (const cssText of cssChunks) {
+      if (!cssText) continue;
+      try { const sheet = new CSSStyleSheet(); if (typeof sheet.replaceSync === "function") { sheet.replaceSync(cssText); sheets.push(sheet); } } catch { /* ignore invalid CSS */ }
+    }
+    if (sheets.length === 0) return;
+    try { mountRoot.adoptedStyleSheets = [...(Array.isArray(mountRoot.adoptedStyleSheets) ? mountRoot.adoptedStyleSheets : []), ...sheets]; } catch { /* ignore read-only */ }
+  }
+
   function mountSanitizedPreviewHtml(host, html, deps) {
     const { el, bindMediaSource, releaseMediaSource, resolveMediaObjectUrl, buildMediaSrc } = deps;
     const mountRoot = typeof host.attachShadow === "function" ? host.attachShadow({ mode: "open" }) : host;
     const boundMediaNodes = [];
-
-    mountRoot.append(el("style", null, SHADOW_BASE_CSS));
+    const cssChunks = [SHADOW_BASE_CSS];
     const bodyWrap = el("div", "vct-preview-body");
 
     if (typeof DOMParser === "function") {
@@ -156,13 +158,14 @@
         ? Array.from(parsed.querySelectorAll("style"))
         : collectDeep(parsed.head, (n) => String(n.tagName || "").toLowerCase() === "style");
       for (const styleEl of styleNodes) {
-        mountRoot.append(el("style", null, adaptPreviewCss(styleEl.textContent || "")));
+        cssChunks.push(adaptPreviewCss(styleEl.textContent || ""));
         styleEl.parentNode?.removeChild(styleEl);
       }
       for (const child of Array.from(parsed.body?.childNodes || [])) bodyWrap.append(importCleanNode(child));
     } else {
       bodyWrap.append(el("pre", "captions-preview", String(html || "")));
     }
+    adoptPreviewStyles(mountRoot, cssChunks);
     mountRoot.append(bodyWrap);
 
     const mediaNodes = typeof mountRoot.querySelectorAll === "function"
@@ -392,9 +395,12 @@
     }
 
     if (items.length === 0) {
+      const sid = deps.library?.targetSeriesId || deps.library?.activeSeriesId || null;
+      const vid = deps.library?.targetVideoId || deps.library?.activeVideoId || null;
+      const reviewPath = vid ? `.vct/series/${sid || "default"}/videos/${vid}/media-review.json` : "the active video's media-review.json";
       const msg = mediaReview?.error
         ? `Media review error: ${mediaReview.error}`
-        : "No candidate media in .vct/media-review.json or .vct/previews/*.html yet.";
+        : `No candidate media in ${reviewPath} or .vct/previews/*.html yet.`;
       listEl.replaceChildren(el("div", "empty-note", msg));
       return;
     }
@@ -456,7 +462,7 @@
               const res = await deps.apiFetch(endpoint, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ id: item.id, status: isCurrent ? "pending" : targetStatus })
+                body: JSON.stringify({ id: item.id, status: isCurrent ? "pending" : targetStatus, ...(deps.library?.targetSeriesId ? { seriesId: deps.library.targetSeriesId } : {}), ...(deps.library?.targetVideoId ? { videoId: deps.library.targetVideoId } : {}) })
               });
               if (!res.ok) throw new Error(`HTTP ${res.status}`);
               deps.setStatusText?.(`Marked "${item.label || item.id}" as ${isCurrent ? "pending" : targetStatus}`);
@@ -477,11 +483,7 @@
     listEl.replaceChildren(...cards);
   }
 
-  function resetReviewState() {
-    openInlinePreviewIds.clear();
-    releaseAllActivePreviewMedia();
-    reviewRenderGen += 1;
-  }
+  function resetReviewState() { openInlinePreviewIds.clear(); releaseAllActivePreviewMedia(); reviewRenderGen += 1; }
 
   window.VctStudioMediaReview = { renderMediaReview, resetReviewState };
 })();

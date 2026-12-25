@@ -1,38 +1,40 @@
 (function () {
   const SUBTABS = [
-    { id: "bundles", label: "Bundles" },
-    { id: "format", label: "Format" },
-    { id: "theme", label: "Theme" },
-    { id: "medium", label: "Medium & Motion" },
-    { id: "editorial", label: "Voice & Editorial" },
-    { id: "shots", label: "Shot Recipes" }
+    { id: "bundles", label: "Bundles" }, { id: "format", label: "Format" }, { id: "theme", label: "Theme" },
+    { id: "medium", label: "Medium & Motion" }, { id: "editorial", label: "Voice & Editorial" }, { id: "shots", label: "Shot Recipes" }
   ];
 
   const state = {
-    activeSubtab: "bundles",
-    axes: null,
-    axesLoadedFor: null,
-    axesLoading: false,
-    profile: null,
-    saveStatus: "idle",
-    saveMessage: "",
-    mediumFilter: "all",
-    mediumSearch: "",
-    themeSearch: "",
-    themeSource: "all",
-    fontMode: "download",
-    editingActiveTokens: false,
-    pendingThemeConfirm: null,
-    catalog: null,
-    catalogLoaded: false,
-    catalogLoading: false,
-    catalogWarnings: [],
-    auditionVoiceId: null,
-    fontCssVersion: 0,
-    workspaceGen: 0,
-    lastDeps: null,
-    lastBrandSystem: null
+    activeSubtab: "bundles", axes: null, axesLoadedFor: null, axesLoading: false, axesReqId: 0, profile: null,
+    saveStatus: "idle", saveMessage: "", mediumFilter: "all", mediumSearch: "", themeSearch: "", themeSource: "all",
+    fontMode: "download", editingActiveTokens: false, pendingThemeConfirm: null,
+    catalog: null, catalogLoaded: false, catalogLoading: false, catalogWarnings: [],
+    auditionVoiceId: null, fontCssVersion: 0, workspaceGen: 0,
+    scope: "workspace", seriesId: null, videoId: null, provenance: null,
+    seriesOverrides: {}, videoOverrides: {}, libraryCtx: null, lastDeps: null, lastBrandSystem: null
   };
+  const scopeParams = () => ({ scope: state.scope, ...(state.seriesId ? { seriesId: state.seriesId } : {}), ...(state.videoId ? { videoId: state.videoId } : {}) });
+  const targetPath = () => window.VctBrandScope?.getSaveTargetPath?.(state.scope, state.seriesId, state.videoId) || ".vct/profile.json";
+  function syncScopePayload(payload) {
+    if (payload?.profile !== undefined) state.profile = payload.profile ?? null;
+    if (payload?.provenance !== undefined) state.provenance = payload.provenance ?? null;
+    if (payload?.seriesOverrides) state.seriesOverrides = payload.seriesOverrides;
+    if (payload?.videoOverrides) state.videoOverrides = payload.videoOverrides;
+    if (state.axes && payload?.profile) {
+      state.axes.profile = payload.profile;
+      state.axes.activeBundle = payload.activeBundle ?? payload.profile.activeBundle ?? null;
+      if (Array.isArray(payload.fontAuditSlots)) state.axes.fontAuditSlots = payload.fontAuditSlots;
+    }
+  }
+  function makeProvCtx(deps) {
+    return {
+      scope: state.scope, seriesId: state.seriesId, videoId: state.videoId,
+      provenance: state.provenance, seriesOverrides: state.seriesOverrides, videoOverrides: state.videoOverrides,
+      libraryCtx: state.libraryCtx,
+      onResetAxis: (axis) => applyProfileUpdate(deps, { resetAxis: axis }),
+      onResetField: (axis, fieldPath) => applyProfileUpdate(deps, { resetAxis: axis, resetField: fieldPath })
+    };
+  }
 
   function defaultEl(tag, cls, text) {
     const node = document.createElement(tag);
@@ -63,6 +65,12 @@
     bar.textContent = message;
   }
 
+  function isTypingInBrand() {
+    const activeEl = document.activeElement;
+    return Boolean(activeEl && (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA" || activeEl.tagName === "SELECT") &&
+      document.getElementById("brand-configurator-root")?.contains(activeEl));
+  }
+
   async function apiJson(deps, path, options = {}) {
     const res = await deps.apiFetch(deps.buildUrl(path, options.query || {}), {
       method: options.method || "GET",
@@ -70,30 +78,36 @@
     });
     let payload = null;
     try { payload = await res.json(); } catch { payload = null; }
-    if (!res.ok) throw new Error(payload?.error || `HTTP ${res.status}`);
+    if (!res.ok) {
+      const detail = payload?.error || "";
+      const err = new Error(detail ? `HTTP ${res.status}: ${detail}` : `HTTP ${res.status}`);
+      err.status = res.status;
+      throw err;
+    }
     return payload;
   }
 
   async function loadAxes(deps, force = false) {
     if (!deps?.apiFetch || !deps?.buildUrl) return;
-    const wsKey = deps.workspaceKey || "default";
+    const wsKey = `${deps.workspaceKey || "default"}::${state.scope}::${state.seriesId || ""}::${state.videoId || ""}`;
     if (!force && state.axesLoadedFor === wsKey && state.axes) return;
-    if (state.axesLoading) return;
+    if (state.axesLoading && !force) return;
     const gen = state.workspaceGen;
+    const reqId = ++state.axesReqId;
     state.axesLoading = true;
     try {
-      const payload = await apiJson(deps, "/api/axes");
-      if (gen !== state.workspaceGen) return;
+      const payload = await apiJson(deps, "/api/axes", { query: scopeParams() });
+      if (gen !== state.workspaceGen || reqId !== state.axesReqId) return;
       state.axes = payload;
       state.axesLoadedFor = wsKey;
-      state.profile = payload?.profile ?? null;
+      syncScopePayload(payload);
       state.fontCssVersion += 1;
       syncPreviewFontLink(deps);
-      rerender();
+      if (!isTypingInBrand()) rerender();
     } catch (err) {
-      if (gen === state.workspaceGen) setSaveBanner("err", `Failed to load 5-axis catalog: ${err.message}`);
+      if (gen === state.workspaceGen && reqId === state.axesReqId) setSaveBanner("err", `Failed to load 5-axis catalog: ${err.message}`);
     } finally {
-      if (gen === state.workspaceGen) state.axesLoading = false;
+      if (gen === state.workspaceGen && reqId === state.axesReqId) state.axesLoading = false;
     }
   }
 
@@ -120,117 +134,63 @@
     }
   }
 
-  async function applyProfileUpdate(deps, body) {
+  async function runScopedAction(deps, path, body, { savingMsg, okMsg, errLabel, onSuccess, returnResult = false } = {}) {
     const gen = state.workspaceGen;
-    setSaveBanner("saving", "Saving to .vct/profile.json...");
+    setSaveBanner("saving", savingMsg);
     try {
-      const payload = await apiJson(deps, "/api/profile/update", { method: "POST", body });
-      if (gen !== state.workspaceGen) return { ok: false, error: "Workspace changed" };
-      state.profile = payload?.profile ?? null;
-      if (state.axes) {
-        state.axes.profile = payload.profile;
-        state.axes.activeBundle = payload.activeBundle ?? null;
-        if (Array.isArray(payload.fontAuditSlots)) state.axes.fontAuditSlots = payload.fontAuditSlots;
+      const payload = await apiJson(deps, path, { method: "POST", body: { ...scopeParams(), ...body } });
+      if (gen !== state.workspaceGen) return { ok: false, error: "Scope changed" };
+      if (onSuccess) {
+        const handled = onSuccess(payload);
+        if (handled) return handled;
       }
+      syncScopePayload(payload);
       state.fontCssVersion += 1;
       syncPreviewFontLink(deps);
-      const t = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-      setSaveBanner("ok", `Saved to .vct/profile.json at ${t}`);
-      deps.setStatusText?.("Profile saved");
-      updateHeaderPills(payload.brandState || null);
+      setSaveBanner("ok", typeof okMsg === "function" ? okMsg(payload) : okMsg);
+      if (payload?.brandState) updateHeaderPills(payload.brandState);
       rerender();
       deps.onRefreshRequested?.();
-      return { ok: true, payload };
+      return returnResult ? { ok: true, payload } : undefined;
     } catch (err) {
       if (gen === state.workspaceGen) {
-        setSaveBanner("err", `Save failed: ${err.message}`);
-        deps.setStatusText?.(`Profile error: ${err.message}`);
+        setSaveBanner("err", `${errLabel}: ${err.message}`);
+        if (returnResult) deps.setStatusText?.(`Profile error: ${err.message}`);
       }
-      return { ok: false, error: err.message };
+      return returnResult ? { ok: false, error: err.message } : undefined;
     }
   }
-
-  async function installThemeAction(deps, body) {
-    const gen = state.workspaceGen;
-    setSaveBanner("saving", `Installing theme "${body.slug}"...`);
-    try {
-      const payload = await apiJson(deps, "/api/themes/install", { method: "POST", body });
-      if (gen !== state.workspaceGen) return { ok: false, error: "Workspace changed" };
+  const applyProfileUpdate = (deps, body) => {
+    const tgt = targetPath();
+    return runScopedAction(deps, "/api/profile/update", body, {
+      savingMsg: `Saving to ${tgt}...`,
+      okMsg: () => `Saved to ${tgt} at ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`,
+      errLabel: "Save failed", returnResult: true,
+      onSuccess: () => { deps.setStatusText?.("Profile saved"); }
+    });
+  };
+  const installThemeAction = (deps, body) => runScopedAction(deps, "/api/themes/install", body, {
+    savingMsg: `Installing theme "${body.slug}"...`, okMsg: `Installed & activated "${body.slug}"`,
+    errLabel: "Theme install failed", returnResult: true,
+    onSuccess: (payload) => {
       if (payload?.needsConfirmation) {
-        state.pendingThemeConfirm = {
-          source: payload.source || body.source,
-          slug: payload.slug || body.slug,
-          theme: payload.theme,
-          warnings: payload.warnings || []
-        };
+        state.pendingThemeConfirm = { source: payload.source || body.source, slug: payload.slug || body.slug, theme: payload.theme, warnings: payload.warnings || [] };
         setSaveBanner("idle", `Review extracted tokens for "${body.slug}" before saving.`);
         rerender();
         return { ok: true, needsConfirmation: true };
       }
       state.pendingThemeConfirm = null;
-      if (payload?.profile) state.profile = payload.profile;
-      if (state.axes) {
-        if (Array.isArray(payload.installedThemes)) state.axes.installedThemes = payload.installedThemes;
-        if (Array.isArray(payload.fontAuditSlots)) state.axes.fontAuditSlots = payload.fontAuditSlots;
-        if (payload.profile) {
-          state.axes.profile = payload.profile;
-          state.axes.activeBundle = payload.profile.activeBundle ?? null;
-        }
-      }
-      state.fontCssVersion += 1;
-      syncPreviewFontLink(deps);
-      setSaveBanner("ok", `Installed & activated "${body.slug}"`);
-      updateHeaderPills(payload.brandState || null);
-      rerender();
-      deps.onRefreshRequested?.();
-      return { ok: true, payload };
-    } catch (err) {
-      if (gen === state.workspaceGen) setSaveBanner("err", `Theme install failed: ${err.message}`);
-      return { ok: false, error: err.message };
+      if (state.axes && Array.isArray(payload.installedThemes)) state.axes.installedThemes = payload.installedThemes;
     }
-  }
-
-  async function resolveFontsAction(deps, fontMode) {
-    const gen = state.workspaceGen;
-    setSaveBanner("saving", `Resolving fonts (${fontMode})...`);
-    try {
-      const payload = await apiJson(deps, "/api/themes/fonts/resolve", { method: "POST", body: { fontMode } });
-      if (gen !== state.workspaceGen) return;
-      if (payload?.profile) state.profile = payload.profile;
-      if (state.axes) {
-        state.axes.profile = payload.profile;
-        state.axes.activeBundle = payload.profile?.activeBundle ?? null;
-        if (Array.isArray(payload.fontAuditSlots)) state.axes.fontAuditSlots = payload.fontAuditSlots;
-      }
-      state.fontCssVersion += 1;
-      syncPreviewFontLink(deps);
-      const warnCount = Array.isArray(payload?.warnings) ? payload.warnings.length : 0;
-      setSaveBanner("ok", `Fonts updated (${fontMode}${warnCount ? `, ${warnCount} note(s)` : ""})`);
-      rerender();
-      deps.onRefreshRequested?.();
-    } catch (err) {
-      if (gen === state.workspaceGen) setSaveBanner("err", `Font resolution failed: ${err.message}`);
-    }
-  }
-
-  async function selectVoiceAction(deps, voiceId, voiceName) {
-    const gen = state.workspaceGen;
-    setSaveBanner("saving", `Setting voice to ${voiceName}...`);
-    try {
-      const payload = await apiJson(deps, "/api/voices/select", { method: "POST", body: { voiceId } });
-      if (gen !== state.workspaceGen) return;
-      if (payload?.profile) state.profile = payload.profile;
-      if (state.axes && payload?.profile) {
-        state.axes.profile = payload.profile;
-        state.axes.activeBundle = payload.profile.activeBundle ?? null;
-      }
-      setSaveBanner("ok", `Voice set to ${voiceName}`);
-      rerender();
-      deps.onRefreshRequested?.();
-    } catch (err) {
-      if (gen === state.workspaceGen) setSaveBanner("err", `Voice update failed: ${err.message}`);
-    }
-  }
+  });
+  const resolveFontsAction = (deps, fontMode) => runScopedAction(deps, "/api/themes/fonts/resolve", { fontMode }, {
+    savingMsg: `Resolving fonts (${fontMode})...`,
+    okMsg: (p) => `Fonts updated (${fontMode}${Array.isArray(p?.warnings) && p.warnings.length ? `, ${p.warnings.length} note(s)` : ""})`,
+    errLabel: "Font resolution failed"
+  });
+  const selectVoiceAction = (deps, voiceId, voiceName) => runScopedAction(deps, "/api/voices/select", { voiceId }, {
+    savingMsg: `Setting voice to ${voiceName}...`, okMsg: `Voice set to ${voiceName}`, errLabel: "Voice update failed"
+  });
 
   function updateHeaderPills(brandSystem) {
     const statusPill = document.getElementById("brand-status-pill");
@@ -255,6 +215,11 @@
   }
 
   function renderBundlesTab(el, deps) {
+    const wrap = el("div", "stack-sm");
+    if (state.scope !== "workspace") {
+      const scopeLabel = state.scope === "series" ? "the selected Series" : "this video";
+      wrap.append(el("div", "lib-info-note", `Selecting a bundle applies all 4 axes as overrides on ${scopeLabel} (${targetPath()}) instead of changing Workspace Base.`));
+    }
     const bundles = state.axes?.bundles || [];
     const activeBundle = state.profile?.activeBundle || null;
     const grid = el("div", "axis-grid");
@@ -272,10 +237,14 @@
       card.addEventListener("click", () => applyProfileUpdate(deps, { bundleId: b.id }));
       grid.append(card);
     }
-    return grid;
+    wrap.append(grid);
+    return wrap;
   }
 
   function renderFormatTab(el, deps) {
+    const wrap = el("div", "stack-sm");
+    const provBar = window.VctBrandScope?.renderAxisProvenanceBar?.({ ...makeProvCtx(deps), el, axis: "format" });
+    if (provBar) wrap.append(provBar);
     const formats = state.axes?.formats || [];
     const activeId = state.profile?.format?.id || "";
     const grid = el("div", "axis-grid-compact");
@@ -301,11 +270,14 @@
       card.addEventListener("click", () => applyProfileUpdate(deps, { axis: "format", presetId: fmt.id, replace: true }));
       grid.append(card);
     }
-    return grid;
+    wrap.append(grid);
+    return wrap;
   }
 
   function renderMediumTab(el, deps) {
     const wrap = el("div", "stack-sm");
+    const provBar = window.VctBrandScope?.renderAxisProvenanceBar?.({ ...makeProvCtx(deps), el, axis: "medium" });
+    if (provBar) wrap.append(provBar);
     const resultsBox = el("div", "stack-sm");
     const toolbar = el("div", "cfg-toolbar");
     const search = el("input", "cfg-input cfg-search");
@@ -391,12 +363,28 @@
     const el = deps.el || defaultEl;
     const wrap = el("div", "brand-cfg");
 
-    const saveBar = el("div", `brand-save-bar${state.saveStatus === "saving" ? " is-saving" : state.saveStatus === "ok" ? " is-ok" : state.saveStatus === "err" ? " is-err" : ""}`, state.saveMessage || "Changes save immediately to .vct/profile.json");
+    const saveBar = el("div", `brand-save-bar${state.saveStatus === "saving" ? " is-saving" : state.saveStatus === "ok" ? " is-ok" : state.saveStatus === "err" ? " is-err" : ""}`, state.saveMessage || `Changes save immediately to ${targetPath()}`);
     saveBar.id = "brand-save-bar";
     wrap.append(saveBar);
 
+    const provCtx = makeProvCtx(deps);
+    const scopeBar = window.VctBrandScope?.renderScopePillBar?.({
+      ...provCtx, el,
+      onChangeScope: (nextScope) => {
+        state.scope = nextScope;
+        state.workspaceGen += 1;
+        state.axesLoadedFor = null;
+        state.axesLoading = false;
+        state.saveStatus = "idle";
+        state.saveMessage = "";
+        rerender();
+        loadAxes(deps, true);
+      }
+    });
+    if (scopeBar) wrap.append(scopeBar);
+
     if (window.VctBrandPreview?.renderIntersectionPreview) {
-      wrap.append(window.VctBrandPreview.renderIntersectionPreview(state.profile, deps));
+      wrap.append(window.VctBrandPreview.renderIntersectionPreview(state.profile, { ...deps, ...provCtx }));
     }
 
     const tabBar = el("div", "axis-subtabs");
@@ -419,7 +407,7 @@
       wrap.append(renderFormatTab(el, deps));
     } else if (state.activeSubtab === "theme" && window.VctBrandThemePanel?.renderThemePanel) {
       wrap.append(window.VctBrandThemePanel.renderThemePanel({
-        el, axes: state.axes, profile: state.profile, uiState: state, onRerender: rerender,
+        el, axes: state.axes, profile: state.profile, uiState: state, onRerender: rerender, provCtx,
         onProfileUpdate: (b) => applyProfileUpdate(deps, b),
         onInstallTheme: (b) => installThemeAction(deps, b),
         onResolveFonts: (m) => resolveFontsAction(deps, m),
@@ -429,7 +417,7 @@
       wrap.append(renderMediumTab(el, deps));
     } else if (state.activeSubtab === "editorial" && window.VctBrandEditorialPanel?.renderEditorialPanel) {
       wrap.append(window.VctBrandEditorialPanel.renderEditorialPanel({
-        el, axes: state.axes, profile: state.profile, uiState: state, buildUrl: deps.buildUrl,
+        el, axes: state.axes, profile: state.profile, uiState: state, buildUrl: deps.buildUrl, provCtx,
         onRerender: rerender,
         onProfileUpdate: (b) => applyProfileUpdate(deps, b),
         onSelectVoice: (id, name) => selectVoiceAction(deps, id, name)
@@ -444,28 +432,51 @@
   function render(brandSystem, deps = {}) {
     state.lastDeps = deps;
     state.lastBrandSystem = brandSystem;
-    state.profile = brandSystem?.profile ?? null;
+    state.libraryCtx = deps.library || state.libraryCtx;
+    const nextSeries = brandSystem?.seriesId || deps.library?.targetSeriesId || deps.library?.activeSeriesId || null;
+    const nextVideo = brandSystem?.videoId || deps.library?.targetVideoId || deps.library?.activeVideoId || null;
+    const targetChanged = nextSeries !== state.seriesId || nextVideo !== state.videoId;
+    state.seriesId = nextSeries;
+    state.videoId = nextVideo;
+    if (brandSystem?.seriesOverrides) state.seriesOverrides = brandSystem.seriesOverrides;
+    if (brandSystem?.videoOverrides) state.videoOverrides = brandSystem.videoOverrides;
+    let forceAxes = targetChanged;
+    if (state.scope === "video") {
+      if (brandSystem?.provenance !== undefined) state.provenance = brandSystem.provenance;
+      state.profile = brandSystem?.profile ?? null;
+    } else if (state.scope === "workspace") {
+      state.provenance = null;
+      if (brandSystem?.baseProfile !== undefined) state.profile = brandSystem.baseProfile ?? null;
+      else if (!brandSystem?.scope || brandSystem.scope === "workspace") state.profile = brandSystem?.profile ?? null;
+      else forceAxes = true;
+    } else if (brandSystem?.scope === "series" && brandSystem?.seriesId === state.seriesId) {
+      if (brandSystem?.provenance !== undefined) state.provenance = brandSystem.provenance;
+      state.profile = brandSystem?.profile ?? null;
+    } else {
+      forceAxes = true;
+    }
+    if (state.axes && !forceAxes) state.axes.profile = state.profile;
     updateHeaderPills(brandSystem);
-    const activeEl = document.activeElement;
-    const isTypingInBrand = activeEl && (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA" || activeEl.tagName === "SELECT") &&
-      document.getElementById("brand-configurator-root")?.contains(activeEl);
-    if (!isTypingInBrand) rerender();
-    loadAxes(deps, false);
+    if (!isTypingInBrand()) rerender();
+    loadAxes(deps, forceAxes);
   }
 
-  function resetForWorkspace() {
+  function resetForVideoSwitch() {
     state.workspaceGen += 1;
-    state.axes = null;
     state.axesLoadedFor = null;
     state.axesLoading = false;
-    state.catalogLoading = false;
-    state.profile = null;
-    state.pendingThemeConfirm = null;
-    state.editingActiveTokens = false;
-    state.auditionVoiceId = null;
     state.saveStatus = "idle";
     state.saveMessage = "";
   }
 
-  window.VctStudioBrand = { render, rerender, resetForWorkspace };
+  function resetForWorkspace() {
+    resetForVideoSwitch();
+    Object.assign(state, {
+      axes: null, catalogLoading: false, profile: null, scope: "workspace",
+      seriesId: null, videoId: null, provenance: null, seriesOverrides: {}, videoOverrides: {},
+      libraryCtx: null, pendingThemeConfirm: null, editingActiveTokens: false, auditionVoiceId: null
+    });
+  }
+
+  window.VctStudioBrand = { render, rerender, resetForWorkspace, resetForVideoSwitch };
 })();

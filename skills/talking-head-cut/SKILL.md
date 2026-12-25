@@ -26,7 +26,7 @@ Convert raw talking-head or voiceover recordings into clean, retake-free rough c
    ```
    - Leave `language` empty for automatic detection or pass an ISO code (`en`, `es`, `ja`, `hi`, `ur`, etc.).
    - Use `small`, `medium`, or `turbo` for noisy audio or multilingual code-switching.
-   - Review the compact summary and inspect artifacts under `.vct/transcripts/<slug>/`:
+   - Review the compact summary and inspect artifacts under `.vct/series/<seriesId>/videos/<videoId>/voiceover/transcripts/<slug>/`:
      - `words.json` — Word-level start/end timestamps.
      - `cuts.json` — Keep/drop segments with reasons (`silence`, `retake`).
      - `transcript.srt` — Time-aligned subtitles.
@@ -34,7 +34,7 @@ Convert raw talking-head or voiceover recordings into clean, retake-free rough c
 
 3. **Review Cut Decisions Before Rendering:**
    - Read only the relevant slices of `cuts.json` to confirm no intentional dramatic pauses or key phrases were marked for removal.
-   - Adjust `minSilenceMs` or `detectRetakes` to match the user's pacing preference, and record recurring preferences via `vct_learn(action: "add", category: "pacing")`.
+   - Adjust `minSilenceMs` or `detectRetakes` to match the user's pacing preference, and record recurring preferences via `vct_learn(action: "add", scope: "series" | "project" | "global", category: "pacing")`.
 
 4. **Subject Cut-Out Overlays & Typography (Optional):**
    - For talking-head callouts (text or charts layered behind the speaker), route through `vct_route` with `talking-head-callout` / `word-screen` shot presets and composite speaker foreground mattes or HyperFrames/FFmpeg overlays.

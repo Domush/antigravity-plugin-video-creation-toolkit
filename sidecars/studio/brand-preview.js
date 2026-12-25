@@ -1,10 +1,16 @@
 (function () {
   const SVG_NS = "http://www.w3.org/2000/svg";
   const SAFE_COLOR_RE = /^(?:#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|(?:rgba?|hsla?)\(\s*[\d.\s,%+\/-]+\s*\))$/;
+  const SAFE_RADIUS_RE = /^(?:0|\d+(?:\.\d+)?(?:px|rem|em|%))(?:\s+(?:0|\d+(?:\.\d+)?(?:px|rem|em|%))){0,3}$/i;
 
   function safeColor(val, fallback) {
     const clean = typeof val === "string" ? val.trim() : "";
     return SAFE_COLOR_RE.test(clean) ? clean : fallback;
+  }
+
+  function safeRadius(val, fallback) {
+    const clean = typeof val === "string" ? val.trim() : "";
+    return SAFE_RADIUS_RE.test(clean) ? clean : fallback;
   }
 
   function mkEl(tag, cls, text) {
@@ -52,6 +58,10 @@
 
   function renderIntersectionPreview(profile, deps = {}) {
     const el = deps.el || mkEl;
+    const scopeHelper = window.VctBrandScope;
+    const scope = deps.scope || "workspace";
+    const seriesId = deps.seriesId || null;
+    const videoId = deps.videoId || null;
     const wrap = el("div", "ix-preview");
 
     const head = el("div", "ix-preview-head");
@@ -60,12 +70,19 @@
     if (profile?.activeBundle) {
       titleGroup.append(el("span", "badge badge-accent", `Bundle: ${profile.activeBundle}`));
     }
+    if (scope !== "workspace" && scopeHelper) {
+      const sLabel = scope === "series"
+        ? `Series: ${scopeHelper.getSeriesDisplayName(seriesId, deps.libraryCtx)}`
+        : "This Video";
+      titleGroup.append(el("span", "badge badge-series", sLabel));
+    }
     head.append(titleGroup);
     head.append(el("span", "mono-dim", profile?.name || "Unconfigured"));
     wrap.append(head);
 
     if (!profile) {
-      wrap.append(el("div", "empty-note", "Choose a starting Bundle below to initialize your 4-axis .vct/profile.json."));
+      const target = scopeHelper?.getSaveTargetPath?.(scope, seriesId, videoId) || ".vct/profile.json";
+      wrap.append(el("div", "empty-note", `Choose a starting Bundle below to initialize ${target}.`));
       return wrap;
     }
 
@@ -103,7 +120,7 @@
     tCard.style.setProperty("--pv-text", safeColor(colors.text, "#F9FAFB"));
     tCard.style.setProperty("--pv-muted", safeColor(colors.muted, "#94A3B8"));
     tCard.style.setProperty("--pv-border", safeColor(colors.border, "#2B3240"));
-    tCard.style.setProperty("--pv-radius", theme.borders?.radius || "8px");
+    tCard.style.setProperty("--pv-radius", safeRadius(theme.borders?.radius, "8px"));
     tCard.style.setProperty("--pv-font-heading", formatFontFamilyCss(fonts.heading, "var(--font-sans)"));
     tCard.style.setProperty("--pv-font-body", formatFontFamilyCss(fonts.body, "var(--font-sans)"));
     tCard.style.setProperty("--pv-font-mono", formatFontFamilyCss(fonts.mono, "var(--font-mono)"));
@@ -169,5 +186,5 @@
     return wrap;
   }
 
-  window.VctBrandPreview = { renderIntersectionPreview, buildSafeZoneSvg, parseResolution, formatFontFamilyCss };
+  window.VctBrandPreview = { renderIntersectionPreview, buildSafeZoneSvg, parseResolution, formatFontFamilyCss, safeRadius };
 })();

@@ -15,10 +15,43 @@
   }
 
   const SAFE_COLOR_RE = /^(?:#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|(?:rgba?|hsla?)\(\s*[\d.\s,%+\/-]+\s*\))$/;
+  const SAFE_RADIUS_RE = /^(?:0|\d+(?:\.\d+)?(?:px|rem|em|%))(?:\s+(?:0|\d+(?:\.\d+)?(?:px|rem|em|%))){0,3}$/i;
 
   function safeColor(val, fallback) {
     const clean = typeof val === "string" ? val.trim() : "";
     return SAFE_COLOR_RE.test(clean) ? clean : fallback;
+  }
+
+  function safeRadius(val, fallback) {
+    if (window.VctBrandPreview?.safeRadius) return window.VctBrandPreview.safeRadius(val, fallback);
+    const clean = typeof val === "string" ? val.trim() : "";
+    return SAFE_RADIUS_RE.test(clean) ? clean : fallback;
+  }
+
+  function diffTokenDraft(origTheme, nextTokens) {
+    const patch = {};
+    const nextColors = nextTokens.colors || {};
+    const origColors = origTheme?.colors || {};
+    const changedColors = {};
+    for (const key of COLOR_KEYS) {
+      const nextVal = String(nextColors[key] || "").trim();
+      const origVal = String(origColors[key] || "").trim();
+      if (nextVal && nextVal !== origVal) changedColors[key] = nextVal;
+    }
+    if (Object.keys(changedColors).length > 0) patch.colors = changedColors;
+    const nextFonts = nextTokens.fonts || {};
+    const origFonts = origTheme?.fonts || {};
+    const changedFonts = {};
+    for (const role of ["heading", "body", "mono"]) {
+      const nextVal = String(nextFonts[role] || "").trim();
+      const origVal = String(origFonts[role] || "").trim();
+      if (nextVal && nextVal !== origVal) changedFonts[role] = nextVal;
+    }
+    if (Object.keys(changedFonts).length > 0) patch.fonts = changedFonts;
+    const nextCap = nextTokens.captions?.style || "clean";
+    const origCap = origTheme?.captions?.style || "clean";
+    if (nextCap !== origCap) patch.captions = { style: nextCap };
+    return patch;
   }
 
   function applyCardThemeVars(node, theme) {
@@ -32,7 +65,7 @@
     node.style.setProperty("--tc-text", safeColor(c.text, "#F9FAFB"));
     node.style.setProperty("--tc-muted", safeColor(c.muted, "#94A3B8"));
     node.style.setProperty("--tc-border", safeColor(c.border, "#2B3240"));
-    node.style.setProperty("--tc-radius", theme?.borders?.radius || "6px");
+    node.style.setProperty("--tc-radius", safeRadius(theme?.borders?.radius, "6px"));
     node.style.setProperty("--tc-font-h", fmtFont(f.heading, "var(--font-sans)"));
     node.style.setProperty("--tc-font-b", fmtFont(f.body, "var(--font-sans)"));
   }
@@ -83,8 +116,16 @@
     return card;
   }
 
-  function buildTokenOverrideEditor({ draft, isLowConfidence, warnings, bundledFonts, captionStyles, el, onConfirm, onCancel }) {
+  function buildTokenOverrideEditor({ draft, isLowConfidence, warnings, bundledFonts, captionStyles, el, onConfirm, onCancel, provCtx }) {
     const box = el("div", `token-editor-box${isLowConfidence ? " is-warning" : ""}`);
+    const scopeHelper = !isLowConfidence ? window.VctBrandScope : null;
+    const addFieldLabel = (field, text, fieldPath) => {
+      const row = el("span", "prov-field-row");
+      row.append(el("span", null, text));
+      const ctrl = scopeHelper?.renderFieldResetControl?.({ ...provCtx, el, axis: "theme", fieldPath });
+      if (ctrl) row.append(ctrl);
+      field.append(row);
+    };
     const head = el("div", "axis-card-head");
     head.append(
       el("strong", null, isLowConfidence ? "Confirm Low-Confidence DESIGN.md Tokens" : "Edit Active Theme Tokens"),
@@ -102,7 +143,7 @@
     const grid = el("div", "token-grid");
     for (const key of COLOR_KEYS) {
       const field = el("label", "token-field");
-      field.append(el("span", null, `color.${key}`));
+      addFieldLabel(field, `color.${key}`, `colors.${key}`);
       const row = el("div", "token-color-row");
       const picker = el("input", "token-color-picker");
       picker.type = "color";
@@ -131,7 +172,7 @@
 
     for (const role of ["heading", "body", "mono"]) {
       const field = el("label", "token-field");
-      field.append(el("span", null, `font.${role}`));
+      addFieldLabel(field, `font.${role}`, `fonts.${role}`);
       const input = el("input", "cfg-input");
       input.type = "text";
       input.setAttribute("list", fontListId);
@@ -142,7 +183,7 @@
     }
 
     const capField = el("label", "token-field");
-    capField.append(el("span", null, "captions.style"));
+    addFieldLabel(capField, "captions.style", "captions.style");
     const capSelect = el("select", "cfg-select");
     for (const style of captionStyles || ["none", "clean", "bold-highlight", "karaoke", "boxed"]) {
       const opt = document.createElement("option");
@@ -174,9 +215,13 @@
         fonts[role] = val;
       }
       showErr("");
+      const nextTokens = { colors, fonts, captions: { style: capDraft.style || "clean" } };
+      const isScopedEdit = !isLowConfidence && Boolean(provCtx?.scope && provCtx.scope !== "workspace");
+      const payload = isScopedEdit ? diffTokenDraft(draft, nextTokens) : nextTokens;
+      if (isScopedEdit && Object.keys(payload).length === 0) { onCancel?.(); return; }
       confirmBtn.disabled = true;
       try {
-        const result = await onConfirm({ colors, fonts, captions: { style: capDraft.style || "clean" } });
+        const result = await onConfirm(payload);
         if (result && result.ok === false) showErr(result.error || "Failed to save token overrides.");
       } catch (err) {
         showErr(err?.message || "Failed to save token overrides.");
@@ -195,9 +240,11 @@
   function renderThemePanel(ctx) {
     const {
       el, axes, profile, uiState, onRerender, onProfileUpdate,
-      onInstallTheme, onResolveFonts, onLoadCatalog
+      onInstallTheme, onResolveFonts, onLoadCatalog, provCtx = null
     } = ctx;
     const root = el("div", "stack-sm");
+    const axisProvBar = provCtx && window.VctBrandScope?.renderAxisProvenanceBar?.({ ...provCtx, el, axis: "theme" });
+    if (axisProvBar) root.append(axisProvBar);
     const activeTheme = profile?.theme || null;
     const activeId = activeTheme?.id || "";
 
@@ -282,6 +329,7 @@
           bundledFonts: axes?.bundledFonts,
           captionStyles: axes?.captionStyles,
           el,
+          provCtx,
           onConfirm: async (overrides) => {
             const res = await onProfileUpdate({ axis: "theme", patch: overrides });
             if (res?.ok) { uiState.editingActiveTokens = false; onRerender(); }

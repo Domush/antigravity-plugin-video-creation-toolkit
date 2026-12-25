@@ -4,7 +4,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { runDoctor } from "../../lib/doctor.js";
 import { VctGlobalStore, VctStoreRegistry } from "../../lib/store.js";
-import { MediaSecurityError, streamSafeMediaResponse } from "../../lib/studio-state.js";
+import { streamSafeMediaResponse } from "../../lib/studio-state.js";
+import { mapStudioErrorStatus } from "../../lib/studio-library-actions.js";
 import { handleRawAssetRequest, handleSseEventsRequest, handleStandaloneActionRequest, registerSidecarActionRoutes, tokensMatch } from "../../lib/studio-events.js";
 import {
   BASE_SECURITY_HEADERS,
@@ -12,103 +13,22 @@ import {
   loadSidecarSdk,
   resolveDefaultWorkspace
 } from "./handlers.mjs";
+import {
+  assertLocalStandaloneRequest,
+  assertPlainRequestObject,
+  handleFaviconRequest as handleFavicon,
+  readJsonBody,
+  sendJson as writeJson
+} from "./http-guards.mjs";
 
 function readStaticAsset(filePath) {
   return fs.readFileSync(filePath);
 }
 
-function handleFaviconRequest(req, res, pathname) {
-  if (pathname !== "/favicon.ico" || (req.method !== "GET" && req.method !== "HEAD")) return false;
-  res.writeHead(204, BASE_SECURITY_HEADERS);
-  res.end();
-  return true;
-}
-
-function sendJson(res, status, payload) {
-  res.writeHead(status, {
-    ...BASE_SECURITY_HEADERS,
-    "Content-Type": "application/json; charset=utf-8",
-    "Cache-Control": "no-store"
-  });
-  res.end(JSON.stringify(payload));
-}
-
-function readJsonBody(req, maxBytes = 1024 * 1024) {
-  return new Promise((resolve, reject) => {
-    const chunks = [];
-    let size = 0;
-    let settled = false;
-    req.on("data", (chunk) => {
-      if (settled) return;
-      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-      size += buf.length;
-      if (size > maxBytes) {
-        settled = true;
-        reject(new MediaSecurityError("Request body too large", 413));
-        req.destroy();
-        return;
-      }
-      chunks.push(buf);
-    });
-    req.on("end", () => {
-      if (settled) return;
-      settled = true;
-      const raw = Buffer.concat(chunks).toString("utf8");
-      if (!raw.trim()) {
-        resolve({});
-        return;
-      }
-      try {
-        const parsed = JSON.parse(raw);
-        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-          reject(new MediaSecurityError("JSON request body must be an object", 400));
-          return;
-        }
-        resolve(parsed);
-      } catch {
-        reject(new MediaSecurityError("Invalid JSON request body", 400));
-      }
-    });
-    req.on("error", (err) => {
-      if (!settled) {
-        settled = true;
-        reject(err);
-      }
-    });
-  });
-}
-
-const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
-
-function assertLocalStandaloneRequest(req) {
-  const hostHeader = req.headers?.host;
-  if (typeof hostHeader === "string" && hostHeader.trim()) {
-    let parsedHost;
-    try {
-      parsedHost = new URL(`http://${hostHeader.trim()}`);
-    } catch {
-      throw new MediaSecurityError("Invalid Host header", 403);
-    }
-    if (!LOOPBACK_HOSTS.has(parsedHost.hostname.toLowerCase())) {
-      throw new MediaSecurityError("Forbidden Host header", 403);
-    }
-  }
-  const originHeader = req.headers?.origin;
-  if (typeof originHeader === "string" && originHeader.trim()) {
-    let parsedOrigin;
-    try {
-      parsedOrigin = new URL(originHeader.trim());
-    } catch {
-      throw new MediaSecurityError("Forbidden Origin header", 403);
-    }
-    if (
-      (parsedOrigin.protocol !== "http:" && parsedOrigin.protocol !== "https:") ||
-      !LOOPBACK_HOSTS.has(parsedOrigin.hostname.toLowerCase())
-    ) {
-      throw new MediaSecurityError("Forbidden cross-origin request", 403);
-    }
-  }
-}
+const handleFaviconRequest = (req, res, pathname) =>
+  handleFavicon(req, res, pathname, BASE_SECURITY_HEADERS);
+const sendJson = (res, status, payload) =>
+  writeJson(res, status, payload, BASE_SECURITY_HEADERS);
 
 function handleSidecarMediaRequest(req, res, url, handlers, expectedToken) {
   if (req.method !== "GET" && req.method !== "HEAD") {
@@ -127,7 +47,7 @@ function handleSidecarMediaRequest(req, res, url, handlers, expectedToken) {
     const resolved = handlers.resolveMediaAsset(params);
     streamSafeMediaResponse(req, res, resolved, BASE_SECURITY_HEADERS, url.searchParams.get("range"));
   } catch (err) {
-    const status = err instanceof MediaSecurityError ? err.statusCode : 500;
+    const status = mapStudioErrorStatus(err);
     if (status >= 500) {
       console.error(`[vct studio sidecar] GET /api/media failed (${status}): ${err?.stack || err?.message || err}`);
     }
@@ -207,25 +127,30 @@ export async function startStudioServer({
         }));
       }
 
-      const wrapSidecarJson = (routeLabel, handler) => async (data) => {
-        try {
-          const payload = await handler(data);
-          return new ResponseClass(JSON.stringify(payload), {
-            contentType: "application/json; charset=utf-8",
-            status: 200,
-            headers: { ...BASE_SECURITY_HEADERS, "Cache-Control": "no-store" }
-          });
-        } catch (err) {
-          const status = err instanceof MediaSecurityError ? err.statusCode : 500;
-          if (status >= 500) {
-            console.error(`[vct studio sidecar] ${routeLabel} failed (${status}): ${err?.stack || err?.message || err}`);
+      const wrapSidecarJson = (routeLabel, handler) => {
+        const isPost = typeof routeLabel === "string" && routeLabel.toUpperCase().startsWith("POST ");
+        return async (data) => {
+          try {
+            const normalizedData = data === undefined ? {} : data;
+            if (isPost) assertPlainRequestObject(normalizedData, "Request body");
+            const payload = await handler(normalizedData);
+            return new ResponseClass(JSON.stringify(payload), {
+              contentType: "application/json; charset=utf-8",
+              status: 200,
+              headers: { ...BASE_SECURITY_HEADERS, "Cache-Control": "no-store" }
+            });
+          } catch (err) {
+            const status = mapStudioErrorStatus(err);
+            if (status >= 500) {
+              console.error(`[vct studio sidecar] ${routeLabel} failed (${status}): ${err?.stack || err?.message || err}`);
+            }
+            return new ResponseClass(JSON.stringify({ error: err?.message || "Internal Server Error" }), {
+              contentType: "application/json; charset=utf-8",
+              status,
+              headers: { ...BASE_SECURITY_HEADERS, "Cache-Control": "no-store" }
+            });
           }
-          return new ResponseClass(JSON.stringify({ error: err?.message || "Internal Server Error" }), {
-            contentType: "application/json; charset=utf-8",
-            status,
-            headers: { ...BASE_SECURITY_HEADERS, "Cache-Control": "no-store" }
-          });
-        }
+        };
       };
 
       app.api("/api/state", wrapSidecarJson("GET /api/state", (data) => handlers.getPublicState(data)), "GET");
@@ -241,7 +166,7 @@ export async function startStudioServer({
             headers: preview.headers
           });
         } catch (err) {
-          const status = err instanceof MediaSecurityError ? err.statusCode : 500;
+          const status = mapStudioErrorStatus(err);
           if (status >= 500) {
             console.error(`[vct studio sidecar] GET /api/preview failed (${status}): ${err?.stack || err?.message || err}`);
           }
@@ -261,7 +186,7 @@ export async function startStudioServer({
             headers: media.headers
           });
         } catch (err) {
-          const status = err instanceof MediaSecurityError ? err.statusCode : 500;
+          const status = mapStudioErrorStatus(err);
           if (status >= 500) {
             console.error(`[vct studio sidecar] GET /api/media failed (${status}): ${err?.stack || err?.message || err}`);
           }
@@ -323,6 +248,8 @@ export async function startStudioServer({
         server,
         store: store || null,
         async close() {
+          closeSseClients();
+          server?.closeAllConnections?.();
           await app.close();
           closeOwnedStores();
         }
@@ -430,11 +357,15 @@ export async function startStudioServer({
 
         sendJson(res, 404, { error: "Not Found" });
       } catch (err) {
-        const status = err instanceof MediaSecurityError ? err.statusCode : 500;
+        const status = mapStudioErrorStatus(err);
         if (status >= 500) {
           console.error(`[vct studio sidecar] ${req.method} ${req.url} failed (${status}): ${err?.stack || err?.message || err}`);
         }
-        sendJson(res, status, { error: err?.message || "Internal Server Error" });
+        if (!res.headersSent) {
+          sendJson(res, status, { error: err?.message || "Internal Server Error" });
+        } else if (!res.writableEnded) {
+          res.end();
+        }
       }
     });
 

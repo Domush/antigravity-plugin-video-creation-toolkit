@@ -4,9 +4,9 @@ When `video-creation-toolkit` is active, honor **user direction first**: any aud
 
 ## Core Production Gates
 
-1. **Brand-First Gate (5-Axis Creative Profile):**
-   - Load `.vct/profile.json` (`schemaVersion: 2`, containing the 4 profile axes `format`, `theme`, `medium`, and `editorial`, paired with Shot Recipes in `presets/shots/`) with `vct_brand(action: "get")` before styling, scripting, synthesizing narration, or rendering. Earlier workspace profiles auto-upgrade to `.vct/profile.json` on load.
-   - If no profile is configured yet: pre-select smart defaults from the user's prompt, a Starter Bundle (`presets/bundles/`: `creator`, `documentary`, `tech-promo`, `dev-technical`, `shorts-vertical`, `neutral`), or YouTube research, and save `.vct/profile.json` via `vct_brand(action: "init" | "set")`. Then follow the single-step `brand-griller` Studio handoff: direct the user to open **Video Creation Studio → Brand** to preview and adjust axes visually, and pause once with `ask_question` (*"I've saved my selections in Studio — proceed"*, *"Use the pre-selected defaults and proceed"*, or *"Adjust options in chat instead"*).
+1. **Brand-First Gate (5-Axis Creative Profile & Inheritance):**
+   - Load the resolved effective profile with `vct_brand(action: "get")` (or `vct_library(action: "resolve_profile")` for full leaf-level provenance across `Workspace Base → Parent Series chain → Series → This Video`). Base profiles live in `.vct/profile.json` (`schemaVersion: 2`); series and videos store sparse 4-axis overrides (`format`, `theme`, `medium`, `editorial`) in `.vct/series/<seriesId>/series.json` and `.vct/series/<seriesId>/videos/<videoId>/video.json`, paired with Shot Recipes in `presets/shots/`. Earlier single-video workspaces auto-migrate atomically into `.vct/series/default/videos/default/`.
+   - If no profile is configured yet: pre-select smart defaults from the user's prompt, a Starter Bundle (`presets/bundles/`: `creator`, `documentary`, `tech-promo`, `dev-technical`, `shorts-vertical`, `neutral`), or YouTube research, and save `.vct/profile.json` via `vct_brand(action: "init" | "set")`. Then follow the single-step `brand-griller` Studio handoff: direct the user to open **Video Creation Studio → Brand** (using the 3-way **Workspace Base | Series | This Video** scope pill) to preview and adjust axes visually, and pause once with `ask_question` (*"I've saved my selections in Studio — proceed"*, *"Use the pre-selected defaults and proceed"*, or *"Adjust options in chat instead"*).
 
 2. **Script & Voiceover Gate:**
    - Author structured segments via `vct_script(action: "save" | "patch_segment")` guided by `profile.editorial.script` (`language`, `targetAudience`, `targetWpm`, `tone`, `style`, `detailLevel`, `forbiddenPhrases`, `instructions`) and active `vct_learn` rules.
@@ -15,7 +15,7 @@ When `video-creation-toolkit` is active, honor **user direction first**: any aud
    - Support the project's chosen audio path: synthesize narration with `vct_voiceover` (Higgs Audio v3 via `audio.cpp`, pairing `referenceAudio` + `referenceText` when zero-shot cloning) so Whisper captions and storyboard durations stay synced, or assemble user-recorded dialogue, music-led, or silent visual edits directly.
 
 3. **Asset Consent & Interactive Preview Gate:**
-   - Present candidate workspace images, clips, logos, music tracks, or voice samples to the user for explicit approval before embedding—stage candidates in `.vct/media-review.json` or `.vct/previews/*.html` (for the Studio `Media & Asset Approval` panel) or display contact sheets in chat alongside `ask_question`.
+   - Present candidate workspace images, clips, logos, music tracks, or voice samples to the user for explicit approval before embedding—stage candidates in `.vct/series/<seriesId>/videos/<videoId>/media-review.json` or `.vct/previews/*.html` (for the Studio `Media & Asset Approval` panel) or display contact sheets in chat alongside `ask_question`.
    - Pair creative decisions (palettes, typography, caption styling, voice samples, music cuts, shot layouts) with concrete visual or audio previews so the user chooses from real examples.
 
 4. **Storyboard-Before-Render Gate:**
@@ -25,7 +25,7 @@ When `video-creation-toolkit` is active, honor **user direction first**: any aud
    - Validate new motion templates, 3D scenes, or complex compositions with a short slice (`vct_render` with `previewSeconds: 7–10`) before full-duration rendering.
 
 6. **Timestamped Feedback & Rule Persistence:**
-   - On timestamped revision notes (for example, `"at 0:23 center text"`), patch only the affected shot(s) or script segments (`vct_script(action: "patch_segment")` + `vct_voiceover(action: "synthesize_segment")`) and save a dated editing rule via `vct_learn(action: "add", scope: "project" | "global", category: "...", timestamp: "...", rule: "...")`.
+   - On timestamped revision notes (for example, `"at 0:23 center text"`), patch only the affected shot(s) or script segments (`vct_script(action: "patch_segment")` + `vct_voiceover(action: "synthesize_segment")`) and save a dated editing rule via `vct_learn(action: "add", scope: "series" | "project" | "global", category: "...", timestamp: "...", rule: "...")` (rules merge `Global → Workspace → Parent Series → Series`).
 
 ## Tool Execution Hygiene
 
