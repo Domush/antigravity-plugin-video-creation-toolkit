@@ -8,6 +8,7 @@ import { resolveVideoPaths } from "../lib/library-paths.js";
 import { resolveBundleProfile } from "../lib/presets.js";
 import { VctStore } from "../lib/store.js";
 import { MediaSecurityError, collectStudioState, parseByteRangeHeader, resolveSafeMediaFile } from "../lib/studio-state.js";
+import { BASE_SECURITY_HEADERS } from "../sidecars/studio/handlers.mjs";
 import { startStudioServer } from "../sidecars/studio/server.mjs";
 import {
   REPO_ROOT, STUDIO_FILES_TO_CHECK, STUDIO_STATIC_ROUTES,
@@ -235,7 +236,9 @@ test("startStudioServer - standalone routes, error paths, and store cleanup on l
 
     const htmlRes = await fetch(`${serverHandle.url}/`);
     assert.equal(htmlRes.status, 200);
-    assert.equal(htmlRes.headers.get("x-content-type-options"), "nosniff");
+    for (const [header, value] of Object.entries(BASE_SECURITY_HEADERS)) {
+      assert.equal(htmlRes.headers.get(header.toLowerCase()), value, `Missing/mismatched ${header} on /`);
+    }
     const htmlCsp = htmlRes.headers.get("content-security-policy");
     assert.ok(htmlCsp.includes("script-src 'self'") && htmlCsp.includes("media-src 'self'"));
     assert.ok(htmlCsp.includes("style-src 'self'"));
@@ -245,6 +248,9 @@ test("startStudioServer - standalone routes, error paths, and store cleanup on l
       const res = await fetch(`${serverHandle.url}${staticPath}`);
       assert.equal(res.status, 200, `Expected 200 for ${staticPath}`);
       assert.ok(res.headers.get("content-type").startsWith(expectedMime), `Expected ${expectedMime} for ${staticPath}`);
+      for (const [header, value] of Object.entries(BASE_SECURITY_HEADERS)) {
+        assert.equal(res.headers.get(header.toLowerCase()), value, `Missing/mismatched ${header} on ${staticPath}`);
+      }
     }
 
     const stateRes = await fetch(`${serverHandle.url}/api/state`);
@@ -388,6 +394,9 @@ test("startStudioServer - sidecar_sdk mode serves pages, enforces token 401 and 
     assert.equal(serverHandle.mode, "sidecar");
     const pageRes = await fetch(`${serverHandle.url}/`);
     assert.equal(pageRes.status, 200);
+    for (const [header, value] of Object.entries(BASE_SECURITY_HEADERS)) {
+      assert.equal(pageRes.headers.get(header.toLowerCase()), value, `Missing/mismatched ${header} on sidecar /`);
+    }
     const pageCsp = pageRes.headers.get("content-security-policy");
     assert.ok(pageCsp.includes("script-src 'self'") && pageCsp.includes("media-src 'self'"));
 

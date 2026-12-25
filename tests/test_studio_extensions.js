@@ -10,85 +10,10 @@ import { MediaSecurityError } from "../lib/studio-media.js";
 import { discoverWorkspaceRenders, extractJobMetaFields, resolveJobOutputFields, selectFeaturedVideo } from "../lib/studio-renders.js";
 import { collectMediaReviewSection, resolveSafePreviewHtmlFile } from "../lib/studio-review.js";
 import { createStudioHandlers } from "../sidecars/studio/handlers.mjs";
-
-const REPO_ROOT = path.resolve(import.meta.dirname, "..");
-const MIN_PNG = Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c63000100000500010d0a2db40000000049454e44ae426082", "hex");
-
-function createSectionDom(sectionIds) {
-  const makeClassList = (initial = []) => {
-    const set = new Set(initial);
-    return {
-      add: (...cls) => cls.forEach((c) => c && set.add(c)),
-      remove: (...cls) => cls.forEach((c) => set.delete(c)),
-      contains: (c) => set.has(c),
-      toggle: (c, force) => { const next = force === undefined ? !set.has(c) : Boolean(force); next ? set.add(c) : set.delete(c); return next; }
-    };
-  };
-  const sections = sectionIds.map((id) => {
-    const listeners = new Map();
-    const attrs = new Map([["data-section-id", id]]);
-    const btnAttrs = new Map([["aria-expanded", "false"]]);
-    const toggleBtn = {
-      getAttribute: (k) => btnAttrs.get(k) ?? null,
-      setAttribute: (k, v) => btnAttrs.set(k, String(v)),
-      addEventListener: (ev, fn) => { if (!listeners.has(ev)) listeners.set(ev, new Set()); listeners.get(ev).add(fn); },
-      removeEventListener: (ev, fn) => listeners.get(ev)?.delete(fn),
-      click: () => { for (const fn of listeners.get("click") || []) fn(); },
-      listenerCount: (ev) => listeners.get(ev)?.size || 0
-    };
-    const bodyEl = { classList: makeClassList(["section-body", "hidden"]) };
-    return {
-      id,
-      classList: makeClassList(["card", "is-collapsed"]),
-      toggleBtn,
-      bodyEl,
-      getAttribute: (k) => attrs.get(k) ?? null,
-      querySelector: (sel) => (sel === ".section-toggle" ? toggleBtn : sel === ".section-body" ? bodyEl : null)
-    };
-  });
-  return {
-    sections,
-    doc: {
-      querySelectorAll: (sel) => (sel === "[data-section-id]" ? sections : []),
-      querySelector: (sel) => {
-        const m = /^\[data-section-id="([^"]+)"\]$/.exec(sel);
-        return m ? sections.find((s) => s.id === m[1]) || null : null;
-      }
-    }
-  };
-}
-
-function createMediaLoaderSandbox({ blobMode = true } = {}) {
-  let nextObjId = 0;
-  const createdUrls = new Set();
-  const revokedUrls = [];
-  const storage = new Map();
-  class MockAbortController {
-    constructor() { this.aborted = false; this.signal = { aborted: false, listeners: [] }; this.signal.addEventListener = (_e, fn) => this.signal.listeners.push(fn); }
-    abort() { this.aborted = true; this.signal.aborted = true; for (const fn of this.signal.listeners) fn(); }
-  }
-  class MockBlob {
-    constructor(parts, opts = {}) { this.parts = parts; this.type = opts.type || ""; this.size = parts.reduce((acc, p) => acc + (p?.byteLength || p?.length || 0), 0); }
-  }
-  class MockURL extends URL {}
-  MockURL.createObjectURL = (blob) => { nextObjId += 1; const u = `blob:vct/${nextObjId}?size=${blob.size}`; createdUrls.add(u); return u; };
-  MockURL.revokeObjectURL = (u) => { revokedUrls.push(u); createdUrls.delete(u); };
-  const sandbox = {
-    window: null,
-    URL: MockURL,
-    Blob: MockBlob, AbortController: MockAbortController,
-    setTimeout, clearTimeout,
-    Map, Set, Array, Number, String, Boolean, Math, Uint8Array, Error, TypeError,
-    sessionStorage: { getItem: (k) => (storage.has(k) ? storage.get(k) : null), setItem: (k, v) => storage.set(k, String(v)) }
-  };
-  sandbox.window = {
-    location: blobMode ? { protocol: "blob:", origin: "null" } : { protocol: "http:", origin: "http://127.0.0.1:9000" },
-    sessionStorage: sandbox.sessionStorage
-  };
-  vm.createContext(sandbox);
-  vm.runInContext(fs.readFileSync(path.join(REPO_ROOT, "sidecars", "studio", "media-loader.js"), "utf8"), sandbox);
-  return { sandbox, createdUrls, revokedUrls };
-}
+import {
+  REPO_ROOT, MIN_PNG, createSectionDom, createMediaLoaderSandbox,
+  createMockVideoEl, makeRangeResponse, waitFor
+} from "./helpers/studio_extensions_helpers.js";
 
 test("studio-renders - prioritizes newest render by mtimeMs, breaks ties for full .mp4, and merges DB rows", () => {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-renders-"));
@@ -277,7 +202,7 @@ test("sections.js & index.html - 4-tab layout with persisted active tab, health 
     document: doc, Set, Array, JSON, String
   };
   vm.createContext(sandbox);
-  vm.runInContext(fs.readFileSync(path.join(REPO_ROOT, "sidecars", "studio", "sections.js"), "utf8"), sandbox);
+  vm.runInContext(fs.readFileSync(path.join(REPO_ROOT, "sidecars", "studio", "sections.js"), "utf8"), sandbox, { filename: "sections.js" });
 
   const mgr = sandbox.window.VctStudioSections.createSectionManager();
   mgr.loadExpandedSections();
@@ -443,37 +368,13 @@ test("handlers.mjs - serves read-only state without creating .vct/ on non-locked
 test("media-loader.js - HTTP stream error on video falls back to chunked Blob stream at currentTime", async () => {
   const { sandbox, createdUrls } = createMediaLoaderSandbox({ blobMode: false });
   const { createMediaLoader } = sandbox.window.VctStudioMediaLoader;
-  const listeners = new Map();
-  let plays = 0;
-  let loads = 0;
-  const videoEl = {
-    tagName: "VIDEO",
-    dataset: {},
-    attributes: new Map(),
-    src: "",
-    currentTime: 2.0,
-    duration: 30,
-    paused: false,
-    ended: false,
-    readyState: 2,
-    getAttribute(k) { return k === "src" ? (this.src || null) : (this.attributes.get(k) ?? null); },
-    removeAttribute(k) { this.attributes.delete(k); if (k === "src") this.src = ""; },
-    addEventListener(ev, fn) { if (!listeners.has(ev)) listeners.set(ev, new Set()); listeners.get(ev).add(fn); },
-    removeEventListener(ev, fn) { listeners.get(ev)?.delete(fn); },
-    async play() { plays += 1; },
-    load() { loads += 1; }
-  };
+  const videoEl = createMockVideoEl({ currentTime: 2.0, duration: 30 });
 
   let fetchedRanges = 0;
   const loader = createMediaLoader({
     apiFetch: async () => {
       fetchedRanges += 1;
-      return {
-        ok: true,
-        status: 206,
-        headers: new Map([["content-type", "video/mp4"], ["content-range", "bytes 0-3/4"]]),
-        arrayBuffer: async () => new Uint8Array(4).buffer
-      };
+      return makeRangeResponse(4);
     },
     buildMediaSrc: (u) => u
   });
@@ -481,22 +382,22 @@ test("media-loader.js - HTTP stream error on video falls back to chunked Blob st
   try {
     loader.bindMediaSource(videoEl, "/api/media?path=renders%2Fout.mp4&v=1-4", { autoplay: true });
     assert.equal(videoEl.src, "/api/media?path=renders%2Fout.mp4&v=1-4");
-    assert.equal(plays, 1);
+    assert.equal(videoEl.plays, 1);
 
     // Simulate HTTP stream cutoff/error 2 seconds into playback
-    for (const fn of Array.from(listeners.get("error") || [])) fn();
-    await new Promise((r) => setTimeout(r, 20));
+    videoEl.emit("error");
+    await waitFor(() => /^blob:vct\/\d+\?size=4$/.test(videoEl.src));
     assert.equal(fetchedRanges, 1);
     assert.match(videoEl.src, /^blob:vct\/\d+\?size=4$/);
     assert.equal(videoEl.dataset.vctBlobFallback, "1");
-    assert.ok(loads >= 2);
+    assert.ok(videoEl.loads >= 2);
     assert.ok(createdUrls.has(videoEl.src));
 
     // Fire loadedmetadata on the recovered blob and confirm seek + play resume cleanly
     videoEl.currentTime = 0;
-    for (const fn of Array.from(listeners.get("loadedmetadata") || [])) fn();
+    videoEl.emit("loadedmetadata");
     assert.equal(videoEl.currentTime, 2.0);
-    assert.equal(plays, 2);
+    assert.equal(videoEl.plays, 2);
   } finally {
     loader.destroy();
   }
@@ -511,69 +412,32 @@ test("media-loader.js - Sidecar bridge uses chunked ?range= Blob loading for vid
   const sidecarLoader = createMediaLoader({
     apiFetch: async (url) => {
       if (url.includes("range=bytes%3D")) sidecarChunks += 1;
-      return {
-        ok: true,
-        status: 206,
-        headers: new Map([["content-type", "video/mp4"], ["content-range", "bytes 0-3/4"]]),
-        arrayBuffer: async () => new Uint8Array(4).buffer
-      };
+      return makeRangeResponse(4);
     },
     buildMediaSrc: (u) => u
   });
 
-  const videoEl = {
-    tagName: "VIDEO",
-    dataset: {},
-    attributes: new Map(),
-    src: "",
-    getAttribute(k) { return k === "src" ? (this.src || null) : (this.attributes.get(k) ?? null); },
-    removeAttribute(k) { this.attributes.delete(k); if (k === "src") this.src = ""; },
-    addEventListener() {},
-    removeEventListener() {},
-    load() {}
-  };
+  const videoEl = createMockVideoEl();
   sidecarLoader.bindMediaSource(videoEl, "/api/media?path=renders%2Fout.mp4&v=1-4", { autoplay: false });
-  await new Promise((r) => setTimeout(r, 20));
+  await waitFor(() => /^blob:vct\/\d+\?size=4$/.test(videoEl.src));
   assert.equal(sidecarChunks, 1);
   assert.match(videoEl.src, /^blob:vct\/\d+\?size=4$/);
   sidecarLoader.destroy();
 
   // Without window.sidecar, premature 'ended' at 7s triggers chunked Blob failover cleanly
   const { sandbox: httpSb } = createMediaLoaderSandbox({ blobMode: false });
-  const listeners = new Map();
   let endedRecoveryChunks = 0;
   const httpLoader = httpSb.window.VctStudioMediaLoader.createMediaLoader({
     apiFetch: async () => {
       endedRecoveryChunks += 1;
-      return {
-        ok: true,
-        status: 206,
-        headers: new Map([["content-type", "video/mp4"], ["content-range", "bytes 0-3/4"]]),
-        arrayBuffer: async () => new Uint8Array(4).buffer
-      };
+      return makeRangeResponse(4);
     },
     buildMediaSrc: (u) => u
   });
-  const httpVideo = {
-    tagName: "VIDEO",
-    dataset: {},
-    attributes: new Map(),
-    src: "",
-    currentTime: 7.0,
-    duration: 56.5,
-    paused: false,
-    ended: true,
-    readyState: 2,
-    getAttribute(k) { return k === "src" ? (this.src || null) : (this.attributes.get(k) ?? null); },
-    removeAttribute(k) { this.attributes.delete(k); if (k === "src") this.src = ""; },
-    addEventListener(ev, fn) { if (!listeners.has(ev)) listeners.set(ev, new Set()); listeners.get(ev).add(fn); },
-    removeEventListener(ev, fn) { listeners.get(ev)?.delete(fn); },
-    async play() {},
-    load() {}
-  };
+  const httpVideo = createMockVideoEl({ currentTime: 7.0, duration: 56.5, ended: true });
   httpLoader.bindMediaSource(httpVideo, "/api/media?path=renders%2Fout.mp4&v=1-4", { autoplay: false });
-  for (const fn of Array.from(listeners.get("ended") || [])) fn();
-  await new Promise((r) => setTimeout(r, 20));
+  httpVideo.emit("ended");
+  await waitFor(() => /^blob:vct\/\d+\?size=4$/.test(httpVideo.src));
   assert.equal(endedRecoveryChunks, 1);
   assert.match(httpVideo.src, /^blob:vct\/\d+\?size=4$/);
   httpLoader.destroy();

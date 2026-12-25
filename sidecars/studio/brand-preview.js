@@ -187,14 +187,12 @@
       btn.type = "button";
       btn.style.setProperty("--swatch-bg", hex);
       btn.title = `${role}: ${hex} (click to copy)`;
-      btn.addEventListener("click", () => {
-        if (!navigator.clipboard?.writeText) {
-          deps.setStatusText?.(`Clipboard unavailable (${hex})`);
-          return;
+      btn.addEventListener("click", async () => {
+        if (!window.VctStudioClipboard || typeof window.VctStudioClipboard.copyText !== "function") {
+          throw new Error("VctStudioClipboard must be loaded before brand-preview.js");
         }
-        navigator.clipboard.writeText(hex)
-          .then(() => deps.setStatusText?.(`Copied ${role} ${hex}`))
-          .catch(() => deps.setStatusText?.(`Copy failed for ${role} ${hex}`));
+        const ok = await window.VctStudioClipboard.copyText(hex);
+        deps.setStatusText?.(ok ? `Copied ${role} ${hex}` : `Copy failed for ${role} ${hex}`);
       });
       swatches.append(btn);
     }

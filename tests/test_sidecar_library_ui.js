@@ -365,7 +365,7 @@ test("DOM harness - library-switcher, library-dialogs, brand-scope radiogroup/ra
   sandbox.window = sandbox;
   const ctx = vm.createContext(sandbox);
   for (const script of [
-    "library-dialogs.js", "library-switcher.js", "brand-scope.js", "theme-sync.js",
+    "library-dialogs.js", "library-switcher.js", "brand-scope.js", "theme-sync.js", "clipboard.js",
     "brand-preview.js", "brand-theme-panel.js", "brand-editorial-panel.js", "brand-configurator.js"
   ]) {
     vm.runInContext(fs.readFileSync(path.join(studioDir, script), "utf8"), ctx, { filename: script });

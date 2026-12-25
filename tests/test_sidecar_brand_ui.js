@@ -91,7 +91,7 @@ test("VctStudioBrand - configurator renders pinned live intersection preview and
   };
   sandbox.window = sandbox;
   const ctx = vm.createContext(sandbox);
-  for (const script of ["theme-sync.js", "brand-preview.js", "brand-theme-panel.js", "brand-editorial-panel.js", "brand-configurator.js"]) {
+  for (const script of ["theme-sync.js", "clipboard.js", "brand-preview.js", "brand-theme-panel.js", "brand-editorial-panel.js", "brand-configurator.js"]) {
     vm.runInContext(fs.readFileSync(path.join(REPO_ROOT, "sidecars", "studio", script), "utf8"), ctx, { filename: script });
   }
 

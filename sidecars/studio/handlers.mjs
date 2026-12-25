@@ -422,6 +422,7 @@ export function createStudioHandlers({
     "/theme-sync.js": { file: path.join(__dirname, "theme-sync.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/media-loader.js": { file: path.join(__dirname, "media-loader.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/sections.js": { file: path.join(__dirname, "sections.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
+    "/clipboard.js": { file: path.join(__dirname, "clipboard.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/lightbox.js": { file: path.join(__dirname, "lightbox.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/brand-scope.js": { file: path.join(__dirname, "brand-scope.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/brand-preview.js": { file: path.join(__dirname, "brand-preview.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
@@ -430,6 +431,7 @@ export function createStudioHandlers({
     "/brand-configurator.js": { file: path.join(__dirname, "brand-configurator.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/library-dialogs.js": { file: path.join(__dirname, "library-dialogs.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/library-switcher.js": { file: path.join(__dirname, "library-switcher.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
+    "/rules-view.js": { file: path.join(__dirname, "rules-view.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/overview-view.js": { file: path.join(__dirname, "overview-view.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/preview-css-lexer.js": { file: path.join(__dirname, "preview-css-lexer.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/preview-css-adapter.js": { file: path.join(__dirname, "preview-css-adapter.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
@@ -445,6 +447,7 @@ export function createStudioHandlers({
   const actionHandlers = createStudioActionHandlers({
     resolveWorkspace,
     getStoreForWorkspace,
+    getGlobalStore,
     env
   });
 

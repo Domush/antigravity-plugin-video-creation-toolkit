@@ -142,31 +142,10 @@
   }
 
   function renderLearnedRules(learnedRules, deps = {}) {
-    const el = deps.el || defaultEl;
-    const pill = document.getElementById("rules-count-pill");
-    const list = document.getElementById("learned-rules-list");
-    if (!pill || !list) return;
-    const rules = Array.isArray(learnedRules?.items) ? learnedRules.items : [];
-    pill.textContent = `${rules.length} rule${rules.length === 1 ? "" : "s"}`;
-    if (rules.length === 0) {
-      list.replaceChildren(el("div", "empty-note", "No learned editing rules recorded yet."));
-      return;
+    if (!window.VctStudioRules || typeof window.VctStudioRules.renderLearnedRules !== "function") {
+      throw new Error("VctStudioRules must be loaded before overview-view.js");
     }
-    list.replaceChildren(
-      ...rules.map((r) => {
-        const row = el("div", "rule-row");
-        const meta = el("div", "rule-meta");
-        const scopeCls = r.scope === "global" ? "badge-accent" : r.scope === "series" ? "badge-series" : "badge-ok";
-        const scopeLabel = r.scope === "project" ? "workspace" : r.scope === "series" ? `series: ${r.seriesId || "default"}` : r.scope;
-        meta.append(
-          el("span", `badge ${scopeCls}`, scopeLabel),
-          el("span", "mono-dim", r.category || "general")
-        );
-        if (r.timestampRef) meta.append(el("span", "mono-dim", `@ ${r.timestampRef}`));
-        row.append(meta, el("div", "rule-text", r.ruleText));
-        return row;
-      })
-    );
+    window.VctStudioRules.renderLearnedRules(learnedRules, deps);
   }
 
   function renderBeatSync(beatSync, deps = {}) {

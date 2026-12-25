@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { flushAsync } from "./helpers/studio_test_helpers.js";
 import { createStudioHarness, okJsonResponse } from "./helpers/studio_dom_harness.js";
+
+const PKG_VERSION = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 
 test("VctStudioApp - background polling does not toggle button disabled state while manual clicks stay responsive", async () => {
   const { doc, sandbox, intervals, pendingFetches, triggerWorkspaceChange } = createStudioHarness();
@@ -20,7 +23,7 @@ test("VctStudioApp - background polling does not toggle button disabled state wh
     assert.deepEqual(doctorBtn.disabledHistory, []);
 
     pendingFetches.shift().resolve(okJsonResponse({
-      version: "0.2.0",
+      version: PKG_VERSION,
       workspace: { path: "/ws/alpha", activeEngine: "hyperframes" },
       runtimeHealth: { readyCount: 1, totalCount: 1, items: [{ id: "ffmpeg", label: "FFmpeg", ok: true, severity: "ok" }] }
     }));
@@ -48,7 +51,7 @@ test("VctStudioApp - background polling does not toggle button disabled state wh
 
     // Stale background poll finishes first: must NOT overwrite doctor status or re-enable doctorBtn
     pendingFetches.shift().resolve(okJsonResponse({
-      version: "0.2.0",
+      version: PKG_VERSION,
       workspace: { path: "/ws/alpha", activeEngine: "hyperframes" },
       runtimeHealth: { readyCount: 0, totalCount: 1, items: [] }
     }));
@@ -77,13 +80,13 @@ test("VctStudioApp - background polling does not toggle button disabled state wh
     assert.equal(refreshBtn.getAttribute("aria-busy"), "true");
     assert.equal(doctorBtn.disabled, false);
 
-    pendingFetches.shift().resolve(okJsonResponse({ version: "0.2.0", workspace: { path: "/ws/alpha" } }));
+    pendingFetches.shift().resolve(okJsonResponse({ version: PKG_VERSION, workspace: { path: "/ws/alpha" } }));
     await flushAsync();
     assert.equal(pendingFetches.length, 1);
     assert.equal(refreshBtn.disabled, true);
     assert.equal(statusEl.textContent, "Syncing...");
 
-    pendingFetches.shift().resolve(okJsonResponse({ version: "0.2.0", workspace: { path: "/ws/alpha" } }));
+    pendingFetches.shift().resolve(okJsonResponse({ version: PKG_VERSION, workspace: { path: "/ws/alpha" } }));
     await flushAsync();
     assert.equal(refreshBtn.disabled, false);
     assert.equal(refreshBtn.getAttribute("aria-busy"), "false");
@@ -94,11 +97,11 @@ test("VctStudioApp - background polling does not toggle button disabled state wh
     triggerWorkspaceChange(["/ws/beta"]);
     assert.equal(refreshBtn.disabled, false);
     assert.equal(doctorBtn.disabled, false);
-    pendingFetches.shift().resolve(okJsonResponse({ version: "0.2.0", workspace: { path: "/ws/alpha" } }));
+    pendingFetches.shift().resolve(okJsonResponse({ version: PKG_VERSION, workspace: { path: "/ws/alpha" } }));
     await flushAsync();
     assert.equal(pendingFetches.length, 1);
     assert.match(pendingFetches[0].url, /workspace=%2Fws%2Fbeta/);
-    pendingFetches.shift().resolve(okJsonResponse({ version: "0.2.0", workspace: { path: "/ws/beta" } }));
+    pendingFetches.shift().resolve(okJsonResponse({ version: PKG_VERSION, workspace: { path: "/ws/beta" } }));
     await flushAsync();
     assert.equal(doc.getElementById("workspace-label").textContent, "beta");
 
@@ -119,7 +122,7 @@ test("VctStudioApp - negative paths for HTTP failures, fetch rejections, and doc
   const statusEl = doc.getElementById("status-message");
 
   try {
-    pendingFetches.shift().resolve(okJsonResponse({ version: "0.2.0", workspace: { path: "/ws/alpha" } }));
+    pendingFetches.shift().resolve(okJsonResponse({ version: PKG_VERSION, workspace: { path: "/ws/alpha" } }));
     await flushAsync();
 
     refreshBtn.click();
@@ -169,7 +172,7 @@ test("VctStudioApp - concurrent runDoctorRefresh preserves non-health panels fro
 
   try {
     pendingFetches.shift().resolve(okJsonResponse({
-      version: "0.2.0",
+      version: PKG_VERSION,
       workspace: { path: "/ws/alpha", activeEngine: "hyperframes" },
       runtimeHealth: { readyCount: 1, totalCount: 1, items: [{ id: "ffmpeg", label: "FFmpeg", ok: true, severity: "ok" }] },
       brandSystem: { configured: true, schemaVersion: 2, profile: { name: "Alpha Brand" } }
@@ -220,7 +223,7 @@ test("VctStudioApp - workspace no-op boundaries and destroy/init listener & gene
   const statusEl = doc.getElementById("status-message");
 
   try {
-    pendingFetches.shift().resolve(okJsonResponse({ version: "0.2.0", workspace: { path: "/ws/alpha" } }));
+    pendingFetches.shift().resolve(okJsonResponse({ version: PKG_VERSION, workspace: { path: "/ws/alpha" } }));
     await flushAsync();
 
     for (const noop of [[], null, [""], {}, [{}], { uri: "   " }, 42]) triggerWorkspaceChange(noop);
@@ -228,7 +231,7 @@ test("VctStudioApp - workspace no-op boundaries and destroy/init listener & gene
 
     triggerWorkspaceChange(["/ws/beta"]);
     assert.equal(pendingFetches.length, 1);
-    pendingFetches.shift().resolve(okJsonResponse({ version: "0.2.0", workspace: { path: "/ws/beta" } }));
+    pendingFetches.shift().resolve(okJsonResponse({ version: PKG_VERSION, workspace: { path: "/ws/beta" } }));
     await flushAsync();
     triggerWorkspaceChange(["/ws/beta"]);
     assert.equal(pendingFetches.length, 0);
@@ -266,12 +269,12 @@ test("VctStudioApp - workspace no-op boundaries and destroy/init listener & gene
     assert.equal(doctorBtn.listenerCount("click"), 1);
     assert.equal(toggleHintsBtn.listenerCount("click"), 1);
 
-    pendingFetches.shift().resolve(okJsonResponse({ version: "0.2.0", workspace: { path: "/ws/beta" } }));
+    pendingFetches.shift().resolve(okJsonResponse({ version: PKG_VERSION, workspace: { path: "/ws/beta" } }));
     await flushAsync();
 
     refreshBtn.click();
     assert.equal(pendingFetches.length, 1);
-    pendingFetches.shift().resolve(okJsonResponse({ version: "0.2.0", workspace: { path: "/ws/beta" } }));
+    pendingFetches.shift().resolve(okJsonResponse({ version: PKG_VERSION, workspace: { path: "/ws/beta" } }));
     await flushAsync();
 
     toggleHintsBtn.click();
@@ -284,7 +287,7 @@ test("VctStudioApp - workspace no-op boundaries and destroy/init listener & gene
 test("VctStudioApp - handleWorkspaceChange accepts object/array payloads", async () => {
   const { doc, sandbox, pendingFetches, triggerWorkspaceChange } = createStudioHarness();
   try {
-    pendingFetches.shift().resolve(okJsonResponse({ version: "0.2.0", workspace: { path: "/ws/alpha" } }));
+    pendingFetches.shift().resolve(okJsonResponse({ version: PKG_VERSION, workspace: { path: "/ws/alpha" } }));
     await flushAsync();
     for (const [payload, expectedPath, expectedRegex] of [
       [{ uri: "/ws/gamma" }, "gamma", /workspace=%2Fws%2Fgamma/],
@@ -295,7 +298,7 @@ test("VctStudioApp - handleWorkspaceChange accepts object/array payloads", async
       triggerWorkspaceChange(payload);
       assert.equal(pendingFetches.length, 1);
       assert.match(pendingFetches[0].url, expectedRegex);
-      pendingFetches.shift().resolve(okJsonResponse({ version: "0.2.0", workspace: { path: expectedPath } }));
+      pendingFetches.shift().resolve(okJsonResponse({ version: PKG_VERSION, workspace: { path: expectedPath } }));
       await flushAsync();
       assert.equal(doc.getElementById("workspace-label").textContent, expectedPath);
     }

@@ -7,6 +7,7 @@ import path from "node:path";
 import { resolveBundleProfile } from "../lib/presets.js";
 import { VctStore } from "../lib/store.js";
 import { saveVoiceProfile } from "../lib/voice-library.js";
+import { BASE_SECURITY_HEADERS } from "../sidecars/studio/handlers.mjs";
 import { startStudioServer } from "../sidecars/studio/server.mjs";
 import { createStubDoctorReport, makeIsolatedEnv } from "./helpers/studio_test_helpers.js";
 
@@ -168,7 +169,9 @@ test("startStudioServer - 5-axis routes, themes, fonts CSS/woff2, voice audition
     const fontRes = await fetch(`${serverHandle.url}/api/fonts/acme-display-normal-400-01234567.woff2`);
     assert.equal(fontRes.status, 200);
     assert.equal(fontRes.headers.get("content-type"), "font/woff2");
-    assert.equal(fontRes.headers.get("x-content-type-options"), "nosniff");
+    for (const [header, value] of Object.entries(BASE_SECURITY_HEADERS)) {
+      assert.equal(fontRes.headers.get(header.toLowerCase()), value, `Missing/mismatched ${header} on font response`);
+    }
     assert.deepEqual(Buffer.from(await fontRes.arrayBuffer()), fontBytes);
 
     for (const badFontPath of ["/api/fonts/..%2F..%2Fsecret.woff2", "/api/fonts/bad.ttf", "/api/fonts/missing.woff2"]) {

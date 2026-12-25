@@ -413,7 +413,9 @@ test("studio-actions - review decisions, corrupt manifest 409, notes lifecycle, 
 
     // cancelWorkspaceJob strictly scopes to job.worktree and rejects invalid/missing/terminal jobs
     assertHttp(() => cancelWorkspaceJob({ workspaceRoot: tmpRoot, store, jobId: "not-an-id" }), 400);
-    assertHttp(() => cancelWorkspaceJob({ workspaceRoot: tmpRoot, store, jobId: 999999 }), 404);
+    const existingMaxJobId = Math.max(0, ...store.listJobs({ worktree: tmpRoot, limit: 100 }).map((j) => Number(j.id) || 0));
+    const missingJobId = existingMaxJobId + 10000;
+    assertHttp(() => cancelWorkspaceJob({ workspaceRoot: tmpRoot, store, jobId: missingJobId }), 404);
     const foreignJob = store.recordJob({ sessionId: "s-other", worktree: otherWs, tool: "vct_render", engine: "hyperframes", status: "running" });
     assert.throws(() => cancelWorkspaceJob({ workspaceRoot: tmpRoot, store, jobId: foreignJob }),
       (err) => err instanceof MediaSecurityError && err.statusCode === 403 && /does not belong/i.test(err.message));

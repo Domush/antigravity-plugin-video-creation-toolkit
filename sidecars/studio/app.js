@@ -195,6 +195,7 @@
     window.VctStudioJobs?.closeVideoPreview?.();
     window.VctStudioScript?.resetAudioState?.();
     window.VctStudioMediaReview?.resetReviewState?.();
+    window.VctStudioRules?.resetRulesUiState?.();
     window.VctStudioLightbox?.close?.();
     mediaLoader?.invalidateCache?.();
   }
@@ -222,7 +223,8 @@
         activeEngine: state.workspace?.activeEngine, workspaceKey: wsKey, library
       });
     }
-    if (hasSectionChanged("learnedRules", [state.learnedRules, library])) overview?.renderLearnedRules?.(state.learnedRules, { el });
+    const actionDeps = { el, buildMediaSrc, bindMediaSource, releaseMediaSource, resolveMediaObjectUrl, openLightbox, openWorkspaceTarget, setStatusText, apiFetch, buildUrl, onRefreshRequested, library };
+    if (hasSectionChanged("learnedRules", [state.learnedRules, library])) overview?.renderLearnedRules?.(state.learnedRules, actionDeps);
     if (hasSectionChanged("beatSync", state.beatSync)) overview?.renderBeatSync?.(state.beatSync, { el });
     if (hasSectionChanged("storyboardGallery", [state.storyboard?.contactSheets, state.storyboard?.stills])) {
       overview?.renderStoryboardGallery?.(state.storyboard, mediaDeps);
@@ -235,7 +237,6 @@
       );
     }
 
-    const actionDeps = { el, buildMediaSrc, bindMediaSource, releaseMediaSource, resolveMediaObjectUrl, openLightbox, openWorkspaceTarget, setStatusText, apiFetch, buildUrl, onRefreshRequested, library };
     if (hasSectionChanged("mediaReview", [state.mediaReview, library])) window.VctStudioMediaReview?.renderMediaReview?.(state.mediaReview, actionDeps);
 
     const storyboardFallback = state.storyboard?.contactSheets?.[0] || state.storyboard?.stills?.[0] || null;
@@ -447,6 +448,7 @@
     sectionManager?.unbind();
     window.VctStudioLibrary?.destroy?.();
     window.VctStudioBrand?.resetForWorkspace?.();
+    window.VctStudioRules?.resetRulesUiState?.();
     window.VctStudioLightbox?.destroy?.();
     mediaLoader?.destroy?.();
     mediaLoader = null;

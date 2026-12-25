@@ -4,35 +4,68 @@ import path from "node:path";
 
 export const REPO_ROOT = path.resolve(import.meta.dirname, "..", "..");
 
+export const PKG_VERSION = JSON.parse(
+  fs.readFileSync(path.join(REPO_ROOT, "package.json"), "utf8")
+).version;
+
+const STUDIO_DIR = path.join(REPO_ROOT, "sidecars", "studio");
+const LIB_DIR = path.join(REPO_ROOT, "lib");
+
+const STATIC_MIME_BY_EXT = {
+  ".css": "text/css",
+  ".js": "application/javascript",
+  ".svg": "image/svg+xml"
+};
+
+function discoverStudioFilesToCheck() {
+  const libFiles = fs.readdirSync(LIB_DIR, { withFileTypes: true })
+    .filter((d) => d.isFile() && /^studio-.*\.js$/.test(d.name))
+    .map((d) => d.name)
+    .sort()
+    .map((name) => ["lib", name]);
+  const studioFiles = fs.readdirSync(STUDIO_DIR, { withFileTypes: true })
+    .filter((d) => d.isFile() && /\.(?:js|mjs|css|html)$/.test(d.name))
+    .map((d) => d.name)
+    .sort()
+    .map((name) => ["sidecars", "studio", name]);
+  return [...libFiles, ...studioFiles];
+}
+
+function discoverStudioStaticRoutes() {
+  const indexHtml = fs.readFileSync(path.join(STUDIO_DIR, "index.html"), "utf8");
+  const routeMap = new Map();
+  const addRoute = (rawPath) => {
+    const clean = String(rawPath || "").split(/[?#]/)[0];
+    if (!clean.startsWith("/")) return;
+    const ext = path.extname(clean).toLowerCase();
+    const mime = STATIC_MIME_BY_EXT[ext];
+    if (mime && !routeMap.has(clean)) routeMap.set(clean, mime);
+  };
+  for (const m of indexHtml.matchAll(/<script\b[^>]*\bsrc=["'](\/[^"']+)["']/gi)) {
+    addRoute(m[1]);
+  }
+  for (const m of indexHtml.matchAll(/<link\b[^>]*\brel=["'](?:stylesheet|icon)["'][^>]*\bhref=["'](\/[^"']+)["']/gi)) {
+    addRoute(m[1]);
+  }
+  for (const m of indexHtml.matchAll(/<link\b[^>]*\bhref=["'](\/[^"']+)["'][^>]*\brel=["'](?:stylesheet|icon)["']/gi)) {
+    addRoute(m[1]);
+  }
+  for (const d of fs.readdirSync(STUDIO_DIR, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    if (d.isFile() && (d.name.endsWith(".js") || d.name.endsWith(".css"))) {
+      addRoute(`/${d.name}`);
+    }
+  }
+  return Array.from(routeMap.entries());
+}
+
 export const MIN_PNG = Buffer.from(
   "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c63000100000500010d0a2db40000000049454e44ae426082",
   "hex"
 );
 
-export const STUDIO_FILES_TO_CHECK = [
-  ["lib", "studio-media.js"], ["lib", "studio-script.js"], ["lib", "studio-state.js"],
-  ["lib", "studio-brand-actions.js"], ["lib", "studio-events.js"],
-  ["sidecars", "studio", "server.mjs"], ["sidecars", "studio", "handlers.mjs"],
-  ["sidecars", "studio", "index.html"], ["sidecars", "studio", "styles.css"], ["sidecars", "studio", "theme-sync.js"],
-  ["sidecars", "studio", "brand-styles.css"], ["sidecars", "studio", "brand-preview.js"],
-  ["sidecars", "studio", "brand-theme-panel.js"], ["sidecars", "studio", "brand-editorial-panel.js"],
-  ["sidecars", "studio", "brand-configurator.js"], ["sidecars", "studio", "media-loader.js"],
-  ["sidecars", "studio", "preview-css-lexer.js"], ["sidecars", "studio", "preview-css-adapter.js"], ["sidecars", "studio", "media-preview-sanitizer.js"],
-  ["sidecars", "studio", "media-review-view.js"], ["sidecars", "studio", "monitor-view.js"],
-  ["sidecars", "studio", "lightbox.js"], ["sidecars", "studio", "sections.js"],
-  ["sidecars", "studio", "overview-view.js"], ["sidecars", "studio", "jobs-view.js"],
-  ["sidecars", "studio", "script-view.js"], ["sidecars", "studio", "app.js"]
-];
+export const STUDIO_FILES_TO_CHECK = discoverStudioFilesToCheck();
 
-export const STUDIO_STATIC_ROUTES = [
-  ["/styles.css", "text/css"], ["/brand-styles.css", "text/css"], ["/theme-sync.js", "application/javascript"],
-  ["/preview-css-lexer.js", "application/javascript"], ["/preview-css-adapter.js", "application/javascript"], ["/media-preview-sanitizer.js", "application/javascript"],
-  ["/brand-preview.js", "application/javascript"], ["/brand-theme-panel.js", "application/javascript"],
-  ["/brand-editorial-panel.js", "application/javascript"], ["/brand-configurator.js", "application/javascript"],
-  ["/overview-view.js", "application/javascript"], ["/jobs-view.js", "application/javascript"],
-  ["/script-view.js", "application/javascript"], ["/app.js", "application/javascript"],
-  ["/icon.svg", "image/svg+xml"], ["/preload.js", "application/javascript"]
-];
+export const STUDIO_STATIC_ROUTES = discoverStudioStaticRoutes();
 
 export function makeIsolatedEnv(tmpRoot) {
   return {

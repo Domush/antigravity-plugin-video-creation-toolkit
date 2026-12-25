@@ -10,9 +10,7 @@ import { createFakeFfmpegShims, findPython3, MINIMAL_PNG } from "./helpers/fake_
 import { createPipelineTestEnv } from "./helpers/group-b-helpers.js";
 
 test("TOOL_DEFINITIONS exposes all 15 vct_* tools including vct_library, vct_transcribe, vct_beat_sync, vct_route, vct_render, vct_script, and vct_voiceover", () => {
-  const names = TOOL_DEFINITIONS.map((t) => t.name);
-  assert.equal(names.length, 15);
-  for (const expected of [
+  const EXPECTED_TOOLS = [
     "vct_doctor",
     "vct_brand",
     "vct_learn",
@@ -28,7 +26,10 @@ test("TOOL_DEFINITIONS exposes all 15 vct_* tools including vct_library, vct_tra
     "vct_status",
     "vct_script",
     "vct_voiceover"
-  ]) {
+  ];
+  const names = TOOL_DEFINITIONS.map((t) => t.name);
+  assert.equal(names.length, EXPECTED_TOOLS.length);
+  for (const expected of EXPECTED_TOOLS) {
     assert.ok(names.includes(expected), `Missing tool definition: ${expected}`);
   }
   const brandActionEnum = TOOL_DEFINITIONS.find((t) => t.name === "vct_brand").inputSchema.properties.action.enum;

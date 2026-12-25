@@ -67,4 +67,5 @@ When the user gives timestamped feedback (for example, `"at 0:23 center the titl
    ```
    - Use `scope: "global"` for permanent cross-project preferences, `scope: "project"` for workspace-wide direction, or `scope: "series"` for rules shared across a specific series (`Global → Workspace → Parent Series → Series`).
    - In **Video Creation Studio → Review**, promote notes directly to **Global | Workspace | This Series**.
-   - Review active rules anytime with `vct_learn(action: "list")` (accepts optional `seriesId` / `videoId`).
+   - In **Video Creation Studio → Brand → Learned Editing Rules**, copy rules, edit rule text/category/timestamp inline, or remove rules with inline confirmation (keeping `.vct/LEARNED_RULES.md` and series `LEARNED_RULES.md` synchronized).
+   - Review, revise, or remove active rules anytime with `vct_learn(action: "list" | "update" | "remove")` (accepts optional `scope` and `seriesId`; `update` modifies only supplied fields in-place and clears `timestamp` when passed `""` or `null`).

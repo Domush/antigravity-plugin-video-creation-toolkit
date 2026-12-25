@@ -2,6 +2,15 @@
 
 All notable changes to `antigravity-plugin-video-creation-toolkit` will be documented in this file.
 
+## [3.2.0] - 2026-12-25
+
+### Added
+- **Inline Learned Rule Editing, Copy & Removal:** Edit saved editing rule text, category, and timestamp references inline inside **Video Creation Studio → Brand → Learned Editing Rules**, copy rules cleanly, and remove rules with inline confirmation—automatically keeping workspace and series rule Markdown files synchronized.
+- **Learned Rule Updates:** Update existing global, workspace, or series editing rules in place while preserving unchanged fields and recording modification timestamps.
+
+### Fixed
+- **Reliable Studio Copy Controls:** Unified clipboard handling across **Video Creation Studio** so copying learned rules, revision patch prompts, job output paths, and theme color swatches works reliably inside embedded sidebar views and standalone browsers, with selectable fallback text if clipboard access is blocked.
+
 ## [3.1.1] - 2026-12-25
 
 ### Changed

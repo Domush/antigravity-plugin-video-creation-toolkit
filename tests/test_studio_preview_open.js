@@ -180,8 +180,9 @@ test("jobs-view.js - switches watched render, switches back to latest, and dispo
   for (const [id, cls] of [["monitor-actions", "monitor-head-actions"], ["monitor-placeholder", "monitor-empty"], ["monitor-toolbar", "monitor-toolbar hidden"], ["monitor-path-bar", "monitor-path-bar hidden"]]) addNode(mon, "div", id, cls);
   addNode(mon, "button", "monitor-ab-btn", "btn hidden");
   for (const [tag, id] of [["span", "jobs-count-pill"], ["span", "jobs-smoke-pill"], ["div", "jobs-container"], ["div", "review-notes-list"]]) addNode(doc.body, tag, id);
-  vm.runInContext(fs.readFileSync(path.join(REPO_ROOT, "sidecars", "studio", "monitor-view.js"), "utf8"), sandbox);
-  vm.runInContext(fs.readFileSync(path.join(REPO_ROOT, "sidecars", "studio", "jobs-view.js"), "utf8"), sandbox);
+  for (const script of ["clipboard.js", "monitor-view.js", "jobs-view.js"]) {
+    vm.runInContext(fs.readFileSync(path.join(REPO_ROOT, "sidecars", "studio", script), "utf8"), sandbox, { filename: script });
+  }
 
   const releasedEls = [];
   const deps = {
@@ -220,7 +221,7 @@ test("jobs-view.js - switches watched render, switches back to latest, and dispo
 
 test("media-loader.js - releaseMediaSource aborts in-flight fetch & revokes blob URL, bindMediaSource calls load()", async () => {
   const { doc, sandbox, createdUrls, revokedUrls } = createDomSandbox({ blobMode: true });
-  vm.runInContext(fs.readFileSync(path.join(REPO_ROOT, "sidecars", "studio", "media-loader.js"), "utf8"), sandbox);
+  vm.runInContext(fs.readFileSync(path.join(REPO_ROOT, "sidecars", "studio", "media-loader.js"), "utf8"), sandbox, { filename: "media-loader.js" });
   const { createMediaLoader } = sandbox.window.VctStudioMediaLoader;
 
   const directEl = doc.createElement("video");

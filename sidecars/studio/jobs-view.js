@@ -16,31 +16,11 @@
   function isPlayableJob(job) { return Boolean(job && job.outputMediaUrl && (job.outputIsVideo || isGifJob(job))); }
   function isLatestEligibleJob(job) { return Boolean(isPlayableJob(job) && job.status === "ok"); }
 
-  async function copyText(text) {
-    if (!text) return false;
-    if (navigator.clipboard?.writeText) {
-      try { await navigator.clipboard.writeText(text); return true; } catch { /* fallback */ }
-    }
-    const ta = document.createElement("textarea");
-    ta.className = "sr-only-copy-ta";
-    ta.value = text;
-    ta.setAttribute("readonly", "");
-    document.body.appendChild(ta);
-    ta.select();
-    let ok = false;
-    try { ok = document.execCommand("copy"); } catch { ok = false; } finally { document.body.removeChild(ta); }
-    return ok;
-  }
-
   function createCopyBtn(el, textToCopy, label = "Copy") {
-    const btn = el("button", "btn btn-ghost btn-xs", label);
-    btn.type = "button";
-    btn.title = `Copy: ${textToCopy}`;
-    btn.addEventListener("click", async () => {
-      btn.textContent = (await copyText(textToCopy)) ? "Copied" : "Failed";
-      setTimeout(() => { btn.textContent = label; }, 1400);
-    });
-    return btn;
+    if (!window.VctStudioClipboard || typeof window.VctStudioClipboard.createCopyBtn !== "function") {
+      throw new Error("VctStudioClipboard must be loaded before jobs-view.js");
+    }
+    return window.VctStudioClipboard.createCopyBtn(el, textToCopy, label);
   }
 
   function createOpenBtn(el, targetPath, deps) {

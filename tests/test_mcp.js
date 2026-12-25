@@ -71,6 +71,7 @@ test("MCP Server - JSON-RPC handshake, tools/list, and core vct_* tool calls", a
       "resolve_profile"
     ]);
     const learnTool = listRes.result.tools.find((t) => t.name === "vct_learn");
+    assert.deepEqual(learnTool.inputSchema.properties.action.enum, ["add", "list", "update", "remove"]);
     assert.deepEqual(learnTool.inputSchema.properties.scope.enum, ["project", "series", "global", "all"]);
 
     const brandTool = listRes.result.tools.find((t) => t.name === "vct_brand");

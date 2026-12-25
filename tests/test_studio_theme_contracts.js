@@ -24,7 +24,19 @@ function makeMiniDom() {
       el.removedAttrs = [];
       el.pause = () => { el.pauseCalls += 1; };
       el.load = () => { el.loadCalls += 1; };
-      el.removeAttribute = (k) => { el.removedAttrs.push(k); if (k === "src") el.src = ""; };
+      const origRemoveAttr = el.removeAttribute;
+      el.removeAttribute = (k) => { el.removedAttrs.push(k); origRemoveAttr(k); };
+      el._asyncListeners = new Map();
+      const origAddListener = el.addEventListener;
+      el.addEventListener = (type, fn) => {
+        if (!el._asyncListeners.has(type)) el._asyncListeners.set(type, []);
+        el._asyncListeners.get(type).push(fn);
+        origAddListener(type, fn);
+      };
+      el.triggerAsync = async (type) => {
+        const evt = { type, target: el, currentTarget: el };
+        for (const fn of el._asyncListeners.get(type) || []) await fn.call(el, evt);
+      };
       el.getBoundingClientRect = () => ({ left: 0, width: 100 });
       return el;
     },
@@ -36,7 +48,7 @@ function makeMiniDom() {
   return doc;
 }
 
-test("brand-preview.js & brand-theme-panel.js - fail-fast deps and contrast ink calculation", () => {
+test("brand-preview.js & brand-theme-panel.js - fail-fast deps and contrast ink calculation", async () => {
   const mkSandbox = () => {
     const doc = makeMiniDom();
     const s = { window: null, document: doc, URL, Date, Promise, Map, Set, Array, Object, String, Number, Boolean, Math, JSON, RegExp, Error, navigator: {} };
@@ -54,6 +66,7 @@ test("brand-preview.js & brand-theme-panel.js - fail-fast deps and contrast ink 
   // Accurate --pv-accent-fg across light & dark video themes + sanitizer guards
   const pvEnv = mkSandbox();
   run(pvEnv.s, "theme-sync.js");
+  run(pvEnv.s, "clipboard.js");
   run(pvEnv.s, "brand-preview.js");
   const darkThemeCard = pvEnv.s.VctBrandPreview.renderIntersectionPreview({
     name: "Dark Accent", theme: { colors: { background: "#0f1116", accent: "#2DD4BF", text: "#f9fafb" } }
@@ -106,6 +119,7 @@ test("brand-preview.js & brand-theme-panel.js - fail-fast deps and contrast ink 
   // Light theme card omitting colors.muted sets --tc-muted: #475569 (>= 4.5:1 contrast)
   const lightPanelEnv = mkSandbox();
   run(lightPanelEnv.s, "theme-sync.js");
+  run(lightPanelEnv.s, "clipboard.js");
   run(lightPanelEnv.s, "brand-preview.js");
   run(lightPanelEnv.s, "brand-theme-panel.js");
   const lightBg = "#ffffff";
@@ -165,6 +179,37 @@ test("brand-preview.js & brand-theme-panel.js - fail-fast deps and contrast ink 
   assert.notEqual(wfBlockMatch, null, "Expected .wf-thumb-box rule in brand-styles.css");
   assert.equal(wfBlockMatch[1].includes("flex-shrink: 0;"), true);
   assert.equal(wfBlockMatch[1].includes("width: min(100%, calc(50px * var(--wf-ratio, 16 / 9)));"), true);
+
+  // brand-preview.js swatch copy requires VctStudioClipboard (fail-fast throw when missing)
+  const noClipEnv = mkSandbox();
+  run(noClipEnv.s, "theme-sync.js");
+  run(noClipEnv.s, "brand-preview.js");
+  const noClipCard = noClipEnv.s.VctBrandPreview.renderIntersectionPreview({
+    name: "No Clipboard", theme: { colors: { background: "#0f1116", accent: "#2DD4BF", text: "#f9fafb" } }
+  });
+  const noClipSwatch = noClipCard.findAll((n) => n.classList.contains("ix-swatch-btn"))[0];
+  await assert.rejects(
+    () => noClipSwatch.triggerAsync("click"),
+    /VctStudioClipboard must be loaded before brand-preview\.js/
+  );
+
+  // With VctStudioClipboard present, swatch click reports copied / failed status
+  const clipStatuses = [];
+  let copyOutcome = true;
+  const clipEnv = mkSandbox();
+  run(clipEnv.s, "theme-sync.js");
+  clipEnv.s.VctStudioClipboard = { async copyText() { return copyOutcome; } };
+  run(clipEnv.s, "brand-preview.js");
+  const clipCard = clipEnv.s.VctBrandPreview.renderIntersectionPreview(
+    { name: "With Clipboard", theme: { colors: { accent: "#2DD4BF" } } },
+    { setStatusText: (m) => clipStatuses.push(m) }
+  );
+  const clipSwatch = clipCard.findAll((n) => n.classList.contains("ix-swatch-btn"))[0];
+  await clipSwatch.triggerAsync("click");
+  assert.equal(clipStatuses.at(-1), "Copied accent #2DD4BF");
+  copyOutcome = false;
+  await clipSwatch.triggerAsync("click");
+  assert.equal(clipStatuses.at(-1), "Copy failed for accent #2DD4BF");
 });
 
 test("script-view.js - waveform SVG includes <title> and removed segment audioUrl disposes Audio", () => {

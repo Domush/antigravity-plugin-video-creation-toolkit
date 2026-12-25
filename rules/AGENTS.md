@@ -25,7 +25,7 @@ When `video-creation-toolkit` is active, honor **user direction first**: any aud
    - Validate new motion templates, 3D scenes, or complex compositions with a short slice (`vct_render` with `previewSeconds: 7–10`) before full-duration rendering.
 
 6. **Timestamped Feedback & Rule Persistence:**
-   - On timestamped revision notes (for example, `"at 0:23 center text"`), patch only the affected shot(s) or script segments (`vct_script(action: "patch_segment")` + `vct_voiceover(action: "synthesize_segment")`) and save a dated editing rule via `vct_learn(action: "add", scope: "series" | "project" | "global", category: "...", timestamp: "...", rule: "...")` (rules merge `Global → Workspace → Parent Series → Series`).
+   - On timestamped revision notes (for example, `"at 0:23 center text"`), patch only the affected shot(s) or script segments (`vct_script(action: "patch_segment")` + `vct_voiceover(action: "synthesize_segment")`) and save, update, or remove dated editing rules via `vct_learn(action: "add" | "update" | "remove" | "list", scope: "series" | "project" | "global", category: "...", timestamp: "...", rule: "...")` (rules merge `Global → Workspace → Parent Series → Series`).
 
 ## Tool Execution Hygiene
 

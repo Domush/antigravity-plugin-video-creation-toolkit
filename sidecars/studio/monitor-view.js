@@ -10,6 +10,7 @@
   let pinnedNotes = [];
   let ctxDeps = null;
   let ctxCallbacks = null;
+  let copyPromptResetTimer = null;
 
   function formatTimecode(sec, fps = 30) {
     const clean = Math.max(0, Number(sec) || 0);
@@ -34,20 +35,11 @@
     return parts.join(" · ");
   }
 
-  async function copyText(text) {
-    if (!text) return false;
-    if (navigator.clipboard?.writeText) {
-      try { await navigator.clipboard.writeText(text); return true; } catch { /* fallback */ }
+  function copyText(text) {
+    if (!window.VctStudioClipboard || typeof window.VctStudioClipboard.copyText !== "function") {
+      throw new Error("VctStudioClipboard must be loaded before monitor-view.js");
     }
-    const ta = document.createElement("textarea");
-    ta.value = text;
-    ta.setAttribute("readonly", "");
-    ta.className = "sr-only-copy-ta";
-    document.body.appendChild(ta);
-    ta.select();
-    let ok = false;
-    try { ok = document.execCommand("copy"); } catch { ok = false; } finally { document.body.removeChild(ta); }
-    return ok;
+    return window.VctStudioClipboard.copyText(text);
   }
 
   function renderSafeZoneSvg() {
@@ -314,8 +306,13 @@
       const prompt = pinnedNotes.map((n) => `- at ${n.timecode} [${n.category}]: ${n.text}`).join("\n");
       const ok = await copyText(`Apply these timestamped revisions:\n${prompt}`);
       const btn = e.currentTarget;
+      if (copyPromptResetTimer !== null) clearTimeout(copyPromptResetTimer);
       btn.textContent = ok ? "Copied Prompt" : "Copy Failed";
-      setTimeout(() => { btn.textContent = "Copy Patch Prompt"; }, 1500);
+      copyPromptResetTimer = setTimeout(() => {
+        copyPromptResetTimer = null;
+        if (btn.isConnected === false) return;
+        btn.textContent = "Copy Patch Prompt";
+      }, 1500);
     });
     document.addEventListener("keydown", (e) => {
       if (!activeVideoEl) return;

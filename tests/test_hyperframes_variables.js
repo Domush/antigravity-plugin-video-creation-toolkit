@@ -167,6 +167,7 @@ test("theme-css-guard - assertSafeFontFaceCss, CSS Color Level 4 names, and reso
   fs.writeFileSync(insideFile, "ok", "utf8");
   const escapeLink = path.join(ws, "escape-dir");
   const targetLink = path.join(ws, "link-to-real.txt");
+  const symlinkSkips = [];
   let symlinksCreated = false;
   try {
     fs.symlinkSync(sibling, escapeLink, process.platform === "win32" ? "junction" : "dir");
@@ -176,6 +177,8 @@ test("theme-css-guard - assertSafeFontFaceCss, CSS Color Level 4 names, and reso
   }
   if (symlinksCreated) {
     assert.throws(() => resolveRealContainedPath(ws, path.join(escapeLink, "secret.txt")), Error);
+  } else {
+    symlinkSkips.push("directory symlink/junction");
   }
   let fileLinkCreated = false;
   try {
@@ -189,6 +192,11 @@ test("theme-css-guard - assertSafeFontFaceCss, CSS Color Level 4 names, and reso
       () => resolveRealContainedPath(ws, targetLink, { rejectSymlinkTarget: true, label: "symlink target" }),
       /symlink/i
     );
+  } else {
+    symlinkSkips.push("file symlink");
+  }
+  if (symlinkSkips.length > 0) {
+    t.skip(`Symlink creation not permitted (EPERM/EACCES): ${symlinkSkips.join(", ")}`);
   }
 });
 

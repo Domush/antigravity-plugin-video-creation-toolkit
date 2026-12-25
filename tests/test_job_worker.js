@@ -160,9 +160,10 @@ test("job-worker & vct_status - detached worker executes tool without duplicate 
       () => tools.vct_status({ action: "get" }),
       (err) => err instanceof TypeError && /requires a positive integer jobId/.test(err.message)
     );
+    const missingJobId = enqueued.jobId + 10000;
     await assert.rejects(
-      () => tools.vct_status({ action: "get", jobId: 999999 }),
-      (err) => err instanceof Error && /Job #999999 not found/.test(err.message)
+      () => tools.vct_status({ action: "get", jobId: missingJobId }),
+      (err) => err instanceof Error && new RegExp(`Job #${missingJobId} not found`).test(err.message)
     );
 
     // 2d. readExistingManifest propagates malformed JSON instead of returning null

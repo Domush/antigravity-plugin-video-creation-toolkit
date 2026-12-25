@@ -12,6 +12,8 @@ import { startStudioServer } from "../sidecars/studio/server.mjs";
 import { REPO_ROOT, createStubDoctorReport, flushAsync, makeDeferred, makeIsolatedEnv } from "./helpers/studio_test_helpers.js";
 import { createStudioHarness } from "./helpers/studio_dom_harness.js";
 
+const PKG_VERSION = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+
 function startStandalone(opts = {}) {
   return startStudioServer({
     port: 0,
@@ -353,20 +355,20 @@ test("VctStudioApp - handleWorkspaceChange([]) clears activeWorkspaceUri and HTT
   const doctorBtn = doc.getElementById("doctor-btn");
 
   try {
-    pendingFetches.shift().resolve({ ok: true, status: 200, async json() { return { version: "0.2.0", workspaceMissing: true, workspace: { path: null } }; } });
+    pendingFetches.shift().resolve({ ok: true, status: 200, async json() { return { version: PKG_VERSION, workspaceMissing: true, workspace: { path: null } }; } });
     await flushAsync();
 
     triggerWorkspaceChange(["/ws/alpha"]);
     assert.equal(pendingFetches.length, 1);
     assert.match(pendingFetches[0].url, /workspace=%2Fws%2Falpha/);
-    pendingFetches.shift().resolve({ ok: true, status: 200, async json() { return { version: "0.2.0", workspaceMissing: false, workspace: { path: "/ws/alpha", activeEngine: "remotion" } }; } });
+    pendingFetches.shift().resolve({ ok: true, status: 200, async json() { return { version: PKG_VERSION, workspaceMissing: false, workspace: { path: "/ws/alpha", activeEngine: "remotion" } }; } });
     await flushAsync();
     assert.equal(doc.getElementById("workspace-label").textContent, "alpha");
 
     triggerWorkspaceChange([]);
     assert.equal(pendingFetches.length, 1);
     assert.equal(pendingFetches[0].url.includes("workspace="), false);
-    pendingFetches.shift().resolve({ ok: true, status: 200, async json() { return { version: "0.2.0", workspaceMissing: true, workspace: { path: null } }; } });
+    pendingFetches.shift().resolve({ ok: true, status: 200, async json() { return { version: PKG_VERSION, workspaceMissing: true, workspace: { path: null } }; } });
     await flushAsync();
     assert.equal(doc.getElementById("workspace-label").textContent, "Waiting for workspace...");
     assert.equal(doc.getElementById("engine-badge").textContent, "Engine: --");
