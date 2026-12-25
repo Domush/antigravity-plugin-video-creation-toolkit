@@ -6,26 +6,48 @@
     { id: "passthrough", label: "Keep exact" }
   ];
 
-  function hexLuminance(hex) {
-    const m = /^#([0-9a-f]{6})/i.exec(String(hex || "").trim());
-    if (!m) return 0.2;
-    const n = parseInt(m[1], 16);
-    const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => v / 255);
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  function getThemePolarity(rawBg) {
+    const themeSync = window.VctThemeSync;
+    if (typeof themeSync?.parseCssColor !== "function" || typeof themeSync?.relativeLuminance !== "function") {
+      throw new Error("VctThemeSync must be loaded before brand-theme-panel.js");
+    }
+    const rgb = themeSync.parseCssColor(rawBg || "#101318");
+    return rgb && themeSync.relativeLuminance(rgb) >= 0.45 ? "light" : "dark";
   }
 
-  const SAFE_COLOR_RE = /^(?:#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|(?:rgba?|hsla?)\(\s*[\d.\s,%+\/-]+\s*\))$/;
-  const SAFE_RADIUS_RE = /^(?:0|\d+(?:\.\d+)?(?:px|rem|em|%))(?:\s+(?:0|\d+(?:\.\d+)?(?:px|rem|em|%))){0,3}$/i;
-
   function safeColor(val, fallback) {
-    const clean = typeof val === "string" ? val.trim() : "";
-    return SAFE_COLOR_RE.test(clean) ? clean : fallback;
+    if (typeof window.VctBrandPreview?.safeColor !== "function") {
+      throw new Error("VctBrandPreview.safeColor must be loaded before brand-theme-panel.js");
+    }
+    return window.VctBrandPreview.safeColor(val, fallback);
   }
 
   function safeRadius(val, fallback) {
-    if (window.VctBrandPreview?.safeRadius) return window.VctBrandPreview.safeRadius(val, fallback);
-    const clean = typeof val === "string" ? val.trim() : "";
-    return SAFE_RADIUS_RE.test(clean) ? clean : fallback;
+    if (typeof window.VctBrandPreview?.safeRadius !== "function") {
+      throw new Error("VctBrandPreview.safeRadius must be loaded before brand-theme-panel.js");
+    }
+    return window.VctBrandPreview.safeRadius(val, fallback);
+  }
+
+  function formatFontFamilyCss(family, fallback) {
+    if (typeof window.VctBrandPreview?.formatFontFamilyCss !== "function") {
+      throw new Error("VctBrandPreview.formatFontFamilyCss must be loaded before brand-theme-panel.js");
+    }
+    return window.VctBrandPreview.formatFontFamilyCss(family, fallback);
+  }
+
+  function computeContrastInkHex(bgColor, backdropColor) {
+    if (typeof window.VctBrandPreview?.computeContrastInkHex !== "function") {
+      throw new Error("VctBrandPreview.computeContrastInkHex must be loaded before brand-theme-panel.js");
+    }
+    return window.VctBrandPreview.computeContrastInkHex(bgColor, backdropColor);
+  }
+
+  function computeMutedFallbackHex(surfaceColor, backdropColor) {
+    if (typeof window.VctBrandPreview?.computeMutedFallbackHex !== "function") {
+      throw new Error("VctBrandPreview.computeMutedFallbackHex must be loaded before brand-theme-panel.js");
+    }
+    return window.VctBrandPreview.computeMutedFallbackHex(surfaceColor, backdropColor);
   }
 
   function diffTokenDraft(origTheme, nextTokens) {
@@ -57,17 +79,20 @@
   function applyCardThemeVars(node, theme) {
     const c = theme?.colors || {};
     const f = theme?.fonts || {};
-    const fmtFont = window.VctBrandPreview?.formatFontFamilyCss || ((x, fb) => fb);
-    node.style.setProperty("--tc-bg", safeColor(c.background, "#101318"));
-    node.style.setProperty("--tc-surface", safeColor(c.surface, "#1A1F28"));
-    node.style.setProperty("--tc-primary", safeColor(c.primary, "#E5E7EB"));
-    node.style.setProperty("--tc-accent", safeColor(c.accent, "#2DD4BF"));
+    const tcBg = safeColor(c.background, "#101318");
+    const tcSurface = safeColor(c.surface, "#1A1F28");
+    const tcAccent = safeColor(c.accent, "#2DD4BF");
+    const tcMuted = safeColor(c.muted, "") || computeMutedFallbackHex(tcSurface, tcBg);
+    node.style.setProperty("--tc-bg", tcBg);
+    node.style.setProperty("--tc-surface", tcSurface);
+    node.style.setProperty("--tc-accent", tcAccent);
+    node.style.setProperty("--tc-accent-fg", computeContrastInkHex(tcAccent, tcBg));
     node.style.setProperty("--tc-text", safeColor(c.text, "#F9FAFB"));
-    node.style.setProperty("--tc-muted", safeColor(c.muted, "#94A3B8"));
+    node.style.setProperty("--tc-muted", tcMuted);
     node.style.setProperty("--tc-border", safeColor(c.border, "#2B3240"));
     node.style.setProperty("--tc-radius", safeRadius(theme?.borders?.radius, "6px"));
-    node.style.setProperty("--tc-font-h", fmtFont(f.heading, "var(--font-sans)"));
-    node.style.setProperty("--tc-font-b", fmtFont(f.body, "var(--font-sans)"));
+    node.style.setProperty("--tc-font-h", formatFontFamilyCss(f.heading, "var(--vct-font-sans)"));
+    node.style.setProperty("--tc-font-b", formatFontFamilyCss(f.body, "var(--vct-font-sans)"));
   }
 
   function normalizeHexForPicker(raw) {
@@ -84,7 +109,7 @@
     const preview = el("div", "tc-preview");
     applyCardThemeVars(preview, theme);
 
-    const polarity = hexLuminance(theme?.colors?.background) >= 0.45 ? "light" : "dark";
+    const polarity = getThemePolarity(theme?.colors?.background);
     const miniHead = el("div", "axis-card-head");
     miniHead.append(
       el("span", "tc-mini-title", theme?.name || theme?.id || "Theme"),

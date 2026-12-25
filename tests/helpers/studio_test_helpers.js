@@ -1,6 +1,38 @@
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 export const REPO_ROOT = path.resolve(import.meta.dirname, "..", "..");
+
+export const MIN_PNG = Buffer.from(
+  "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c63000100000500010d0a2db40000000049454e44ae426082",
+  "hex"
+);
+
+export const STUDIO_FILES_TO_CHECK = [
+  ["lib", "studio-media.js"], ["lib", "studio-script.js"], ["lib", "studio-state.js"],
+  ["lib", "studio-brand-actions.js"], ["lib", "studio-events.js"],
+  ["sidecars", "studio", "server.mjs"], ["sidecars", "studio", "handlers.mjs"],
+  ["sidecars", "studio", "index.html"], ["sidecars", "studio", "styles.css"], ["sidecars", "studio", "theme-sync.js"],
+  ["sidecars", "studio", "brand-styles.css"], ["sidecars", "studio", "brand-preview.js"],
+  ["sidecars", "studio", "brand-theme-panel.js"], ["sidecars", "studio", "brand-editorial-panel.js"],
+  ["sidecars", "studio", "brand-configurator.js"], ["sidecars", "studio", "media-loader.js"],
+  ["sidecars", "studio", "preview-css-lexer.js"], ["sidecars", "studio", "preview-css-adapter.js"], ["sidecars", "studio", "media-preview-sanitizer.js"],
+  ["sidecars", "studio", "media-review-view.js"], ["sidecars", "studio", "monitor-view.js"],
+  ["sidecars", "studio", "lightbox.js"], ["sidecars", "studio", "sections.js"],
+  ["sidecars", "studio", "overview-view.js"], ["sidecars", "studio", "jobs-view.js"],
+  ["sidecars", "studio", "script-view.js"], ["sidecars", "studio", "app.js"]
+];
+
+export const STUDIO_STATIC_ROUTES = [
+  ["/styles.css", "text/css"], ["/brand-styles.css", "text/css"], ["/theme-sync.js", "application/javascript"],
+  ["/preview-css-lexer.js", "application/javascript"], ["/preview-css-adapter.js", "application/javascript"], ["/media-preview-sanitizer.js", "application/javascript"],
+  ["/brand-preview.js", "application/javascript"], ["/brand-theme-panel.js", "application/javascript"],
+  ["/brand-editorial-panel.js", "application/javascript"], ["/brand-configurator.js", "application/javascript"],
+  ["/overview-view.js", "application/javascript"], ["/jobs-view.js", "application/javascript"],
+  ["/script-view.js", "application/javascript"], ["/app.js", "application/javascript"],
+  ["/icon.svg", "image/svg+xml"], ["/preload.js", "application/javascript"]
+];
 
 export function makeIsolatedEnv(tmpRoot) {
   return {
@@ -40,10 +72,101 @@ export function createStubDoctorReport({ ffmpegOk = true, blenderOk = false } = 
 }
 
 export function makeMinimalPngBuffer() {
-  return Buffer.from(
-    "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c63000100000500010d0a2db40000000049454e44ae426082",
-    "hex"
-  );
+  return Buffer.from(MIN_PNG);
+}
+
+export function seedStudioStateFixtures({ vp, vctDir, workspace, tmpRoot, store }) {
+  for (const sub of ["storyboard_stills", "qa_frames", "qa", "renders"]) {
+    fs.mkdirSync(path.join(vp.videoDir, sub), { recursive: true });
+  }
+  fs.mkdirSync(path.join(vctDir, "beat_sync"), { recursive: true });
+  fs.mkdirSync(path.join(workspace, "renders"), { recursive: true });
+  fs.writeFileSync(vp.storyboardPath, JSON.stringify({
+    updatedAt: "2026-12-05T10:00:00.000Z", totalDurationSec: 8,
+    shots: [
+      { index: 1, title: "Hook", durationSec: 3, kind: "talking-head", notes: "Tight crop" },
+      { index: "[1(a+)+", title: "Metachar", durationSec: 5, kind: "screen-share", notes: "Safe regex" }
+    ]
+  }), "utf8");
+  fs.writeFileSync(path.join(vp.videoDir, "storyboard_stills", "shot_1.png"), MIN_PNG);
+  fs.writeFileSync(path.join(vp.videoDir, "storyboard_contact_sheet.png"), MIN_PNG);
+  fs.writeFileSync(path.join(vctDir, "beat_sync", "intro_beat_sync.json"),
+    JSON.stringify({ inputPath: "intro.wav", bpm: 124, beatCount: 32, onsetCount: 48, durationSec: 15.5, fps: 60 }), "utf8");
+  fs.writeFileSync(path.join(vp.qaFramesDir, "qa_frame_1.png"), MIN_PNG);
+  fs.writeFileSync(path.join(vp.videoDir, "qa", "summary.json"), JSON.stringify({ passed: true, notes: "Clean mix" }), "utf8");
+  fs.writeFileSync(path.join(vp.rendersDir, "main_smoke.mp4"), "mp4-ok", "utf8");
+  fs.writeFileSync(path.join(workspace, "renders", "outside_vct.mp4"), "mp4-outside-vct", "utf8");
+  const externalRenderPath = path.join(tmpRoot, "external_render.mp4");
+  fs.writeFileSync(externalRenderPath, "mp4-external", "utf8");
+  const smokeRel = `${vp.relativeVideoDir}/renders/main_smoke.mp4`;
+  const missingRel = `${vp.relativeVideoDir}/renders/missing_smoke.mp4`;
+  for (const job of [
+    { tool: "vct_render", engine: "hyperframes", status: "ok", outputPath: smokeRel, durationMs: 1420, metadata: { isSmokeTest: true, previewSeconds: 7, resolution: "1920x1080", fps: 60 } },
+    { tool: "vct_render", engine: "ffmpeg", status: "error", outputPath: missingRel, durationMs: 210, metadata: { isSmokeTest: true, previewSeconds: 2, error: "ffmpeg exited with code 1" } },
+    { tool: "vct_render", engine: "ffmpeg", status: "ok", outputPath: "renders/outside_vct.mp4", durationMs: 900, metadata: { isSmokeTest: false } },
+    { tool: "vct_render", engine: "ffmpeg", status: "ok", outputPath: externalRenderPath, durationMs: 850, metadata: { isSmokeTest: false } },
+    { tool: "vct_qa", engine: "ffmpeg", status: "ok", inputPath: smokeRel, durationMs: 320, metadata: { warnings: [], audioVolume: { meanDb: -16.2, maxDb: -1.4 }, frameCount: 1 } }
+  ]) {
+    store.recordJob({ sessionId: "s1", worktree: workspace, ...job });
+  }
+  return { externalRenderPath, smokeRel, missingRel };
+}
+
+export function seedMediaSecurityFixtures({ workspace, vctDir, outsideDir, siblingVct }) {
+  fs.mkdirSync(path.join(vctDir, "storyboard_stills"), { recursive: true });
+  fs.mkdirSync(path.join(vctDir, "renders"), { recursive: true });
+  fs.mkdirSync(outsideDir, { recursive: true });
+  fs.mkdirSync(siblingVct, { recursive: true });
+  fs.mkdirSync(path.join(workspace, "renders"), { recursive: true });
+  const validPng = path.join(vctDir, "storyboard_stills", "shot_1.png");
+  const validWebp = path.join(vctDir, "qa_strip.webp");
+  const validMp4 = path.join(vctDir, "renders", "clip.mp4");
+  const validWebm = path.join(vctDir, "renders", "clip.webm");
+  const validMov = path.join(vctDir, "renders", "clip.mov");
+  const validGif = path.join(vctDir, "renders", "anim.gif");
+  const outsidePng = path.join(outsideDir, "secret.png");
+  const outsideMp4 = path.join(outsideDir, "secret.mp4");
+  const siblingPng = path.join(siblingVct, "sneaky.png");
+  const siblingMp4 = path.join(siblingVct, "sneaky.mp4");
+  const rootRenderMp4 = path.join(workspace, "renders", "final_out.mp4");
+  for (const imgPath of [validPng, validWebp, validGif, outsidePng, siblingPng]) fs.writeFileSync(imgPath, MIN_PNG);
+  for (const vidPath of [validMp4, validWebm, validMov, rootRenderMp4, outsideMp4, siblingMp4]) fs.writeFileSync(vidPath, "video-bytes", "utf8");
+  fs.writeFileSync(path.join(vctDir, "xss.svg"), "<svg></svg>", "utf8");
+  return { validPng, validMp4, outsidePng, outsideMp4, siblingPng, siblingMp4, rootRenderMp4 };
+}
+
+export function createSidecarTempWorkspace(prefix, workspaceDirName = "workspace") {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  return {
+    tmpRoot,
+    workspace: path.join(tmpRoot, workspaceDirName),
+    dbPath: path.join(tmpRoot, "vct.db"),
+    env: makeIsolatedEnv(tmpRoot)
+  };
+}
+
+export function captureEnv(keys) {
+  return Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+}
+
+export function restoreEnv(savedEnv) {
+  for (const [k, value] of Object.entries(savedEnv)) {
+    if (value === undefined) delete process.env[k];
+    else process.env[k] = value;
+  }
+}
+
+export async function runTeardowns(steps) {
+  const errors = [];
+  for (const step of steps) {
+    try {
+      await step();
+    } catch (err) {
+      errors.push(err);
+    }
+  }
+  if (errors.length === 1) throw errors[0];
+  if (errors.length > 1) throw new AggregateError(errors, "One or more teardown steps failed");
 }
 
 export function makeDeferred() {

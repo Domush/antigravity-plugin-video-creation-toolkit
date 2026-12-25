@@ -2,6 +2,14 @@
 
 All notable changes to `antigravity-plugin-video-creation-toolkit` will be documented in this file.
 
+## [3.1.1] - 2026-12-25
+
+### Changed
+- **Adaptive Studio Theme Support:** **Video Creation Studio** automatically follows your Antigravity light, dark, and high-contrast theme settings with accessible text contrast and adaptive preview cards across all tabs and approval views.
+
+### Fixed
+- **Custom Brand Color Preservation on Profile Upgrades:** Automatic workspace profile upgrades preserve custom brand color tokens, fonts, safe zones, dimensions, and duration limits alongside standard palette colors so existing brand styles migrate intact.
+
 ## [3.1.0] - 2026-12-25
 
 ### Added

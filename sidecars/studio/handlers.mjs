@@ -66,8 +66,10 @@ export async function loadSidecarSdk(env = process.env) {
       if (sdk?.SidecarApp && sdk?.Response) {
         return { SidecarApp: sdk.SidecarApp, ResponseClass: sdk.Response };
       }
-    } catch {
-      // Try next sidecar_sdk candidate or fall back to standalone HTTP server
+    } catch (err) {
+      if (err?.code !== "ERR_MODULE_NOT_FOUND" && err?.code !== "MODULE_NOT_FOUND") {
+        console.warn(`Failed to load sidecar SDK candidate "${candidate}":`, err?.message || err);
+      }
     }
   }
   return { SidecarApp: null, ResponseClass: null };
@@ -75,9 +77,11 @@ export async function loadSidecarSdk(env = process.env) {
 
 function isExistingDirectory(dirPath) {
   try {
-    return fs.existsSync(dirPath) && fs.statSync(dirPath).isDirectory();
-  } catch {
-    return false;
+    return fs.statSync(dirPath).isDirectory();
+  } catch (err) {
+    if (err?.code === "ENOENT" || err?.code === "ENOTDIR") return false;
+    console.warn(`Directory check failed for "${dirPath}":`, err?.message || err);
+    throw err;
   }
 }
 
@@ -213,17 +217,13 @@ export function createStudioHandlers({
         const gs = typeof getGlobalStore === "function" ? getGlobalStore() : null;
         let summary = gs ? gs.getRuntimeCache(DOCTOR_CACHE_KEY) : null;
         let fullReport = fullReportCache.get("__global__") || null;
-        let configWarnings = [];
+        const cfg = loadConfig({ cwd: null, env, createGlobalIfMissing: false, allowMalformedConfig: true });
+        const configWarnings = cfg?._sources?.warnings || [];
         if (refresh && typeof doctorRunner === "function") {
-          const cfg = loadConfig({ cwd: null, env, createGlobalIfMissing: false, allowMalformedConfig: true });
-          configWarnings = cfg?._sources?.warnings || [];
           fullReport = await doctorRunner({ config: cfg, cwd: PLUGIN_ROOT, env });
           summary = summarizeDoctorReport(fullReport);
           if (gs) gs.setRuntimeCache(DOCTOR_CACHE_KEY, summary, { ttlMs: DOCTOR_CACHE_TTL_MS });
           setBoundedReportCache("__global__", fullReport);
-        } else {
-          const cfg = loadConfig({ cwd: null, env, createGlobalIfMissing: false, allowMalformedConfig: true });
-          configWarnings = cfg?._sources?.warnings || [];
         }
         return collectWaitingStudioState({
           summary,
@@ -282,7 +282,14 @@ export function createStudioHandlers({
       const targetVideoId = publicState.library?.targetVideoId || publicState.library?.activeVideoId || "default";
       const targetVideoPaths = resolveVideoPaths(workspaceRoot, targetSeriesId, targetVideoId);
       const masterWavPath = path.join(targetVideoPaths.voiceoverDir, "voiceover.wav");
-      const waveform = fs.existsSync(masterWavPath) ? extractWavWaveform(masterWavPath, { barCount: 84 }) : null;
+      let waveform = null;
+      try {
+        waveform = extractWavWaveform(masterWavPath, { barCount: 84 });
+      } catch (err) {
+        if (err?.code !== "ENOENT") {
+          throw err;
+        }
+      }
       return {
         ...publicState,
         voiceover: publicState.voiceover ? { ...publicState.voiceover, waveform } : publicState.voiceover,
@@ -412,6 +419,7 @@ export function createStudioHandlers({
     "/styles.css": { file: path.join(__dirname, "styles.css"), contentType: "text/css; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/brand-styles.css": { file: path.join(__dirname, "brand-styles.css"), contentType: "text/css; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/library-styles.css": { file: path.join(__dirname, "library-styles.css"), contentType: "text/css; charset=utf-8", headers: BASE_SECURITY_HEADERS },
+    "/theme-sync.js": { file: path.join(__dirname, "theme-sync.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/media-loader.js": { file: path.join(__dirname, "media-loader.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/sections.js": { file: path.join(__dirname, "sections.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/lightbox.js": { file: path.join(__dirname, "lightbox.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
@@ -423,6 +431,9 @@ export function createStudioHandlers({
     "/library-dialogs.js": { file: path.join(__dirname, "library-dialogs.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/library-switcher.js": { file: path.join(__dirname, "library-switcher.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/overview-view.js": { file: path.join(__dirname, "overview-view.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
+    "/preview-css-lexer.js": { file: path.join(__dirname, "preview-css-lexer.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
+    "/preview-css-adapter.js": { file: path.join(__dirname, "preview-css-adapter.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
+    "/media-preview-sanitizer.js": { file: path.join(__dirname, "media-preview-sanitizer.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/media-review-view.js": { file: path.join(__dirname, "media-review-view.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/monitor-view.js": { file: path.join(__dirname, "monitor-view.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/jobs-view.js": { file: path.join(__dirname, "jobs-view.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },

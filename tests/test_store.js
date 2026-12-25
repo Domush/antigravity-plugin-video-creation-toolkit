@@ -377,3 +377,100 @@ test("createReadOnlyStoreView - getStats().totalJobs === 0 parity and zero works
   assert.deepEqual(view.listJobs(), []);
   assert.equal(view.getJob(1), null);
 });
+
+test("loadProfileRecord - sub-ms mtimeMs Math.ceil avoids repeat writes and BEGIN IMMEDIATE guards concurrency", (t) => {
+  const ctx = createStoreEnv(t, "vct-store-conc-");
+  const store = ctx.openStore();
+  const key = normalizeWorktree(ctx.worktree);
+  const paths = resolveProfilePaths(ctx.worktree);
+  const baseProfile = resolveBundleProfile("creator", { name: "Base Disk Profile" });
+  saveProfileRecord(store.db, ctx.worktree, baseProfile, {
+    ensureProject: (wt, p) => store.upsertProject({ worktree: wt, profilePath: p })
+  });
+
+  const origRow = store.db.prepare("SELECT updated_at FROM profiles WHERE worktree = ?").get(key);
+  const baseMs = Date.parse(origRow.updated_at);
+  const subMs = baseMs + 0.6;
+  const subMsIso = new Date(Math.ceil(subMs)).toISOString();
+  const origFstatSync = fs.fstatSync;
+  const origExecDesc = Object.getOwnPropertyDescriptor(store.db, "exec");
+  const origExec = store.db.exec.bind(store.db);
+  const restoreExec = () => {
+    if (origExecDesc) Object.defineProperty(store.db, "exec", origExecDesc);
+    else delete store.db.exec;
+  };
+  const txLog = [];
+
+  // 1. Sub-millisecond mtimeMs > dbMs syncs once with Math.ceil(mtimeMs), then returns sqlite without a write.
+  try {
+    fs.fstatSync = (...args) => {
+      const stat = origFstatSync.apply(fs, args);
+      return Object.assign(Object.create(Object.getPrototypeOf(stat)), stat, { mtimeMs: subMs });
+    };
+    store.db.exec = (sql) => { txLog.push(sql); return origExec(sql); };
+    const first = loadProfileRecord(store.db, ctx.worktree);
+    assert.equal(first.source, "workspace-file");
+    assert.equal(first.updatedAt, subMsIso);
+    assert.deepEqual(txLog, ["BEGIN IMMEDIATE;", "COMMIT;"]);
+
+    txLog.length = 0;
+    const second = loadProfileRecord(store.db, ctx.worktree);
+    assert.equal(second.source, "sqlite");
+    assert.equal(second.updatedAt, subMsIso);
+    assert.deepEqual(txLog, []);
+  } finally {
+    fs.fstatSync = origFstatSync;
+    restoreExec();
+  }
+
+  // 2. Concurrent newer DB row arriving before BEGIN IMMEDIATE is preserved (no overwrite).
+  const futureDate = new Date(Math.ceil(subMs) + 5000);
+  fs.utimesSync(paths.profilePath, futureDate, futureDate);
+  const newerProfile = resolveBundleProfile("creator", { name: "Concurrent Newer Profile" });
+  const newerIso = new Date(futureDate.getTime() + 15000).toISOString();
+  let injected = false;
+  try {
+    store.db.exec = (sql) => {
+      const res = origExec(sql);
+      if (sql === "BEGIN IMMEDIATE;" && !injected) {
+        injected = true;
+        store.db.prepare("UPDATE profiles SET profile_json = ?, updated_at = ? WHERE worktree = ?").run(
+          JSON.stringify(newerProfile, null, 2), newerIso, key
+        );
+      }
+      return res;
+    };
+    const loaded = loadProfileRecord(store.db, ctx.worktree);
+    assert.equal(loaded.source, "sqlite");
+    assert.equal(loaded.profile.name, "Concurrent Newer Profile");
+    assert.equal(loaded.updatedAt, newerIso);
+  } finally {
+    restoreExec();
+  }
+  const keptRow = store.db.prepare("SELECT profile_json, updated_at FROM profiles WHERE worktree = ?").get(key);
+  assert.equal(JSON.parse(keptRow.profile_json).name, "Concurrent Newer Profile");
+  assert.equal(keptRow.updated_at, newerIso);
+
+  // 3. Concurrent deleted DB row inside BEGIN IMMEDIATE is not resurrected.
+  const newerDisk = new Date(Date.parse(newerIso) + 5000);
+  fs.utimesSync(paths.profilePath, newerDisk, newerDisk);
+  let deleted = false;
+  try {
+    store.db.exec = (sql) => {
+      const res = origExec(sql);
+      if (sql === "BEGIN IMMEDIATE;" && !deleted) {
+        deleted = true;
+        store.db.prepare("DELETE FROM profiles WHERE worktree = ?").run(key);
+      }
+      return res;
+    };
+    const loaded = loadProfileRecord(store.db, ctx.worktree);
+    assert.equal(loaded.source, "workspace-file");
+    assert.deepEqual(loaded.sourceVideos, []);
+    assert.equal(loaded.updatedAt, new Date(Math.ceil(fs.statSync(paths.profilePath).mtimeMs)).toISOString());
+  } finally {
+    restoreExec();
+  }
+  assert.equal(store.db.prepare("SELECT * FROM profiles WHERE worktree = ?").get(key), undefined);
+  assert.equal(Object.hasOwn(store.db, "exec"), false);
+});

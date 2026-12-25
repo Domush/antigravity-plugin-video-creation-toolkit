@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
-import os from "node:os";
 import path from "node:path";
 import { DOCTOR_CACHE_KEY, DOCTOR_CACHE_TTL_MS, summarizeDoctorReport } from "../lib/doctor.js";
 import { resolveVideoPaths } from "../lib/library-paths.js";
@@ -10,7 +9,12 @@ import { resolveBundleProfile } from "../lib/presets.js";
 import { VctStore } from "../lib/store.js";
 import { MediaSecurityError, collectStudioState, parseByteRangeHeader, resolveSafeMediaFile } from "../lib/studio-state.js";
 import { startStudioServer } from "../sidecars/studio/server.mjs";
-import { REPO_ROOT, createStubDoctorReport, makeIsolatedEnv, makeMinimalPngBuffer } from "./helpers/studio_test_helpers.js";
+import {
+  REPO_ROOT, STUDIO_FILES_TO_CHECK, STUDIO_STATIC_ROUTES,
+  captureEnv, createSidecarTempWorkspace, createStubDoctorReport,
+  makeMinimalPngBuffer, restoreEnv, runTeardowns,
+  seedMediaSecurityFixtures, seedStudioStateFixtures
+} from "./helpers/studio_test_helpers.js";
 
 test("sidecar manifest, static UI assets, line limits, and zero-innerHTML/cssText checks", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "sidecars", "studio", "sidecar.json"), "utf8"));
@@ -20,19 +24,7 @@ test("sidecar manifest, static UI assets, line limits, and zero-innerHTML/cssTex
   assert.equal(manifest.ui_config?.views?.[0]?.entrypoint, "SIDECAR_UI_ENTRYPOINT_AUX_PANE");
   assert.equal(manifest.ui_config?.views?.[0]?.path, "/");
 
-  const filesToCheck = [
-    ["lib", "studio-media.js"], ["lib", "studio-script.js"], ["lib", "studio-state.js"],
-    ["lib", "studio-brand-actions.js"], ["lib", "studio-events.js"],
-    ["sidecars", "studio", "server.mjs"], ["sidecars", "studio", "handlers.mjs"],
-    ["sidecars", "studio", "index.html"], ["sidecars", "studio", "styles.css"],
-    ["sidecars", "studio", "brand-styles.css"], ["sidecars", "studio", "brand-preview.js"],
-    ["sidecars", "studio", "brand-theme-panel.js"], ["sidecars", "studio", "brand-editorial-panel.js"],
-    ["sidecars", "studio", "brand-configurator.js"], ["sidecars", "studio", "media-loader.js"],
-    ["sidecars", "studio", "media-review-view.js"], ["sidecars", "studio", "monitor-view.js"],
-    ["sidecars", "studio", "lightbox.js"], ["sidecars", "studio", "sections.js"],
-    ["sidecars", "studio", "overview-view.js"], ["sidecars", "studio", "jobs-view.js"],
-    ["sidecars", "studio", "script-view.js"], ["sidecars", "studio", "app.js"]
-  ].map((parts) => path.join(REPO_ROOT, ...parts));
+  const filesToCheck = STUDIO_FILES_TO_CHECK.map((parts) => path.join(REPO_ROOT, ...parts));
 
   for (const filePath of filesToCheck) {
     const content = fs.readFileSync(filePath, "utf8");
@@ -49,21 +41,12 @@ test("sidecar manifest, static UI assets, line limits, and zero-innerHTML/cssTex
 });
 
 test("collectStudioState - aggregates workspace state and escapes regex metacharacters in shot.index", async () => {
-  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-sidecar-state-"));
-  const workspace = path.join(tmpRoot, "project");
+  const { tmpRoot, workspace, dbPath, env } = createSidecarTempWorkspace("vct-sidecar-state-", "project");
   const vctDir = path.join(workspace, ".vct");
-  const dbPath = path.join(tmpRoot, "vct.db");
-  const env = makeIsolatedEnv(tmpRoot);
   let store = null;
 
   try {
     const vp = resolveVideoPaths(workspace);
-    for (const sub of ["storyboard_stills", "qa_frames", "qa", "renders"]) {
-      fs.mkdirSync(path.join(vp.videoDir, sub), { recursive: true });
-    }
-    fs.mkdirSync(path.join(vctDir, "beat_sync"), { recursive: true });
-    fs.mkdirSync(path.join(workspace, "renders"), { recursive: true });
-
     store = new VctStore({ cwd: workspace, dbPath, globalDbPath: env.VCT_GLOBAL_DB_PATH, env });
     const report = createStubDoctorReport({ ffmpegOk: true, blenderOk: false });
     store.setRuntimeCache(DOCTOR_CACHE_KEY, summarizeDoctorReport(report), { ttlMs: DOCTOR_CACHE_TTL_MS });
@@ -75,35 +58,7 @@ test("collectStudioState - aggregates workspace state and escapes regex metachar
     store.addLearnedRule({ scope: "project", worktree: workspace, category: "pacing", timestampRef: "0:23", ruleText: "Center title text at 0:23" });
     store.addLearnedRule({ scope: "global", worktree: workspace, category: "audio", ruleText: "Normalize dialogue to -16 LUFS" });
 
-    fs.writeFileSync(vp.storyboardPath, JSON.stringify({
-      updatedAt: "2026-12-05T10:00:00.000Z", totalDurationSec: 8,
-      shots: [
-        { index: 1, title: "Hook", durationSec: 3, kind: "talking-head", notes: "Tight crop" },
-        { index: "[1(a+)+", title: "Metachar", durationSec: 5, kind: "screen-share", notes: "Safe regex" }
-      ]
-    }), "utf8");
-    fs.writeFileSync(path.join(vp.videoDir, "storyboard_stills", "shot_1.png"), makeMinimalPngBuffer());
-    fs.writeFileSync(path.join(vp.videoDir, "storyboard_contact_sheet.png"), makeMinimalPngBuffer());
-    fs.writeFileSync(path.join(vctDir, "beat_sync", "intro_beat_sync.json"),
-      JSON.stringify({ inputPath: "intro.wav", bpm: 124, beatCount: 32, onsetCount: 48, durationSec: 15.5, fps: 60 }), "utf8");
-    fs.writeFileSync(path.join(vp.qaFramesDir, "qa_frame_1.png"), makeMinimalPngBuffer());
-    fs.writeFileSync(path.join(vp.videoDir, "qa", "summary.json"), JSON.stringify({ passed: true, notes: "Clean mix" }), "utf8");
-    fs.writeFileSync(path.join(vp.rendersDir, "main_smoke.mp4"), "mp4-ok", "utf8");
-    fs.writeFileSync(path.join(workspace, "renders", "outside_vct.mp4"), "mp4-outside-vct", "utf8");
-    const externalRenderPath = path.join(tmpRoot, "external_render.mp4");
-    fs.writeFileSync(externalRenderPath, "mp4-external", "utf8");
-
-    const smokeRel = `${vp.relativeVideoDir}/renders/main_smoke.mp4`;
-    const missingRel = `${vp.relativeVideoDir}/renders/missing_smoke.mp4`;
-    for (const job of [
-      { tool: "vct_render", engine: "hyperframes", status: "ok", outputPath: smokeRel, durationMs: 1420, metadata: { isSmokeTest: true, previewSeconds: 7, resolution: "1920x1080", fps: 60 } },
-      { tool: "vct_render", engine: "ffmpeg", status: "error", outputPath: missingRel, durationMs: 210, metadata: { isSmokeTest: true, previewSeconds: 2, error: "ffmpeg exited with code 1" } },
-      { tool: "vct_render", engine: "ffmpeg", status: "ok", outputPath: "renders/outside_vct.mp4", durationMs: 900, metadata: { isSmokeTest: false } },
-      { tool: "vct_render", engine: "ffmpeg", status: "ok", outputPath: externalRenderPath, durationMs: 850, metadata: { isSmokeTest: false } },
-      { tool: "vct_qa", engine: "ffmpeg", status: "ok", inputPath: smokeRel, durationMs: 320, metadata: { warnings: [], audioVolume: { meanDb: -16.2, maxDb: -1.4 }, frameCount: 1 } }
-    ]) {
-      store.recordJob({ sessionId: "s1", worktree: workspace, ...job });
-    }
+    const { externalRenderPath, smokeRel, missingRel } = seedStudioStateFixtures({ vp, vctDir, workspace, tmpRoot, store });
 
     let doctorCalls = 0;
     const state = await collectStudioState({
@@ -147,40 +102,22 @@ test("collectStudioState - aggregates workspace state and escapes regex metachar
       assert.equal(job.errorMessage, errMsg);
     }
   } finally {
-    if (store) store.close();
-    fs.rmSync(tmpRoot, { recursive: true, force: true });
+    await runTeardowns([
+      () => store?.close(),
+      () => fs.rmSync(tmpRoot, { recursive: true, force: true })
+    ]);
   }
 });
 
 test("resolveSafeMediaFile - enforces .vct containment, extension allowlist, and symlink safety", () => {
-  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-sidecar-sec-"));
-  const workspace = path.join(tmpRoot, "proj");
+  const { tmpRoot, workspace } = createSidecarTempWorkspace("vct-sidecar-sec-", "proj");
   const vctDir = path.join(workspace, ".vct");
   const outsideDir = path.join(tmpRoot, "outside");
   const siblingVct = path.join(workspace, ".vct-evil");
 
   try {
-    fs.mkdirSync(path.join(vctDir, "storyboard_stills"), { recursive: true });
-    fs.mkdirSync(path.join(vctDir, "renders"), { recursive: true });
-    fs.mkdirSync(outsideDir, { recursive: true });
-    fs.mkdirSync(siblingVct, { recursive: true });
-
-    const validPng = path.join(vctDir, "storyboard_stills", "shot_1.png");
-    const validWebp = path.join(vctDir, "qa_strip.webp");
-    const validMp4 = path.join(vctDir, "renders", "clip.mp4");
-    const validWebm = path.join(vctDir, "renders", "clip.webm");
-    const validMov = path.join(vctDir, "renders", "clip.mov");
-    const validGif = path.join(vctDir, "renders", "anim.gif");
-    const outsidePng = path.join(outsideDir, "secret.png");
-    const outsideMp4 = path.join(outsideDir, "secret.mp4");
-    const siblingPng = path.join(siblingVct, "sneaky.png");
-    const siblingMp4 = path.join(siblingVct, "sneaky.mp4");
-    const rootRenderDir = path.join(workspace, "renders");
-    fs.mkdirSync(rootRenderDir, { recursive: true });
-    const rootRenderMp4 = path.join(rootRenderDir, "final_out.mp4");
-    for (const imgPath of [validPng, validWebp, validGif, outsidePng, siblingPng]) fs.writeFileSync(imgPath, makeMinimalPngBuffer());
-    for (const vidPath of [validMp4, validWebm, validMov, rootRenderMp4, outsideMp4, siblingMp4]) fs.writeFileSync(vidPath, "video-bytes", "utf8");
-    fs.writeFileSync(path.join(vctDir, "xss.svg"), "<svg></svg>", "utf8");
+    const { validPng, validMp4, outsidePng, outsideMp4, siblingPng, siblingMp4, rootRenderMp4 } =
+      seedMediaSecurityFixtures({ workspace, vctDir, outsideDir, siblingVct });
 
     for (const [reqPath, expectedType, expectedVideo, expectedRel, expectedInVct] of [
       ["storyboard_stills/shot_1.png", "image/png", false, "storyboard_stills/shot_1.png", true],
@@ -266,11 +203,7 @@ test("parseByteRangeHeader - handles full, bounded, open-ended, suffix, and unsa
 });
 
 test("startStudioServer - standalone routes, error paths, and store cleanup on listen failure", async () => {
-  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-sidecar-http-"));
-  const workspace = path.join(tmpRoot, "workspace");
-  const vctDir = path.join(workspace, ".vct");
-  const dbPath = path.join(tmpRoot, "vct.db");
-  const env = makeIsolatedEnv(tmpRoot);
+  const { tmpRoot, workspace, dbPath, env } = createSidecarTempWorkspace("vct-sidecar-http-");
   let store = null;
   let serverHandle = null;
   let blocker = null;
@@ -308,14 +241,7 @@ test("startStudioServer - standalone routes, error paths, and store cleanup on l
     assert.ok(htmlCsp.includes("style-src 'self'"));
     assert.equal(htmlCsp.includes("'unsafe-inline'"), false, "Studio HTML CSP must forbid 'unsafe-inline'");
 
-    for (const [staticPath, expectedMime] of [
-      ["/styles.css", "text/css"], ["/brand-styles.css", "text/css"],
-      ["/brand-preview.js", "application/javascript"], ["/brand-theme-panel.js", "application/javascript"],
-      ["/brand-editorial-panel.js", "application/javascript"], ["/brand-configurator.js", "application/javascript"],
-      ["/overview-view.js", "application/javascript"], ["/jobs-view.js", "application/javascript"],
-      ["/script-view.js", "application/javascript"], ["/app.js", "application/javascript"],
-      ["/icon.svg", "image/svg+xml"], ["/preload.js", "application/javascript"]
-    ]) {
+    for (const [staticPath, expectedMime] of STUDIO_STATIC_ROUTES) {
       const res = await fetch(`${serverHandle.url}${staticPath}`);
       assert.equal(res.status, 200, `Expected 200 for ${staticPath}`);
       assert.ok(res.headers.get("content-type").startsWith(expectedMime), `Expected ${expectedMime} for ${staticPath}`);
@@ -405,27 +331,38 @@ test("startStudioServer - standalone routes, error paths, and store cleanup on l
     blocker = http.createServer();
     await new Promise((resolve) => blocker.listen(0, "127.0.0.1", resolve));
     const occupiedPort = blocker.address().port;
-    const failEnv = { ...env, VCT_DB_PATH: path.join(tmpRoot, "owned-fail.db") };
+    const failDbPath = path.join(tmpRoot, "owned-fail.db");
+    const failEnv = { ...env, VCT_DB_PATH: failDbPath };
     await assert.rejects(
       () => startStudioServer({ cwd: workspace, port: occupiedPort, forceStandalone: true, env: failEnv }),
       /EADDRINUSE/
     );
+    assert.equal(fs.existsSync(`${failDbPath}-wal`), false, "WAL file must not linger after listen failure");
+    assert.equal(fs.existsSync(`${failDbPath}-shm`), false, "SHM file must not linger after listen failure");
+    const verifyStore = new VctStore({ cwd: workspace, dbPath: failDbPath, globalDbPath: env.VCT_GLOBAL_DB_PATH, env: failEnv });
+    try {
+      verifyStore.setMeta("post_fail_check", "ok");
+      assert.equal(verifyStore.getMeta("post_fail_check"), "ok");
+    } finally {
+      verifyStore.close();
+    }
+    fs.unlinkSync(failDbPath);
+    assert.equal(fs.existsSync(failDbPath), false);
   } finally {
-    if (blocker) await new Promise((resolve) => blocker.close(() => resolve()));
-    if (serverHandle) await serverHandle.close();
-    if (store) store.close();
-    fs.rmSync(tmpRoot, { recursive: true, force: true });
+    await runTeardowns([
+      () => blocker && new Promise((resolve, reject) => blocker.close((err) => (err ? reject(err) : resolve()))),
+      () => serverHandle?.close(),
+      () => store?.close(),
+      () => fs.rmSync(tmpRoot, { recursive: true, force: true })
+    ]);
   }
 });
 
 test("startStudioServer - sidecar_sdk mode serves pages, enforces token 401 and method 405, and preserves security codes", async () => {
-  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-sidecar-sdk-"));
-  const workspace = path.join(tmpRoot, "workspace");
-  const vctDir = path.join(workspace, ".vct");
-  const dbPath = path.join(tmpRoot, "vct.db");
+  const { tmpRoot, workspace, dbPath, env: baseIsoEnv } = createSidecarTempWorkspace("vct-sidecar-sdk-");
   const sdkStubPath = path.join(REPO_ROOT, "tests", "helpers", "mock_sidecar_sdk.mjs");
   const envKeys = ["ANTIGRAVITY_SIDECAR_SDK_PATH", "ANTIGRAVITY_LS_ADDRESS", "ANTIGRAVITY_CSRF_TOKEN", "ANTIGRAVITY_SIDECAR_WEB_PORT", "ANTIGRAVITY_SIDECAR_UI_TOKEN"];
-  const savedEnv = Object.fromEntries(envKeys.map((k) => [k, process.env[k]]));
+  const savedEnv = captureEnv(envKeys);
   let store = null;
   let serverHandle = null;
 
@@ -441,7 +378,7 @@ test("startStudioServer - sidecar_sdk mode serves pages, enforces token 401 and 
     process.env.ANTIGRAVITY_SIDECAR_WEB_PORT = "0";
     process.env.ANTIGRAVITY_SIDECAR_UI_TOKEN = "ui-secret";
 
-    const isoEnv = { ...process.env, ...makeIsolatedEnv(tmpRoot) };
+    const isoEnv = { ...process.env, ...baseIsoEnv };
     store = new VctStore({ cwd: workspace, dbPath, globalDbPath: isoEnv.VCT_GLOBAL_DB_PATH, env: isoEnv });
     serverHandle = await startStudioServer({
       cwd: workspace, store, lockWorkspace: false, env: isoEnv,
@@ -486,12 +423,11 @@ test("startStudioServer - sidecar_sdk mode serves pages, enforces token 401 and 
       headers: { "X-Sidecar-Token": "ui-secret" }
     })).status, 403);
   } finally {
-    if (serverHandle) await serverHandle.close();
-    if (store) store.close();
-    for (const k of envKeys) {
-      if (savedEnv[k] === undefined) delete process.env[k];
-      else process.env[k] = savedEnv[k];
-    }
-    fs.rmSync(tmpRoot, { recursive: true, force: true });
+    await runTeardowns([
+      () => serverHandle?.close(),
+      () => store?.close(),
+      () => restoreEnv(savedEnv),
+      () => fs.rmSync(tmpRoot, { recursive: true, force: true })
+    ]);
   }
 });

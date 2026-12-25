@@ -10,7 +10,7 @@ import { resolveVideoPaths } from "../lib/library-paths.js";
 import { VctStore } from "../lib/store.js";
 import { saveVoiceProfile } from "../lib/voice-library.js";
 import { startStudioServer } from "../sidecars/studio/server.mjs";
-import { REPO_ROOT, createStubDoctorReport, flushAsync, makeIsolatedEnv } from "./helpers/studio_test_helpers.js";
+import { REPO_ROOT, createStubDoctorReport, flushAsync, makeIsolatedEnv, runTeardowns } from "./helpers/studio_test_helpers.js";
 import { createMockElement, okJsonResponse } from "./helpers/studio_dom_harness.js";
 
 function rawHttpRequest(port, reqPath, { method = "GET", headers = {}, body = null } = {}) {
@@ -203,6 +203,7 @@ test("startStudioServer - all 10 /api/library* routes, errors, profile scope, pr
     assert.equal(taggedJob.videoTitle, "Episode 1 Updated");
     assert.equal(path.isAbsolute(taggedJob.outputPath), false);
     assert.equal(path.isAbsolute(state.mediaReview.items[0].path), false);
+    assert.ok(state.renders.length >= 1, "Expected at least one render entry in state.renders");
     assert.equal(state.renders.every((r) => !r.outputPath.includes(workspace)), true);
 
     // 6. POST /api/open strictly omits target
@@ -220,9 +221,11 @@ test("startStudioServer - all 10 /api/library* routes, errors, profile scope, pr
     });
     assert.equal(nonObj.status, 400);
   } finally {
-    if (server) await server.close();
-    if (store) store.close();
-    fs.rmSync(tmpRoot, { recursive: true, force: true });
+    await runTeardowns([
+      () => server?.close(),
+      () => store?.close(),
+      () => fs.rmSync(tmpRoot, { recursive: true, force: true })
+    ]);
   }
 });
 
@@ -302,10 +305,12 @@ test("Sidecar SDK mode - close() terminates promptly with open SSE stream and no
     server = null;
     assert.ok(closeElapsed < 2000, `Expected sidecar close() to finish promptly with open SSE, took ${closeElapsed}ms`);
   } finally {
-    if (sseReq) sseReq.destroy();
-    if (server) await server.close();
-    if (store) store.close();
-    fs.rmSync(tmpRoot, { recursive: true, force: true });
+    await runTeardowns([
+      () => sseReq?.destroy(),
+      () => server?.close(),
+      () => store?.close(),
+      () => fs.rmSync(tmpRoot, { recursive: true, force: true })
+    ]);
   }
 });
 
@@ -360,31 +365,34 @@ test("DOM harness - library-switcher, library-dialogs, brand-scope radiogroup/ra
   sandbox.window = sandbox;
   const ctx = vm.createContext(sandbox);
   for (const script of [
-    "library-dialogs.js", "library-switcher.js", "brand-scope.js",
+    "library-dialogs.js", "library-switcher.js", "brand-scope.js", "theme-sync.js",
     "brand-preview.js", "brand-theme-panel.js", "brand-editorial-panel.js", "brand-configurator.js"
   ]) {
     vm.runInContext(fs.readFileSync(path.join(studioDir, script), "utf8"), ctx, { filename: script });
   }
 
   // library-switcher + dialogs
-  sandbox.VctStudioLibrary.render(
-    { activeSeriesId: "docs", activeVideoId: "ep1", activeSeriesName: "Docs Series", activeVideoTitle: "Episode 1" },
-    { workspaceKey: "ws1", apiFetch: sandbox.fetch, buildUrl: (p) => `http://127.0.0.1:8787${p}`, setStatusText() {} }
-  );
-  await flushAsync();
-  await flushAsync();
-  const mount = doc.getElementById("library-switcher-mount");
-  const pill = mount.findAll((n) => n.className.includes("lib-switcher-btn"))[0];
-  assert.ok(pill.textContent.includes("Docs Series"));
-  pill.click();
-  await flushAsync();
-  assert.equal(mount.findAll((n) => n.getAttribute("role") === "dialog").length, 1);
-  const newSeriesBtn = mount.findAll((n) => n.tagName === "BUTTON" && n.textContent === "+ New Series")[0];
-  newSeriesBtn.click();
-  assert.equal(doc.body.findAll((n) => n.getAttribute("aria-modal") === "true").length, 1);
-  doc.emit("keydown", { key: "Escape", preventDefault() {} });
-  assert.equal(doc.body.findAll((n) => n.getAttribute("aria-modal") === "true").length, 0);
-  sandbox.VctStudioLibrary.destroy();
+  try {
+    sandbox.VctStudioLibrary.render(
+      { activeSeriesId: "docs", activeVideoId: "ep1", activeSeriesName: "Docs Series", activeVideoTitle: "Episode 1" },
+      { workspaceKey: "ws1", apiFetch: sandbox.fetch, buildUrl: (p) => `http://127.0.0.1:8787${p}`, setStatusText() {} }
+    );
+    await flushAsync();
+    await flushAsync();
+    const mount = doc.getElementById("library-switcher-mount");
+    const pill = mount.findAll((n) => n.className.includes("lib-switcher-btn"))[0];
+    assert.ok(pill.textContent.includes("Docs Series"));
+    pill.click();
+    await flushAsync();
+    assert.equal(mount.findAll((n) => n.getAttribute("role") === "dialog").length, 1);
+    const newSeriesBtn = mount.findAll((n) => n.tagName === "BUTTON" && n.textContent === "+ New Series")[0];
+    newSeriesBtn.click();
+    assert.equal(doc.body.findAll((n) => n.getAttribute("aria-modal") === "true").length, 1);
+    doc.emit("keydown", { key: "Escape", preventDefault() {} });
+    assert.equal(doc.body.findAll((n) => n.getAttribute("aria-modal") === "true").length, 0);
+  } finally {
+    sandbox.VctStudioLibrary.destroy();
+  }
 
   // brand-scope radiogroup/radio leaving 6 sub-tabs sole role="tab"
   await sandbox.VctStudioBrand.render(

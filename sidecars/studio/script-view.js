@@ -20,7 +20,7 @@
 
   function disposeAudioElement(audioEl) {
     if (!audioEl) return;
-    try { audioEl.pause(); } catch { /* ignore */ }
+    try { audioEl.pause(); } catch (err) { console.warn("Audio pause failed during dispose:", err?.message || err); }
     if (audioEl.dataset) delete audioEl.dataset.vctMediaSrc;
     audioEl.removeAttribute("src");
     audioEl.load?.();
@@ -95,7 +95,7 @@
     const overLimit = Number.isFinite(maxDur) && maxDur > 0 && totalSec > maxDur;
     if (summaryEl) {
       summaryEl.textContent = `${scenes.length} scene${scenes.length === 1 ? "" : "s"} · ${totalSec.toFixed(1)}s${overLimit ? ` (>${maxDur}s!)` : ""}`;
-      summaryEl.style.color = overLimit ? "var(--err)" : "";
+      summaryEl.style.color = overLimit ? "var(--vct-err-text)" : "";
     }
     if (scenes.length === 0 || totalSec <= 0) {
       barEl.replaceChildren();
@@ -119,7 +119,9 @@
     svg.setAttribute("viewBox", `0 0 ${wf.bars.length * 4} 36`);
     svg.setAttribute("preserveAspectRatio", "none");
     svg.classList.add("vo-waveform-svg");
-    svg.title = `Peak ${wf.peakDb} dBFS · Lead silence ${wf.leadingSilenceMs}ms · Click to seek`;
+    const titleEl = document.createElementNS(NS, "title");
+    titleEl.textContent = `Peak ${wf.peakDb} dBFS · Lead silence ${wf.leadingSilenceMs}ms · Click to seek`;
+    svg.appendChild(titleEl);
     wf.bars.forEach((amp, i) => {
       const h = Math.max(2, Math.round(amp * 30));
       const rect = document.createElementNS(NS, "rect");
@@ -128,7 +130,7 @@
       rect.setAttribute("width", "2.6");
       rect.setAttribute("height", String(h));
       rect.setAttribute("rx", "1");
-      rect.setAttribute("fill", amp >= 0.98 ? "#f87171" : "#38bdf8");
+      rect.setAttribute("class", amp >= 0.98 ? "vo-wf-bar vo-wf-bar-clip" : "vo-wf-bar");
       svg.appendChild(rect);
     });
     svg.addEventListener("click", (e) => {
@@ -233,7 +235,6 @@
     }
 
     const rows = scenes.map((scene) => {
-      activeKeys.add(scene.id);
       const row = el("div", `scene-row${scene.mediaUrl ? "" : " no-thumb"}${scene.stale ? " is-stale" : ""}`);
       if (scene.mediaUrl) {
         const thumbCol = el("div", "scene-thumb-col");
@@ -297,7 +298,7 @@
               });
               if (!res.ok) {
                 let detail = "";
-                try { detail = (await res.json())?.error || ""; } catch { /* ignore */ }
+                try { detail = (await res.json())?.error || ""; } catch (err) { console.warn("Segment patch error body parse failed:", err?.message || err); }
                 throw new Error(detail ? `HTTP ${res.status}: ${detail}` : `HTTP ${res.status}`);
               }
               deps.setStatusText?.(`Patched ${scene.id} (marked stale)`);
@@ -316,6 +317,7 @@
       }
 
       if (scene.audioUrl) {
+        activeKeys.add(scene.id);
         const segSrc = buildMediaSrc(scene.audioUrl);
         const prev = activeSegmentAudios.get(scene.id);
         const audioEl = createOrReuseAudio(
