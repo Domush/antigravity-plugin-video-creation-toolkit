@@ -14,6 +14,7 @@ import { extractWavWaveform } from "../../lib/waveform.js";
 import { runPreflight } from "../../lib/preflight.js";
 import { extractSmartThumbnail } from "../../lib/thumbnail.js";
 import { installHyperframesRegistryItem, searchHyperframesRegistry } from "../../lib/hyperframes-registry.js";
+import { exportHyperframesBrandTemplate } from "../../lib/hyperframes-variables.js";
 import { formatRoute } from "../../lib/format-render.js";
 
 function readJson(filePath) {
@@ -43,7 +44,8 @@ function printUsage() {
       "  waveform         --input <wav> [--bars 96]",
       "  thumbnail        --video <mp4> --out <cover.png> [--samples 8]",
       "  registry-search  [--query <text>] [--type block|component] [--tag <tag>] [--on-device] [--limit 25] [--cwd <dir>] [--json]",
-      "  registry-add     --names <a,b> [--vars <json>] [--force] [--cwd <dir>] [--json]"
+      "  registry-add     --names <a,b> [--vars <json>] [--force] [--cwd <dir>] [--json]",
+      "  export-hyperframes --brand <json> [--out <index.html>] [--title <text>] [--composition-id <id>] [--duration <sec>] [--cwd <dir>] [--json]"
     ].join("\n") + "\n"
   );
 }
@@ -359,6 +361,46 @@ async function main() {
       process.stdout.write(JSON.stringify(res, null, 2) + "\n");
     } else {
       process.stdout.write(formatRoute({ action: "registry_add", ...res }) + "\n");
+    }
+    return;
+  }
+
+  if (cmd === "export-hyperframes") {
+    const { values } = parseArgs({
+      args: rest,
+      options: {
+        brand: { type: "string" },
+        out: { type: "string" },
+        title: { type: "string", default: "VCT Composition" },
+        "composition-id": { type: "string", default: "main" },
+        duration: { type: "string", default: "10" },
+        cwd: { type: "string" },
+        json: { type: "boolean", default: false }
+      },
+      strict: true
+    });
+    if (!values.brand) {
+      throw new TypeError("export-hyperframes requires --brand <json>");
+    }
+    const brand = readJson(values.brand);
+    const res = exportHyperframesBrandTemplate({
+      brand,
+      cwd: values.cwd !== undefined ? values.cwd : process.cwd(),
+      outPath: values.out ?? null,
+      title: values.title,
+      compositionId: values["composition-id"],
+      durationSec: Number(values.duration)
+    });
+    if (values.json) {
+      process.stdout.write(JSON.stringify({ ok: true, ...res }, null, 2) + "\n");
+    } else {
+      const summary = [
+        `Exported ${res.variableCount} HyperFrames composition variables (${res.width}x${res.height}, ${res.durationSec}s).`,
+        ...(res.outPath ? [`Wrote starter composition: ${res.outPath}`] : ["Preview only (pass --out to write index.html)."]),
+        "",
+        res.css
+      ];
+      process.stdout.write(summary.join("\n") + "\n");
     }
     return;
   }

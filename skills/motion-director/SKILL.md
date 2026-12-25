@@ -40,6 +40,7 @@ Select the optimal local rendering engine (`hyperframes`, `ffmpeg`, or `blender`
 3. **Compose Scenes & Sync Timing:**
    - For narrated videos, convert `.vct/script.json` to shots via `vct_script(action: "to_storyboard")` and synthesize audio (or attach user audio) so shot `durationSec` values align with spoken segments.
    - Apply tokens from `.vct/brand-design-system.json` (and any user-requested overrides).
+   - For live-editable HyperFrames compositions, generate or sync `data-composition-variables` and matching CSS custom properties (`var(--color-ground)`, `var(--color-ink)`, `var(--color-accent)`, `var(--font-display)`) via `vct_brand(action: "export_hyperframes", outPath: "index.html")` so Studio's Variables panel stays wired to the project brand.
    - For HyperFrames compositions, modularize shots into `compositions/*.html` mounted in `index.html`, verify safe zones and layout with `hyperframes check`, and save/inspect the storyboard (`vct_storyboard`) before rendering.
 
 4. **Smoke-Test & Full Render (`vct_render`):**

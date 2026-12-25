@@ -48,3 +48,4 @@ Establish a tailored visual, editorial, and audio design system that reflects th
 4. **Persist Brand Artifacts:**
    - Save via `vct_brand(action: "init", templateId: "...", config: { ... }, activeEngine: "...")` (or `action: "set"` for updates).
    - Verify `.vct/brand-design-system.json` and `.vct/BRAND.md` exist and present a concise summary of the locked settings.
+   - When targeting HyperFrames, optionally export live-editable composition variables and a starter `index.html` scaffold via `vct_brand(action: "export_hyperframes", outPath: "index.html")`.

@@ -2,6 +2,11 @@
 
 All notable changes to `antigravity-plugin-video-creation-toolkit` will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- **Live-Editable HyperFrames Brand Variables:** Export project brand colors, caption highlights, and font choices into starter HyperFrames compositions so colors and typography remain editable directly in HyperFrames Studio.
+
 ## [2.1.0] - 2026-12-23
 
 ### Added
