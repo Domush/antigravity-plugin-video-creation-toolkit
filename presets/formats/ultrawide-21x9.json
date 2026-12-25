@@ -1,0 +1,16 @@
+{
+  "id": "ultrawide-21x9",
+  "name": "Ultrawide Showcase 21:9",
+  "description": "Expansive horizontal canvas for product keynotes, hardware demos, and wide desktop walkthroughs.",
+  "aspectRatio": "21:9",
+  "resolution": "2560x1080",
+  "fps": 30,
+  "maxDurationSec": null,
+  "safeZones": {
+    "top": 64,
+    "right": 128,
+    "bottom": 64,
+    "left": 128
+  },
+  "targetLufs": -16
+}

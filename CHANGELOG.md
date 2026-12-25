@@ -2,10 +2,18 @@
 
 All notable changes to `antigravity-plugin-video-creation-toolkit` will be documented in this file.
 
-## [Unreleased]
+## [3.0.0] - 2026-12-25
 
 ### Added
-- **Live-Editable HyperFrames Brand Variables:** Export project brand colors, caption highlights, and font choices into starter HyperFrames compositions so colors and typography remain editable directly in HyperFrames Studio.
+- **5-Axis Creative Profile Architecture:** Organized project styling into five independent axes—**Format** (6 aspect/frame-rate/loudness formats), **Theme** (colors, typography, captions, and surfaces), **Medium & Motion** (25 rendering and motion presets), **Voice & Editorial** (6 language, audience, script, voiceover, pacing, and SFX presets), and **Shot Recipes** (15 reusable per-scene layouts)—paired with 6 one-click **Starter Bundles** so any axis can be swapped cleanly without duplicating settings.
+- **Interactive Studio Visual Configurator (`Brand` Tab):** Turned the **Video Creation Studio** `Brand` tab into a live visual configurator featuring a pinned intersection preview (aspect ratio, safe zones, palette, fonts, runtime badge, and caption preview) and 6 dedicated sub-tabs (`Bundles`, `Format`, `Theme`, `Medium & Motion`, `Voice & Editorial`, `Shot Recipes`) with a single-step Studio handoff from chat.
+- **Native `FRAME.md` & `awesome-design-md` Theme Auto-Install with Font Audit:** Discover and install HyperFrames `frame-presets`, VoltAgent `awesome-design-md` themes, or local `FRAME.md` / `DESIGN.md` files directly into your workspace with safety validation, caching, and automatic font auditing (offering on-demand font downloads, bundled-font mapping, or exact font names).
+- **Expanded 25-Preset Medium & Motion Catalog:** Added 11 new motion and rendering mediums—including vector character animation, WebGPU liquid-glass UI (with automatic compatibility warnings and fallback guidance), animated data atlases, cinematic code morphs, paper collage cutouts, tactile stop-motion, blueprint vector draw-ons, atmospheric shader transitions, dedicated talking-head framing, 3D product turntables, and beat-locked montages.
+- **Per-Axis YouTube Research & Selective Style Cloning:** Reference-video analysis and style cloning now extract structured insights per axis (Format, Theme palette, Medium & Motion hints, and Editorial pacing), letting you adopt only selected axes from a reference clip while keeping the rest of your creative profile intact.
+- **Live-Editable HyperFrames Brand Variables:** Export active Theme colors, caption highlights, and font choices into starter HyperFrames compositions so colors and typography remain editable directly in HyperFrames Studio.
+
+### Changed
+- **Automatic Workspace Profile Upgrade:** Earlier workspace profiles automatically upgrade to the 5-axis creative profile format on load.
 
 ## [2.1.0] - 2026-12-23
 

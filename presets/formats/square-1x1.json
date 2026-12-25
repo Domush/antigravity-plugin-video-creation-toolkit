@@ -1,0 +1,16 @@
+{
+  "id": "square-1x1",
+  "name": "Square Feed 1:1",
+  "description": "Balanced square frame for cross-platform social feeds, embedded docs, and changelog carousels.",
+  "aspectRatio": "1:1",
+  "resolution": "1080x1080",
+  "fps": 30,
+  "maxDurationSec": 120,
+  "safeZones": {
+    "top": 72,
+    "right": 72,
+    "bottom": 160,
+    "left": 72
+  },
+  "targetLufs": -14
+}

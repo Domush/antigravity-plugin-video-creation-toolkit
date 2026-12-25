@@ -1,0 +1,30 @@
+{
+  "id": "anime-svg-blueprint",
+  "name": "Anime.js SVG Blueprint",
+  "description": "Precision schematic line draw-ons, callout drafting, and deterministic procedural stagger via window.__hfAnime and anime.createSeededRandom.",
+  "sourceFamily": "vct-craft",
+  "engine": "hyperframes",
+  "compatibleEngines": ["hyperframes"],
+  "runtime": "anime-svg",
+  "runtimeRequirements": ["svg-dom"],
+  "motionGrammar": {
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+    "enterEase": "outExpo",
+    "exitEase": "inCubic",
+    "staggerMs": 55,
+    "banLinear": true,
+    "cadence": "schematic-drafting",
+    "transitions": ["line-draw-wipe", "grid-pan", "cut"],
+    "textures": ["blueprint-grid", "hairline-drafting-marks"],
+    "cameraStyle": "Locked orthographic drafting board with crisp callout pan-zooms",
+    "lighting": "Flat technical drafting contrast with crisp stroke weight hierarchy",
+    "postFx": ["hairline-grid", "stroke-dash-draw", "tabular-numerals"]
+  },
+  "aestheticTags": ["anime", "svg", "blueprint", "schematic", "technical", "explainer", "diagram"],
+  "compatibleShots": ["hand-drawn-diagram", "kinetic-chart", "exploded-callout", "annotated-terminal", "split-versus"],
+  "registryHints": ["svg-line-draw", "blueprint-grid", "callout-leader-line"],
+  "promptHints": [
+    "Drive SVG stroke animations via window.__hfAnime and seed randomized staggers with anime.createSeededRandom.",
+    "Use thin stroke weights (1-2px) for construction guides and thicker strokes for active focal geometry."
+  ]
+}

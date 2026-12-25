@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import vm from "node:vm";
 import { probeTtsAssets, runDoctor, summarizeDoctorReport } from "../lib/doctor.js";
+import { resolveBundleProfile } from "../lib/presets.js";
 import { VctStore } from "../lib/store.js";
 import { collectScriptAndVoiceoverSection } from "../lib/studio-script.js";
 import { ALLOWED_AUDIO_EXTENSIONS, collectStudioState, resolveSafeMediaFile } from "../lib/studio-state.js";
@@ -223,20 +224,40 @@ test("Studio media audio streaming, collectStudioState script/voiceover, and scr
       VCT_ACTIVE_WORKSPACE_FILE: path.join(tmpRoot, "active-workspace.json")
     };
     store = new VctStore({ cwd: workspace, dbPath: path.join(tmpRoot, "vct.db"), globalDbPath: env.VCT_GLOBAL_DB_PATH, env });
-    store.setBrandSystem(workspace, {
-      id: "creator",
+    const creatorProfile = resolveBundleProfile("creator", {
       name: "Creator",
-      aspectRatio: "16:9",
-      resolution: "1920x1080",
-      fps: 30,
-      colors: { primary: "#6366f1" },
-      fonts: { heading: "Inter", body: "Inter" },
-      captions: { position: "bottom-center" },
-      pacing: { maxShotSeconds: 6 },
-      sfx: { whooshDb: -16 },
-      script: { tone: "conversational", style: "storytelling", detailLevel: "balanced", targetWpm: 155, hookStyle: "contrarian-claim", instructions: "Keep it tight", forbiddenPhrases: ["in today's video"] },
-      voiceover: { quantization: "q8_0", backend: "vulkan", voiceName: "phillip", referenceAudio: "ref.wav", referenceText: "Sample reference", speed: 1.05, targetLufs: -16 }
-    }, { writeFiles: true });
+      format: { aspectRatio: "16:9", resolution: "1920x1080", fps: 30, targetLufs: -16 },
+      theme: {
+        colors: { primary: "#6366f1" },
+        fonts: { heading: "Inter", body: "Inter" },
+        captions: { position: "bottom-center" }
+      },
+      editorial: {
+        pacing: { maxShotSeconds: 6 },
+        sfx: { transitionDb: -16 },
+        script: {
+          tone: "conversational",
+          style: "storytelling",
+          detailLevel: "balanced",
+          targetWpm: 155,
+          hookStyle: "contrarian-claim",
+          instructions: "Keep it tight",
+          forbiddenPhrases: ["in today's video"]
+        },
+        voiceover: {
+          quantization: "q8_0",
+          backend: "vulkan",
+          voiceName: "phillip",
+          referenceAudio: "ref.wav",
+          referenceText: "Sample reference",
+          speed: 1.05
+        }
+      }
+    });
+    store.saveProfile(workspace, creatorProfile, { writeFiles: true });
+    const loadedProfile = store.loadProfile(workspace);
+    assert.equal(loadedProfile.schemaVersion, 2);
+    assert.equal(loadedProfile.profile.editorial.script.tone, "conversational");
 
     fs.writeFileSync(path.join(vctDir, "script.json"), JSON.stringify({
       version: 1,
@@ -281,6 +302,10 @@ test("Studio media audio streaming, collectStudioState script/voiceover, and scr
     });
 
     assert.ok(state.runtimeHealth.items.find((i) => i.id === "higgs_audio" && i.ok === true));
+    assert.equal(state.brandSystem.schemaVersion, 2);
+    assert.equal(state.brandSystem.profile.editorial.script.tone, "conversational");
+    assert.equal(state.brandSystem.profile.editorial.voiceover.quantization, "q8_0");
+    assert.equal(state.brandSystem.profile.editorial.voiceover.backend, "vulkan");
     assert.equal(state.brandSystem.brand.script.tone, "conversational");
     assert.equal(state.brandSystem.brand.voiceover.quantization, "q8_0");
     assert.equal(state.brandSystem.brand.voiceover.backend, "vulkan");
@@ -399,7 +424,19 @@ test("Phase 5 skills, rules, README.md, and CHANGELOG.md contracts", () => {
   assert.ok(agents.includes("vct_script") && agents.includes("vct_voiceover"));
 
   const griller = fs.readFileSync(path.join(REPO_ROOT, "skills", "brand-griller", "SKILL.md"), "utf8");
-  assert.ok(griller.includes("targetWpm") && griller.includes("referenceAudio") && griller.includes("quantization") && griller.includes("q8_0") && griller.includes("bf16"));
+  for (const required of [
+    "targetWpm",
+    "referenceAudio",
+    "bundle_list",
+    "Studio",
+    "presets/formats/",
+    "presets/themes/",
+    "presets/mediums/",
+    "presets/editorial/",
+    "presets/shots/"
+  ]) {
+    assert.equal(griller.includes(required), true, `skills/brand-griller/SKILL.md must document ${required}`);
+  }
 
   const readme = fs.readFileSync(path.join(REPO_ROOT, "README.md"), "utf8");
   const changelog = fs.readFileSync(path.join(REPO_ROOT, "CHANGELOG.md"), "utf8");

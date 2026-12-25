@@ -3,21 +3,14 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
 import { createFakeFfmpegShims, MINIMAL_PNG } from "./helpers/fake_ffmpeg.js";
+import { runNodeCli as execNodeCli, setupBrowserCaptureMock } from "./helpers/group-b-helpers.js";
 import { captureHtmlWithBrowser, parseViewport } from "../tools/node/browser_capture.mjs";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "..");
 const CONTACT_SHEET_SCRIPT = path.join(REPO_ROOT, "tools", "node", "contact_sheet.mjs");
 const STYLE_PROBE_SCRIPT = path.join(REPO_ROOT, "tools", "node", "style_probe.mjs");
-
-function runNodeCli(scriptPath, args, cwd = REPO_ROOT) {
-  return spawnSync(process.execPath, [scriptPath, ...args], {
-    cwd,
-    encoding: "utf8",
-    timeout: 60000
-  });
-}
+const runNodeCli = (scriptPath, args, cwd = REPO_ROOT) => execNodeCli(scriptPath, args, cwd);
 
 test("contact_sheet.mjs - CLI validation errors (columns, rows, tile-width, interval, mode, out, empty shots)", () => {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-cs-cli-neg-"));
@@ -361,7 +354,7 @@ test("style_probe.mjs - deterministic FFmpeg/FFprobe shims audio-only rejection,
     assert.notEqual(audioOnlyProbe.status, 0);
     assert.match(audioOnlyProbe.stderr, /No video stream found in reference file/);
 
-    // 2. Video without audio stream -> audioLoudness: null, avgAudioMeanDb: -16, reportPath persisted
+    // 2. Video without audio stream -> audioLoudness: null, avgAudioMeanDb: null, no "punchy-audio" tag, reportPath persisted
     const noAudioMp4 = path.join(tmpRoot, "silent.mp4");
     fs.writeFileSync(noAudioMp4, "fake-silent-mp4", "utf8");
     const silentDir = path.join(tmpRoot, "probe_silent");
@@ -380,11 +373,14 @@ test("style_probe.mjs - deterministic FFmpeg/FFprobe shims audio-only rejection,
     assert.equal(silentJson.videoCount, 1);
     assert.equal(silentJson.videos[0].audioCodec, null);
     assert.equal(silentJson.videos[0].audioLoudness, null);
-    assert.equal(silentJson.aggregate.avgAudioMeanDb, -16);
+    assert.equal(silentJson.aggregate.avgAudioMeanDb, null);
+    assert.equal(silentJson.extractedAxes.editorial.measuredMeanDb, null);
+    assert.equal(silentJson.extractedAxes.mediumHints.tags.includes("punchy-audio"), false);
     assert.equal(silentJson.reportPath, path.join(silentDir, "style_probe.json"));
     const writtenSilent = JSON.parse(fs.readFileSync(silentJson.reportPath, "utf8"));
     assert.equal(writtenSilent.reportPath, silentJson.reportPath);
     assert.equal(writtenSilent.videos[0].audioLoudness, null);
+    assert.equal(writtenSilent.aggregate.avgAudioMeanDb, null);
 
     // 3. Multi-video (2 videos) aggregation
     const withAudioMp4 = path.join(tmpRoot, "talking.mp4");
@@ -439,40 +435,9 @@ test("browser_capture.mjs - parseViewport bounds, composition viewport override,
   }
 
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-bc-"));
-  const prevDoc = Object.getOwnPropertyDescriptor(globalThis, "document");
-  const prevWin = Object.getOwnPropertyDescriptor(globalThis, "window");
-  const prevRaf = Object.getOwnPropertyDescriptor(globalThis, "requestAnimationFrame");
+  const mock = setupBrowserCaptureMock(tmpRoot, MINIMAL_PNG);
   try {
-    const htmlFile = path.join(tmpRoot, "comp.html");
-    const outPng = path.join(tmpRoot, "shot.png");
-    const pwModule = path.join(tmpRoot, "pw_mock.mjs");
-    fs.writeFileSync(htmlFile, "<html><body></body></html>", "utf8");
-    const events = { viewports: [], seekArgs: [], hfSeeks: [], tlCalls: [], closed: false };
-    globalThis.__vctTestCapture = { events, png: MINIMAL_PNG };
-    fs.writeFileSync(pwModule, [
-      'import fs from "node:fs";',
-      "export const chromium = { async launch() { return { async newPage(opts) { globalThis.__vctTestCapture.events.viewports.push(opts.viewport);",
-      "  return { async goto() {}, async setViewportSize(vp) { globalThis.__vctTestCapture.events.viewports.push(vp); },",
-      "    async evaluate(fn, arg) { return await fn(arg); },",
-      "    async screenshot({ path: p }) { fs.writeFileSync(p, globalThis.__vctTestCapture.png); } }; },",
-      "  async close() { globalThis.__vctTestCapture.events.closed = true; } }; } };"
-    ].join("\n"), "utf8");
-
-    const attrs = { "data-width": "720", "data-height": "1280", "data-fps": "60" };
-    globalThis.document = {
-      querySelector: (sel) => (sel === "[data-composition-id]" ? { getAttribute: (k) => attrs[k] ?? null } : null),
-      fonts: { ready: Promise.resolve() }
-    };
-    globalThis.window = {
-      __VCT_ADVANCE_FRAME: async (frame, ts, fps) => { events.seekArgs.push({ frame, ts, fps }); },
-      __timelines: [
-        { pause: (t, s) => events.tlCalls.push(["pause", t, s]) },
-        { seek: (t) => events.tlCalls.push(["seek", t]) }
-      ],
-      __hf: { seek: async (t) => { events.hfSeeks.push(t); } }
-    };
-    globalThis.requestAnimationFrame = (cb) => { cb(0); return 1; };
-
+    const { htmlFile, outPng, pwModule, events } = mock;
     await captureHtmlWithBrowser({ target: htmlFile, outPng, playwrightModule: pwModule, width: 1080, height: 1920, timestampSec: 1.5 });
     assert.deepEqual(events.viewports, [{ width: 1080, height: 1920 }, { width: 720, height: 1280 }]);
     assert.deepEqual(events.seekArgs, [{ frame: 90, ts: 1.5, fps: 60 }]);
@@ -488,11 +453,7 @@ test("browser_capture.mjs - parseViewport bounds, composition viewport override,
     await assert.rejects(() => captureHtmlWithBrowser({ target: "ftp://example.com/a.html", outPng }), /Unsupported URL protocol/);
     await assert.rejects(() => captureHtmlWithBrowser({ target: htmlFile, outPng, browserBin: path.join(tmpRoot, "no-chrome") }), /requires Chrome\/Edge or workspace Playwright/);
   } finally {
-    delete globalThis.__vctTestCapture;
-    for (const [key, desc] of [["document", prevDoc], ["window", prevWin], ["requestAnimationFrame", prevRaf]]) {
-      if (desc) Object.defineProperty(globalThis, key, desc);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    mock.restore();
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
 });

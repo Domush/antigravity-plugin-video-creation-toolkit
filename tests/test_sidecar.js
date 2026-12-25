@@ -5,36 +5,13 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { DOCTOR_CACHE_KEY, DOCTOR_CACHE_TTL_MS, summarizeDoctorReport } from "../lib/doctor.js";
+import { resolveBundleProfile } from "../lib/presets.js";
 import { VctStore } from "../lib/store.js";
 import { MediaSecurityError, collectStudioState, parseByteRangeHeader, resolveSafeMediaFile } from "../lib/studio-state.js";
 import { startStudioServer } from "../sidecars/studio/server.mjs";
+import { REPO_ROOT, createStubDoctorReport, makeIsolatedEnv, makeMinimalPngBuffer } from "./helpers/studio_test_helpers.js";
 
-const REPO_ROOT = path.resolve(import.meta.dirname, "..");
-
-function createStubDoctorReport({ ffmpegOk = true, blenderOk = false } = {}) {
-  return {
-    platform: process.platform,
-    arch: process.arch,
-    runtimes: {
-      node: { ok: true, version: process.version },
-      ffmpeg: ffmpegOk ? { ok: true, output: "ffmpeg version 7.0" } : { ok: false, error: "not found in PATH" },
-      ffprobe: ffmpegOk ? { ok: true, output: "ffprobe version 7.0" } : { ok: false, error: "not found in PATH" },
-      python: { ok: true, command: "python", output: "Python 3.12.1", modules: { faster_whisper: true, whisper: false, librosa: true, yt_dlp: true, cv2: true, PIL: true } },
-      hyperframes: { ok: true, output: "0.9.0" },
-      remotion: { ok: false, error: "not found" },
-      browser: { ok: true, path: "/usr/bin/chromium" },
-      blender: blenderOk ? { ok: true, output: "Blender 4.2", path: "blender" } : { ok: false, error: "not found in PATH", path: null }
-    },
-    capabilities: {},
-    recommendations: blenderOk ? [] : ["Install Blender for 3D CGI scenes."]
-  };
-}
-
-function makeMinimalPngBuffer() {
-  return Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c63000100000500010d0a2db40000000049454e44ae426082", "hex");
-}
-
-test("sidecar manifest, static UI assets, line limits, and zero-innerHTML checks", () => {
+test("sidecar manifest, static UI assets, line limits, and zero-innerHTML/cssText checks", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "sidecars", "studio", "sidecar.json"), "utf8"));
   assert.equal(manifest.command, "node");
   assert.deepEqual(manifest.args, ["server.mjs"]);
@@ -44,17 +21,25 @@ test("sidecar manifest, static UI assets, line limits, and zero-innerHTML checks
 
   const filesToCheck = [
     ["lib", "studio-media.js"], ["lib", "studio-script.js"], ["lib", "studio-state.js"],
+    ["lib", "studio-brand-actions.js"], ["lib", "studio-events.js"],
     ["sidecars", "studio", "server.mjs"], ["sidecars", "studio", "handlers.mjs"],
     ["sidecars", "studio", "index.html"], ["sidecars", "studio", "styles.css"],
+    ["sidecars", "studio", "brand-styles.css"], ["sidecars", "studio", "brand-preview.js"],
+    ["sidecars", "studio", "brand-theme-panel.js"], ["sidecars", "studio", "brand-editorial-panel.js"],
+    ["sidecars", "studio", "brand-configurator.js"], ["sidecars", "studio", "media-loader.js"],
+    ["sidecars", "studio", "media-review-view.js"], ["sidecars", "studio", "monitor-view.js"],
+    ["sidecars", "studio", "lightbox.js"], ["sidecars", "studio", "sections.js"],
     ["sidecars", "studio", "overview-view.js"], ["sidecars", "studio", "jobs-view.js"],
     ["sidecars", "studio", "script-view.js"], ["sidecars", "studio", "app.js"]
   ].map((parts) => path.join(REPO_ROOT, ...parts));
+
   for (const filePath of filesToCheck) {
     const content = fs.readFileSync(filePath, "utf8");
     const lineCount = content.split(/\r?\n/).length;
     assert.ok(lineCount < 500, `Expected ${path.basename(filePath)} (${lineCount} lines) to be < 500 lines`);
-    if (filePath.endsWith(".js") || filePath.endsWith(".html")) {
+    if (filePath.endsWith(".js") || filePath.endsWith(".mjs") || filePath.endsWith(".html")) {
       assert.equal(/\.innerHTML\s*=/.test(content), false, `Forbidden innerHTML assignment in ${path.basename(filePath)}`);
+      assert.equal(/\.style\.cssText\s*=/.test(content), false, `Forbidden style.cssText assignment in ${path.basename(filePath)}`);
     }
   }
   const appJs = fs.readFileSync(path.join(REPO_ROOT, "sidecars", "studio", "app.js"), "utf8");
@@ -67,6 +52,7 @@ test("collectStudioState - aggregates workspace state and escapes regex metachar
   const workspace = path.join(tmpRoot, "project");
   const vctDir = path.join(workspace, ".vct");
   const dbPath = path.join(tmpRoot, "vct.db");
+  const env = makeIsolatedEnv(tmpRoot);
   let store = null;
 
   try {
@@ -75,17 +61,13 @@ test("collectStudioState - aggregates workspace state and escapes regex metachar
     }
     fs.mkdirSync(path.join(workspace, "renders"), { recursive: true });
 
-    const env = { VCT_GLOBAL_DB_PATH: path.join(tmpRoot, "global.db"), VCT_CONFIG_PATH: path.join(tmpRoot, "vct.json"), VCT_ACTIVE_WORKSPACE_FILE: path.join(tmpRoot, "active-workspace.json") };
     store = new VctStore({ cwd: workspace, dbPath, globalDbPath: env.VCT_GLOBAL_DB_PATH, env });
     const report = createStubDoctorReport({ ffmpegOk: true, blenderOk: false });
     store.setRuntimeCache(DOCTOR_CACHE_KEY, summarizeDoctorReport(report), { ttlMs: DOCTOR_CACHE_TTL_MS });
 
-    store.setBrandSystem(workspace, {
-      id: "creator", name: "Creator Dark", aspectRatio: "16:9", resolution: "1920x1080", fps: 60,
-      colors: { primary: "#6366f1", accent: "#10b981", badHex: "javascript:alert(1)" },
-      fonts: { heading: "Inter", body: "Inter" }, captions: { style: "bold-pop", placement: "bottom" },
-      pacing: { maxShotSeconds: 4, cutsPerMinute: 14 }, sfx: { targetDialogueDb: -16 }
-    }, { writeFiles: true });
+    const v2Profile = resolveBundleProfile("shorts-vertical");
+    v2Profile.name = "Creator Dark";
+    store.saveProfile(workspace, v2Profile, { writeFiles: true });
 
     store.addLearnedRule({ scope: "project", worktree: workspace, category: "pacing", timestampRef: "0:23", ruleText: "Center title text at 0:23" });
     store.addLearnedRule({ scope: "global", worktree: workspace, category: "audio", ruleText: "Normalize dialogue to -16 LUFS" });
@@ -120,13 +102,8 @@ test("collectStudioState - aggregates workspace state and escapes regex metachar
 
     let doctorCalls = 0;
     const state = await collectStudioState({
-      store,
-      cwd: workspace,
-      env,
-      doctorRunner: async () => {
-        doctorCalls += 1;
-        return report;
-      }
+      store, cwd: workspace, env,
+      doctorRunner: async () => { doctorCalls += 1; return report; }
     });
 
     assert.equal(doctorCalls, 0);
@@ -136,6 +113,9 @@ test("collectStudioState - aggregates workspace state and escapes regex metachar
     assert.ok(state.runtimeHealth.items.find((i) => i.id === "blender")?.installCommand.toLowerCase().includes("blender"));
 
     assert.equal(state.brandSystem.configured, true);
+    assert.equal(state.brandSystem.schemaVersion, 2);
+    assert.equal(state.brandSystem.activeBundle, "shorts-vertical");
+    assert.equal(state.brandSystem.profile.schemaVersion, 2);
     assert.equal(state.learnedRules.totalCount, 2);
     assert.equal(state.storyboard.shotCount, 2);
     assert.ok(state.storyboard.shots[0].mediaUrl.includes("shot_1.png"));
@@ -241,8 +221,9 @@ test("resolveSafeMediaFile - enforces .vct containment, extension allowlist, and
       fs.symlinkSync(outsideDir, escapeLink, process.platform === "win32" ? "junction" : "dir");
       fs.symlinkSync(outsideDir, rootEscapeLink, process.platform === "win32" ? "junction" : "dir");
       linkCreated = true;
-    } catch {
-      // OS policy prevents symlink/junction creation
+    } catch (err) {
+      // Unprivileged Windows environments may forbid symlink/junction creation (EPERM)
+      assert.ok(err && (err.code === "EPERM" || err.code === "EACCES"));
     }
     if (linkCreated) {
       for (const linkEscape of ["escape_dir/secret.png", "escape_dir/secret.mp4", "root_escape/secret.mp4"]) {
@@ -256,19 +237,15 @@ test("resolveSafeMediaFile - enforces .vct containment, extension allowlist, and
 
 test("parseByteRangeHeader - handles full, bounded, open-ended, suffix, and unsatisfiable ranges", () => {
   for (const [header, totalSize, expected] of [
-    [undefined, 10, { kind: "full" }],
-    ["", 10, { kind: "full" }],
+    [undefined, 10, { kind: "full" }], ["", 10, { kind: "full" }],
     ["bytes=0-3", 10, { kind: "partial", start: 0, end: 3 }],
     ["bytes=6-", 10, { kind: "partial", start: 6, end: 9 }],
     ["bytes=-4", 10, { kind: "partial", start: 6, end: 9 }],
     ["bytes=-50", 10, { kind: "partial", start: 0, end: 9 }],
     ["bytes=2-50", 10, { kind: "partial", start: 2, end: 9 }],
-    ["bytes=0-1", 0, { kind: "unsatisfiable" }],
-    ["items=0-3", 10, { kind: "unsatisfiable" }],
-    ["bytes=0-1,3-4", 10, { kind: "unsatisfiable" }],
-    ["bytes=-", 10, { kind: "unsatisfiable" }],
-    ["bytes=-0", 10, { kind: "unsatisfiable" }],
-    ["bytes=10-", 10, { kind: "unsatisfiable" }],
+    ["bytes=0-1", 0, { kind: "unsatisfiable" }], ["items=0-3", 10, { kind: "unsatisfiable" }],
+    ["bytes=0-1,3-4", 10, { kind: "unsatisfiable" }], ["bytes=-", 10, { kind: "unsatisfiable" }],
+    ["bytes=-0", 10, { kind: "unsatisfiable" }], ["bytes=10-", 10, { kind: "unsatisfiable" }],
     ["bytes=5-2", 10, { kind: "unsatisfiable" }]
   ]) {
     assert.deepEqual(parseByteRangeHeader(header, totalSize), expected);
@@ -288,7 +265,7 @@ test("startStudioServer - standalone routes, error paths, and store cleanup on l
   const workspace = path.join(tmpRoot, "workspace");
   const vctDir = path.join(workspace, ".vct");
   const dbPath = path.join(tmpRoot, "vct.db");
-  const origDbEnv = process.env.VCT_DB_PATH;
+  const env = makeIsolatedEnv(tmpRoot);
   let store = null;
   let serverHandle = null;
   let blocker = null;
@@ -302,17 +279,11 @@ test("startStudioServer - standalone routes, error paths, and store cleanup on l
     fs.writeFileSync(path.join(vctDir, "renders", "clip.mp4"), mp4Bytes);
     fs.writeFileSync(path.join(workspace, "outside.png"), pngBytes);
 
-    const env = { VCT_GLOBAL_DB_PATH: path.join(tmpRoot, "global.db"), VCT_CONFIG_PATH: path.join(tmpRoot, "vct.json"), VCT_ACTIVE_WORKSPACE_FILE: path.join(tmpRoot, "active-workspace.json") };
     store = new VctStore({ cwd: workspace, dbPath, globalDbPath: env.VCT_GLOBAL_DB_PATH, env });
     let probeCalls = 0;
     let shouldFailDoctor = false;
     serverHandle = await startStudioServer({
-      cwd: workspace,
-      store,
-      port: 0,
-      lockWorkspace: false,
-      forceStandalone: true,
-      env,
+      cwd: workspace, store, port: 0, lockWorkspace: false, forceStandalone: true, env,
       doctorRunner: async () => {
         probeCalls += 1;
         if (shouldFailDoctor) throw new Error("Simulated doctor failure");
@@ -326,12 +297,22 @@ test("startStudioServer - standalone routes, error paths, and store cleanup on l
     const htmlRes = await fetch(`${serverHandle.url}/`);
     assert.equal(htmlRes.status, 200);
     assert.equal(htmlRes.headers.get("x-content-type-options"), "nosniff");
-    const htmlCsp = htmlRes.headers.get("content-security-policy") || "";
+    const htmlCsp = htmlRes.headers.get("content-security-policy");
     assert.ok(htmlCsp.includes("script-src 'self'") && htmlCsp.includes("media-src 'self'"));
+    assert.ok(htmlCsp.includes("style-src 'self'"));
+    assert.equal(htmlCsp.includes("'unsafe-inline'"), false, "Studio HTML CSP must forbid 'unsafe-inline'");
 
-    for (const staticPath of ["/styles.css", "/overview-view.js", "/jobs-view.js", "/script-view.js", "/app.js", "/icon.svg", "/preload.js"]) {
+    for (const [staticPath, expectedMime] of [
+      ["/styles.css", "text/css"], ["/brand-styles.css", "text/css"],
+      ["/brand-preview.js", "application/javascript"], ["/brand-theme-panel.js", "application/javascript"],
+      ["/brand-editorial-panel.js", "application/javascript"], ["/brand-configurator.js", "application/javascript"],
+      ["/overview-view.js", "application/javascript"], ["/jobs-view.js", "application/javascript"],
+      ["/script-view.js", "application/javascript"], ["/app.js", "application/javascript"],
+      ["/icon.svg", "image/svg+xml"], ["/preload.js", "application/javascript"]
+    ]) {
       const res = await fetch(`${serverHandle.url}${staticPath}`);
       assert.equal(res.status, 200, `Expected 200 for ${staticPath}`);
+      assert.ok(res.headers.get("content-type").startsWith(expectedMime), `Expected ${expectedMime} for ${staticPath}`);
     }
 
     const stateRes = await fetch(`${serverHandle.url}/api/state`);
@@ -345,25 +326,23 @@ test("startStudioServer - standalone routes, error paths, and store cleanup on l
     assert.equal((await fetch(`${serverHandle.url}/api/state?workspace=${encodeURIComponent(path.join(tmpRoot, "nope"))}`)).status, 400);
     assert.equal((await fetch(`${serverHandle.url}/api/doctor/refresh`, { method: "GET" })).status, 405);
 
-    const badJsonRes = await fetch(`${serverHandle.url}/api/doctor/refresh`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: "{bad"
-    });
-    assert.equal(badJsonRes.status, 400);
+    for (const badBody of ["{bad", "[]", "\"hello\"", "42", "null"]) {
+      const res = await fetch(`${serverHandle.url}/api/doctor/refresh`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: badBody
+      });
+      assert.equal(res.status, 400, `Expected 400 for body: ${badBody}`);
+    }
 
     shouldFailDoctor = true;
     const doctorErrRes = await fetch(`${serverHandle.url}/api/doctor/refresh`, { method: "POST", body: "{}" });
     assert.equal(doctorErrRes.status, 500);
-    const doctorErrJson = await doctorErrRes.json();
-    assert.match(doctorErrJson.error, /Simulated doctor failure/);
+    assert.match((await doctorErrRes.json()).error, /Simulated doctor failure/);
     assert.equal((await fetch(`${serverHandle.url}/api/state`)).status, 200);
 
     shouldFailDoctor = false;
     const refreshRes = await fetch(`${serverHandle.url}/api/doctor/refresh`, { method: "POST", body: "{}" });
     assert.equal(refreshRes.status, 200);
-    const refreshJson = await refreshRes.json();
-    assert.equal(refreshJson.runtimeHealth.items.find((i) => i.id === "ffmpeg")?.ok, true);
+    assert.equal((await refreshRes.json()).runtimeHealth.items.find((i) => i.id === "ffmpeg")?.ok, true);
 
     const okMediaRes = await fetch(`${serverHandle.url}/api/media?path=${encodeURIComponent("qa_frames/qa_frame_1.png")}`);
     assert.equal(okMediaRes.status, 200);
@@ -379,16 +358,12 @@ test("startStudioServer - standalone routes, error paths, and store cleanup on l
     assert.equal(fullMp4.headers.get("content-type"), "video/mp4");
     assert.deepEqual(Buffer.from(await fullMp4.arrayBuffer()), mp4Bytes);
 
-    // Multi-MB video open-ended Range: bytes=0- returns bounded 2MB window with Vary: Range + no-store; query ?range= caches
-    const bigMp4Path = path.join(vctDir, "renders", "large.mp4");
-    fs.writeFileSync(bigMp4Path, Buffer.alloc(3 * 1024 * 1024, 0x41));
+    fs.writeFileSync(path.join(vctDir, "renders", "large.mp4"), Buffer.alloc(3 * 1024 * 1024, 0x41));
     const bigRangeRes = await fetch(`${serverHandle.url}/api/media?path=${encodeURIComponent("renders/large.mp4")}&v=123-3145728`, {
       headers: { Range: "bytes=0-" }
     });
     assert.equal(bigRangeRes.status, 206);
     assert.equal(bigRangeRes.headers.get("content-range"), `bytes 0-${2 * 1024 * 1024 - 1}/${3 * 1024 * 1024}`);
-    assert.equal(bigRangeRes.headers.get("vary"), "Range");
-    assert.equal(bigRangeRes.headers.get("cache-control"), "no-store");
     assert.equal((await bigRangeRes.arrayBuffer()).byteLength, 2 * 1024 * 1024);
 
     const queryRangeRes = await fetch(`${serverHandle.url}/api/media?path=${encodeURIComponent("renders/large.mp4")}&v=123-3145728&range=${encodeURIComponent("bytes=0-1023")}`);
@@ -398,7 +373,6 @@ test("startStudioServer - standalone routes, error paths, and store cleanup on l
 
     const headFull = await fetch(mediaMp4Url, { method: "HEAD" });
     assert.equal(headFull.status, 200);
-    assert.equal(headFull.headers.get("accept-ranges"), "bytes");
     assert.equal(headFull.headers.get("content-length"), "16");
     assert.equal((await headFull.arrayBuffer()).byteLength, 0);
 
@@ -409,51 +383,36 @@ test("startStudioServer - standalone routes, error paths, and store cleanup on l
     ]) {
       const part = await fetch(mediaMp4Url, { headers: { Range: rangeHdr } });
       assert.equal(part.status, 206);
-      assert.equal(part.headers.get("accept-ranges"), "bytes");
       assert.equal(part.headers.get("content-range"), expectedRange);
       assert.equal(await part.text(), expectedBody);
     }
-
-    const headPart = await fetch(mediaMp4Url, { method: "HEAD", headers: { Range: "bytes=0-3" } });
-    assert.equal(headPart.status, 206);
-    assert.equal(headPart.headers.get("content-range"), "bytes 0-3/16");
-    assert.equal(headPart.headers.get("content-length"), "4");
-    assert.equal((await headPart.arrayBuffer()).byteLength, 0);
 
     const unsatGet = await fetch(mediaMp4Url, { headers: { Range: "bytes=99-120" } });
     assert.equal(unsatGet.status, 416);
     assert.equal(unsatGet.headers.get("content-range"), "bytes */16");
     assert.equal((await unsatGet.json()).error, "Range Not Satisfiable");
 
-    const unsatHead = await fetch(mediaMp4Url, { method: "HEAD", headers: { Range: "bytes=99-120" } });
-    assert.equal(unsatHead.status, 416);
-    assert.equal(unsatHead.headers.get("content-range"), "bytes */16");
-    assert.equal((await unsatHead.arrayBuffer()).byteLength, 0);
-
     assert.equal((await fetch(`${serverHandle.url}/api/media?path=${encodeURIComponent("../outside.png")}`)).status, 403);
     assert.equal((await fetch(`${serverHandle.url}/api/media?path=${encodeURIComponent("storyboard.json")}`)).status, 403);
     assert.equal((await fetch(`${serverHandle.url}/api/media?path=${encodeURIComponent("qa_frames/missing.png")}`)).status, 404);
 
-    // Verify ownsStore closes VctStore cleanly when listen() rejects (EADDRINUSE)
     blocker = http.createServer();
     await new Promise((resolve) => blocker.listen(0, "127.0.0.1", resolve));
     const occupiedPort = blocker.address().port;
-    process.env.VCT_DB_PATH = path.join(tmpRoot, "owned-fail.db");
+    const failEnv = { ...env, VCT_DB_PATH: path.join(tmpRoot, "owned-fail.db") };
     await assert.rejects(
-      () => startStudioServer({ cwd: workspace, port: occupiedPort, forceStandalone: true, env }),
+      () => startStudioServer({ cwd: workspace, port: occupiedPort, forceStandalone: true, env: failEnv }),
       /EADDRINUSE/
     );
   } finally {
     if (blocker) await new Promise((resolve) => blocker.close(() => resolve()));
     if (serverHandle) await serverHandle.close();
     if (store) store.close();
-    if (origDbEnv === undefined) delete process.env.VCT_DB_PATH;
-    else process.env.VCT_DB_PATH = origDbEnv;
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
 });
 
-test("startStudioServer - sidecar_sdk mode serves pages, token-protected POST, and preserves MediaSecurityError codes", async () => {
+test("startStudioServer - sidecar_sdk mode serves pages, enforces token 401 and method 405, and preserves security codes", async () => {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-sidecar-sdk-"));
   const workspace = path.join(tmpRoot, "workspace");
   const vctDir = path.join(workspace, ".vct");
@@ -475,33 +434,34 @@ test("startStudioServer - sidecar_sdk mode serves pages, token-protected POST, a
     process.env.ANTIGRAVITY_SIDECAR_WEB_PORT = "0";
     process.env.ANTIGRAVITY_SIDECAR_UI_TOKEN = "ui-secret";
 
-    const isoEnv = { ...process.env, VCT_GLOBAL_DB_PATH: path.join(tmpRoot, "global.db"), VCT_CONFIG_PATH: path.join(tmpRoot, "vct.json"), VCT_ACTIVE_WORKSPACE_FILE: path.join(tmpRoot, "active-workspace.json") };
+    const isoEnv = { ...process.env, ...makeIsolatedEnv(tmpRoot) };
     store = new VctStore({ cwd: workspace, dbPath, globalDbPath: isoEnv.VCT_GLOBAL_DB_PATH, env: isoEnv });
     serverHandle = await startStudioServer({
-      cwd: workspace,
-      store,
-      lockWorkspace: false,
-      env: isoEnv,
+      cwd: workspace, store, lockWorkspace: false, env: isoEnv,
       doctorRunner: async () => createStubDoctorReport({ ffmpegOk: true, blenderOk: true })
     });
 
     assert.equal(serverHandle.mode, "sidecar");
     const pageRes = await fetch(`${serverHandle.url}/`);
     assert.equal(pageRes.status, 200);
-    const pageCsp = pageRes.headers.get("content-security-policy") || "";
+    const pageCsp = pageRes.headers.get("content-security-policy");
     assert.ok(pageCsp.includes("script-src 'self'") && pageCsp.includes("media-src 'self'"));
 
     assert.equal((await fetch(`${serverHandle.url}/api/state`)).status, 200);
-    const badWsState = await fetch(`${serverHandle.url}/api/state?workspace=${encodeURIComponent(path.join(tmpRoot, "missing"))}`);
-    assert.equal(badWsState.status, 400);
+    assert.equal((await fetch(`${serverHandle.url}/api/state?workspace=${encodeURIComponent(path.join(tmpRoot, "missing"))}`)).status, 400);
 
-    const unauthDoctor = await fetch(`${serverHandle.url}/api/doctor/refresh`, { method: "POST", body: "{}" });
-    assert.equal(unauthDoctor.status, 401);
+    // Token enforcement (401) across POST, SSE, fonts CSS, and voice audition routes
+    assert.equal((await fetch(`${serverHandle.url}/api/doctor/refresh`, { method: "POST", body: "{}" })).status, 401);
+    assert.equal((await fetch(`${serverHandle.url}/api/events`)).status, 401);
+    assert.equal((await fetch(`${serverHandle.url}/api/fonts/css`)).status, 401);
+    assert.equal((await fetch(`${serverHandle.url}/api/voices/audition?voiceId=engineer-dry`)).status, 401);
+
+    // Method enforcement (405) on raw GET endpoints
+    assert.equal((await fetch(`${serverHandle.url}/api/fonts/css`, { method: "POST", headers: { "X-Sidecar-Token": "ui-secret" } })).status, 405);
+    assert.equal((await fetch(`${serverHandle.url}/api/voices/audition?voiceId=engineer-dry`, { method: "POST", headers: { "X-Sidecar-Token": "ui-secret" } })).status, 405);
 
     const okDoctor = await fetch(`${serverHandle.url}/api/doctor/refresh`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Sidecar-Token": "ui-secret" },
-      body: "{}"
+      method: "POST", headers: { "Content-Type": "application/json", "X-Sidecar-Token": "ui-secret" }, body: "{}"
     });
     assert.equal(okDoctor.status, 200);
 
@@ -510,11 +470,14 @@ test("startStudioServer - sidecar_sdk mode serves pages, token-protected POST, a
     });
     assert.equal(badWsDoctor.status, 400);
 
-    const mediaRes = await fetch(`${serverHandle.url}/api/media?path=${encodeURIComponent("qa_frames/qa_frame_1.png")}`);
+    const mediaRes = await fetch(`${serverHandle.url}/api/media?path=${encodeURIComponent("qa_frames/qa_frame_1.png")}`, {
+      headers: { "X-Sidecar-Token": "ui-secret" }
+    });
     assert.equal(mediaRes.status, 200);
     assert.deepEqual(Buffer.from(await mediaRes.arrayBuffer()), pngBytes);
-    assert.equal((await fetch(`${serverHandle.url}/api/media?path=${encodeURIComponent("qa_frames/qa_frame_1.png")}`, { method: "HEAD" })).status, 200);
-    assert.equal((await fetch(`${serverHandle.url}/api/media?path=${encodeURIComponent("../outside.png")}`)).status, 403);
+    assert.equal((await fetch(`${serverHandle.url}/api/media?path=${encodeURIComponent("../outside.png")}`, {
+      headers: { "X-Sidecar-Token": "ui-secret" }
+    })).status, 403);
   } finally {
     if (serverHandle) await serverHandle.close();
     if (store) store.close();

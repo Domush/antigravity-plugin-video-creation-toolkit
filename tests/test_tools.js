@@ -3,98 +3,12 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { VctStore, VctStoreRegistry } from "../lib/store.js";
+import { VctStoreRegistry } from "../lib/store.js";
 import { PLUGIN_ROOT } from "../lib/store-schema.js";
 import { readActiveWorkspace } from "../hooks/hook-utils.js";
 import { createTools } from "../lib/tools.js";
 import { analyzeScript, extractYouTubeVideoId, parseCaptionXml } from "../lib/research.js";
-
-function createTestToolsEnv(prefix, { binaryRunner, youtubeFetcher } = {}) {
-  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-  const dbPath = path.join(tmpRoot, "vct.db");
-  const globalDbPath = path.join(tmpRoot, "global.db");
-  const env = {
-    VCT_GLOBAL_DB_PATH: globalDbPath,
-    VCT_CONFIG_PATH: path.join(tmpRoot, "vct.json"),
-    VCT_ACTIVE_WORKSPACE_FILE: path.join(tmpRoot, "active-workspace.json")
-  };
-  const worktree = path.join(tmpRoot, "project");
-  fs.mkdirSync(worktree, { recursive: true });
-  const mediaFile = path.join(worktree, "sample.mp4");
-  fs.writeFileSync(mediaFile, "dummy-media-bytes", "utf8");
-  const store = new VctStore({ dbPath, globalDbPath, env, cwd: worktree });
-
-  const defaultBinaryRunner = async (bin, args) => {
-    if (bin.includes("ffprobe")) {
-      return {
-        stdout: JSON.stringify({
-          format: { format_name: "mov,mp4", duration: "12.5", bit_rate: "2400000" },
-          streams: [
-            { codec_type: "video", codec_name: "h264", width: 1920, height: 1080, avg_frame_rate: "30/1", pix_fmt: "yuv420p" },
-            { codec_type: "audio", codec_name: "aac", sample_rate: "48000", channels: 2 }
-          ]
-        }),
-        stderr: ""
-      };
-    }
-    if (args.includes("volumedetect")) {
-      return { stdout: "", stderr: "mean_volume: -16.4 dB\nmax_volume: -1.2 dB\n" };
-    }
-    if (args[0] && String(args[0]).endsWith("contact_sheet.mjs")) {
-      const outIdx = args.indexOf("--out");
-      const outArg = outIdx !== -1 ? args[outIdx + 1] : args[args.length - 1];
-      fs.mkdirSync(path.dirname(outArg), { recursive: true });
-      fs.writeFileSync(outArg, "png", "utf8");
-      return {
-        stdout: JSON.stringify({
-          ok: true,
-          mode: "video_contact_sheet",
-          outPath: outArg,
-          stillsDir: null,
-          stillPaths: [],
-          shotCount: 0
-        }),
-        stderr: ""
-      };
-    }
-    const outArg = args[args.length - 1];
-    fs.mkdirSync(path.dirname(outArg), { recursive: true });
-    fs.writeFileSync(outArg, "png", "utf8");
-    return { stdout: "", stderr: "" };
-  };
-
-  const tools = createTools({
-    store,
-    getCwd: () => worktree,
-    getSessionId: () => "test-session",
-    env,
-    binaryRunner: binaryRunner || defaultBinaryRunner,
-    youtubeFetcher:
-      youtubeFetcher ||
-      (async (url) => ({
-        videoId: "dfGifpSSCfM",
-        url,
-        title: "Sample Video",
-        author: "Creator",
-        lengthSeconds: 120,
-        transcriptLanguage: "en",
-        transcriptText: "Sample transcript text",
-        transcriptSegments: []
-      }))
-  });
-
-  return {
-    tmpRoot,
-    worktree,
-    mediaFile,
-    store,
-    tools,
-    cleanup() {
-      store.close();
-      fs.rmSync(tmpRoot, { recursive: true, force: true });
-    }
-  };
-}
+import { createTestToolsEnv } from "./helpers/group-b-helpers.js";
 
 test("research helpers - YouTube ID extraction, caption XML parsing, and script check", () => {
   assert.equal(extractYouTubeVideoId("https://youtu.be/dfGifpSSCfM?si=123"), "dfGifpSSCfM");
@@ -120,21 +34,46 @@ test("research helpers - YouTube ID extraction, caption XML parsing, and script 
   assert.ok(analysis.warnings.some((w) => w.includes("Weak greeting opener")));
 });
 
-test("createTools - brand, learn, storyboard, research, probe, and qa workflows", async () => {
+test("createTools - 5-axis profile, learn, storyboard, research, probe, and qa workflows", async () => {
   const ctx = createTestToolsEnv("vct-tools-");
   const { tools } = ctx;
   try {
-    const tpls = await tools.vct_brand({ action: "template_list" });
-    assert.equal(tpls.templates.length, 6);
-    assert.ok(tpls.templates.some((t) => t.id === "neutral"));
+    const axes = await tools.vct_brand({ action: "axes_list" });
+    assert.equal(axes.action, "axes_list");
+    assert.ok(axes.formats.length >= 4);
+    assert.ok(axes.themes.length >= 1);
+    assert.ok(axes.mediums.length >= 1);
+    assert.ok(axes.editorials.length >= 1);
+    assert.equal(axes.bundles.length, 6);
 
-    const initBrand = await tools.vct_brand({
+    const bundles = await tools.vct_brand({ action: "bundle_list" });
+    assert.equal(bundles.bundles.length, 6);
+    assert.ok(bundles.bundles.some((b) => b.id === "neutral"));
+
+    const catalog = await tools.vct_brand({ action: "theme_catalog", source: "builtin" });
+    assert.equal(catalog.action, "theme_catalog");
+    assert.ok(catalog.count >= 1);
+    assert.ok(catalog.items.every((item) => item.source === "builtin"));
+
+    const initProfile = await tools.vct_brand({
       action: "init",
-      templateId: "creator",
-      config: { colors: { accent: "#10B981" } },
+      bundle: "creator",
+      config: { theme: { colors: { accent: "#10B981" } } },
       activeEngine: "hyperframes"
     });
-    assert.equal(initBrand.brand.colors.accent, "#10B981");
+    assert.equal(initProfile.profile.schemaVersion, 2);
+    assert.equal(initProfile.profile.theme.colors.accent, "#10B981");
+
+    const exported = await tools.vct_brand({
+      action: "export_hyperframes",
+      outPath: "hf/index.html",
+      title: "Demo Export",
+      compositionId: "hero",
+      durationSec: 8
+    });
+    assert.equal(exported.action, "export_hyperframes");
+    assert.equal(exported.compositionId, "hero");
+    assert.equal(fs.existsSync(exported.outPath), true);
 
     const learned = await tools.vct_learn({
       action: "add",
@@ -172,13 +111,15 @@ test("createTools - brand, learn, storyboard, research, probe, and qa workflows"
 
     const yt = await tools.vct_research({ mode: "video", url: "https://youtu.be/dfGifpSSCfM", save: true });
     assert.equal(fs.existsSync(yt.savedPath), true);
+    assert.equal(typeof yt.axisTakeaways?.format === "string" && yt.axisTakeaways.format.length > 0, true);
+    assert.equal(typeof yt.axisTakeaways?.editorial === "string" && yt.axisTakeaways.editorial.length > 0, true);
 
     const status = await tools.vct_status({ limit: 10 });
     assert.ok(status.jobs.length >= 4);
     assert.equal(status.learnedRules.length, 1);
 
     await assert.rejects(() => tools.vct_probe({ filePath: "missing.mp4" }), /Media file not found/);
-    await assert.rejects(() => tools.vct_brand({ action: "init", templateId: "nope" }), /Unknown brand template/);
+    await assert.rejects(() => tools.vct_brand({ action: "init", bundle: "nope" }), /Unknown bundle/);
   } finally {
     ctx.cleanup();
   }
@@ -216,7 +157,7 @@ test("vct_qa - sampleCount: 0 disables extraction and cleans stale frames; valid
     assert.equal(fs.existsSync(staleFrame), false);
     assert.equal(fs.existsSync(keepFile), true);
     assert.equal(qa.passed, false);
-    assert.ok(qa.warnings.some((w) => w.includes("Brand gate failed: requireBrandSystem is enabled")));
+    assert.ok(qa.warnings.some((w) => w.includes("Profile gate failed: requireBrandSystem is enabled")));
 
     for (const invalid of [-1, 1.5, "2", Number.NaN]) {
       await assert.rejects(
@@ -276,20 +217,20 @@ test("vct_brand & vct_storyboard - input validation and strict durationSec contr
   try {
     for (const badConfig of [["not-an-object"], "str", 42]) {
       await assert.rejects(
-        () => ctx.tools.vct_brand({ action: "init", templateId: "creator", config: badConfig }),
+        () => ctx.tools.vct_brand({ action: "init", bundle: "creator", config: badConfig }),
         (err) => err instanceof TypeError && err.message.includes("plain object")
       );
       await assert.rejects(
         () => ctx.tools.vct_brand({ action: "set", config: badConfig }),
-        (err) => err instanceof TypeError && err.message.includes("plain config object")
+        (err) => err instanceof TypeError && err.message.includes("plain object")
       );
     }
     await assert.rejects(
-      () => ctx.tools.vct_brand({ action: "init", templateId: "creator", config: { colors: ["red"] } }),
-      (err) => err instanceof TypeError && err.message.includes("config.colors must be a plain object")
+      () => ctx.tools.vct_brand({ action: "init", bundle: "creator", config: { colors: { accent: "#fff" } } }),
+      (err) => err instanceof TypeError && err.message.includes("Unknown vct_brand config key")
     );
     await assert.rejects(
-      () => ctx.tools.vct_brand({ action: "init", templateId: "creator", activeEngine: "premiere" }),
+      () => ctx.tools.vct_brand({ action: "init", bundle: "creator", activeEngine: "premiere" }),
       (err) => err instanceof TypeError && err.message.includes("Invalid activeEngine")
     );
 
@@ -358,10 +299,10 @@ test("createTools multiWorkspace - relative projectDir, PLUGIN_ROOT rejection, a
     // Relative projectDir resolves against getCwd() (projA), NOT process.cwd() (PLUGIN_ROOT)
     const nestedBrand = await tools.vct_brand({
       action: "init",
-      templateId: "creator",
+      bundle: "creator",
       projectDir: "nested-sub"
     });
-    assert.equal(nestedBrand.brandPath, path.join(nestedSub, ".vct", "brand-design-system.json"));
+    assert.equal(nestedBrand.profilePath, path.join(nestedSub, ".vct", "profile.json"));
     assert.equal(readActiveWorkspace(env), path.resolve(nestedSub));
 
     // Explicit projectDir updates active workspace pointer and isolates project vs global learned rules
@@ -432,12 +373,12 @@ test("createTools multiWorkspace - relative projectDir, PLUGIN_ROOT rejection, a
 test("vct_brand & vct_research expose targetAudience choices and default cleanly to end-users", async () => {
   const ctx = createTestToolsEnv("vct-tools-audience-");
   try {
-    const listed = await ctx.tools.vct_brand({ action: "template_list" });
+    const listed = await ctx.tools.vct_brand({ action: "bundle_list" });
     assert.ok(Array.isArray(listed.audiences) && listed.audiences.length === 4);
     assert.equal(listed.audiences.map((a) => a.id).includes("end-users"), true);
 
-    const initialized = await ctx.tools.vct_brand({ action: "init", templateId: "neutral" });
-    assert.equal(initialized.brand.script.targetAudience, "end-users");
+    const initialized = await ctx.tools.vct_brand({ action: "init", bundle: "neutral" });
+    assert.equal(initialized.profile.editorial.script.targetAudience, "end-users");
 
     const scriptCheck = await ctx.tools.vct_research({
       mode: "script_check",
@@ -448,21 +389,107 @@ test("vct_brand & vct_research expose targetAudience choices and default cleanly
 
     const customAudience = await ctx.tools.vct_brand({
       action: "init",
-      templateId: "neutral",
+      bundle: "neutral",
       targetAudience: "Medical Researchers",
       language: "es"
     });
-    assert.equal(customAudience.brand.script.targetAudience, "Medical Researchers");
-    assert.equal(customAudience.brand.script.language, "es");
+    assert.equal(customAudience.profile.editorial.script.targetAudience, "Medical Researchers");
+    assert.equal(customAudience.profile.editorial.script.language, "es");
 
     await assert.rejects(
-      () => ctx.tools.vct_brand({ action: "init", templateId: "neutral", targetAudience: "   " }),
+      () => ctx.tools.vct_brand({ action: "init", bundle: "neutral", targetAudience: "   " }),
       TypeError
     );
     await assert.rejects(
-      () => ctx.tools.vct_brand({ action: "init", templateId: "neutral", targetAudience: 42 }),
+      () => ctx.tools.vct_brand({ action: "init", bundle: "neutral", targetAudience: 42 }),
       TypeError
     );
+  } finally {
+    ctx.cleanup();
+  }
+});
+
+test("vct_brand clone_style & install_theme - applyAxes subset, medium rejection, SFX preservation, and low-confidence gate", async () => {
+  const ctx = createTestToolsEnv("vct-tools-clone-gate-", {
+    binaryRunner: async (bin, args) => {
+      if (String(args[0] || "").endsWith("style_probe.mjs")) {
+        return {
+          stdout: JSON.stringify({
+            ok: true,
+            videoCount: 1,
+            aggregate: {
+              resolution: "1080x1350",
+              aspectRatio: "4:5",
+              fps: 24,
+              avgCutsPerMinute: 18,
+              avgShotSeconds: 3.3,
+              colors: { background: "#0A0A0F", primary: "#F8FAFC", accent: "#38BDF8" },
+              contactSheetPaths: []
+            },
+            extractedAxes: {
+              format: { resolution: "1080x1350", aspectRatio: "4:5", fps: 24, suggestedTargetLufs: -14 },
+              theme: { source: "reference-video", colors: { background: "#0A0A0F", primary: "#F8FAFC", accent: "#38BDF8" } },
+              editorial: { pacing: { maxShotSeconds: 3.3, zoomOnEmphasis: true } },
+              mediumHints: { cadence: "fast", brightness: "dark", saturation: "vibrant", tags: ["high-contrast"] }
+            }
+          }),
+          stderr: ""
+        };
+      }
+      return { stdout: "", stderr: "" };
+    }
+  });
+  try {
+    const initial = await ctx.tools.vct_brand({
+      action: "init",
+      bundle: "creator",
+      config: {
+        editorial: {
+          sfx: { pack: "custom-foley", ambienceDb: -32, transitionDb: -15, accentDb: -12, bgmDuckDb: -24 }
+        }
+      }
+    });
+    assert.equal(initial.profile.editorial.sfx.pack, "custom-foley");
+
+    // Reject auto-applying "medium" in clone_style
+    await assert.rejects(
+      () => ctx.tools.vct_brand({ action: "clone_style", referenceVideos: ["sample.mp4"], applyAxes: ["format", "medium"] }),
+      (err) => err instanceof TypeError && err.message.includes('Axis "medium" cannot be auto-applied by clone_style')
+    );
+
+    // Apply subset ["format", "editorial"] -> theme remains untouched AND custom SFX mix is preserved
+    const origAccent = initial.profile.theme.colors.accent;
+    const cloned = await ctx.tools.vct_brand({
+      action: "clone_style",
+      referenceVideos: ["sample.mp4"],
+      applyAxes: ["format", "editorial"]
+    });
+    assert.deepEqual(cloned.appliedAxes, ["format", "editorial"]);
+    assert.equal(cloned.profile.format.aspectRatio, "4:5");
+    assert.equal(cloned.profile.format.resolution, "1080x1350");
+    assert.equal(cloned.profile.format.fps, 24);
+    assert.equal(cloned.profile.format.targetLufs, -14);
+    assert.equal(cloned.profile.editorial.pacing.maxShotSeconds, 3.3);
+    assert.equal(cloned.profile.editorial.pacing.zoomOnEmphasis, true);
+    assert.equal(cloned.profile.editorial.sfx.pack, "custom-foley");
+    assert.equal(cloned.profile.editorial.sfx.ambienceDb, -32);
+    assert.equal(cloned.profile.theme.colors.accent, origAccent);
+
+    // Low-confidence DESIGN.md install_theme leaves .vct/profile.json unchanged
+    const profileBeforePath = path.join(ctx.worktree, ".vct", "profile.json");
+    const profileBeforeRaw = fs.readFileSync(profileBeforePath, "utf8");
+    const lowConfFile = path.join(ctx.worktree, "vague-design.md");
+    fs.writeFileSync(lowConfFile, "# Notes\nJust some vague prose without hex colors or font names.\n", "utf8");
+    const installRes = await ctx.tools.vct_brand({
+      action: "install_theme",
+      source: "local",
+      localFilePath: lowConfFile,
+      slug: "vague-local"
+    });
+    assert.equal(installRes.action, "install_theme");
+    assert.equal(installRes.needsConfirmation, true);
+    assert.equal(installRes.appliedToProfile, false);
+    assert.equal(fs.readFileSync(profileBeforePath, "utf8"), profileBeforeRaw);
   } finally {
     ctx.cleanup();
   }

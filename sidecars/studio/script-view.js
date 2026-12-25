@@ -118,7 +118,7 @@
     const svg = document.createElementNS(NS, "svg");
     svg.setAttribute("viewBox", `0 0 ${wf.bars.length * 4} 36`);
     svg.setAttribute("preserveAspectRatio", "none");
-    svg.style.cssText = "width:100%;height:34px;display:block;cursor:pointer;background:var(--well);border:1px solid var(--border);border-radius:5px;padding:3px 2px;";
+    svg.classList.add("vo-waveform-svg");
     svg.title = `Peak ${wf.peakDb} dBFS · Lead silence ${wf.leadingSilenceMs}ms · Click to seek`;
     wf.bars.forEach((amp, i) => {
       const h = Math.max(2, Math.round(amp * 30));

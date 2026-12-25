@@ -1,0 +1,30 @@
+{
+  "id": "lemo-neo-noir",
+  "name": "Lemo Neo-Noir Anamorphic",
+  "description": "High-contrast chiaroscuro staging with fine film halation, shallow depth of field, and deliberate dolly push-ins.",
+  "sourceFamily": "lemo-opuscar",
+  "engine": "hyperframes",
+  "compatibleEngines": ["hyperframes", "ffmpeg"],
+  "runtime": "gsap-dom",
+  "runtimeRequirements": [],
+  "motionGrammar": {
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+    "enterEase": "outQuart",
+    "exitEase": "inOutCubic",
+    "staggerMs": 90,
+    "banLinear": true,
+    "cadence": "measured-cinematic",
+    "transitions": ["cross-dissolve", "dip-to-black", "match-cut"],
+    "textures": ["35mm-film-grain", "subtle-halation"],
+    "cameraStyle": "Slow anamorphic dolly push-in, 35mm-50mm prime, shallow depth of field",
+    "lighting": "Low-key split key light with cool rim fill and strong negative space",
+    "postFx": ["subtle-halation", "35mm-film-grain", "letterbox-239"]
+  },
+  "aestheticTags": ["film", "noir", "cinematic", "narrative", "anamorphic"],
+  "compatibleShots": ["quote-card", "word-screen", "lower-third", "beat-montage"],
+  "registryHints": ["film-grain-overlay", "letterbox-frame", "chapter-title", "vignette-grade"],
+  "promptHints": [
+    "Preserve negative space around subject silhouettes; avoid flat uniform backgrounds.",
+    "Use 500ms cubic-bezier(0.22, 1, 0.36, 1) eases for chapter titles."
+  ]
+}

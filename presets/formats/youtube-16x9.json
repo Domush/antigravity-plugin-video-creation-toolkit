@@ -1,0 +1,16 @@
+{
+  "id": "youtube-16x9",
+  "name": "YouTube Widescreen 16:9",
+  "description": "Standard 1080p landscape format for tutorials, essays, product demos, and long-form YouTube uploads.",
+  "aspectRatio": "16:9",
+  "resolution": "1920x1080",
+  "fps": 30,
+  "maxDurationSec": null,
+  "safeZones": {
+    "top": 64,
+    "right": 96,
+    "bottom": 120,
+    "left": 96
+  },
+  "targetLufs": -16
+}

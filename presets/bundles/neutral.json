@@ -1,0 +1,9 @@
+{
+  "id": "neutral",
+  "name": "Neutral Studio Baseline",
+  "description": "Balanced 16:9 baseline with neutral dark theme, crisp product UI medium, and clear tutorial narration.",
+  "format": "youtube-16x9",
+  "theme": "neutral-dark",
+  "medium": "editorial-dark-ui",
+  "editorial": "educator-clear"
+}

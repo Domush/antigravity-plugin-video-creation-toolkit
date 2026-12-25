@@ -19,6 +19,8 @@ import { extractWavWaveform } from "../lib/waveform.js";
 import { listVoiceProfiles, saveVoiceProfile, getVoiceProfile } from "../lib/voice-library.js";
 import { runPreflight } from "../lib/preflight.js";
 import { buildVctInitScript } from "../lib/vct-runtime-script.js";
+import { resolveBundleProfile } from "../lib/presets.js";
+import { VctStore } from "../lib/store.js";
 import {
   updateMediaReviewDecision,
   readReviewNotes,
@@ -27,9 +29,12 @@ import {
   promoteNoteToRule,
   patchScriptSegmentInline,
   readJobLogTail,
-  selectWorkspaceVoice
+  cancelWorkspaceJob,
+  selectWorkspaceVoice,
+  createStudioActionHandlers
 } from "../lib/studio-actions.js";
-import { collectStoryboardAndQaSection } from "../lib/studio-media.js";
+import { sanitizeVoiceProfile } from "../lib/studio-brand-actions.js";
+import { MediaSecurityError, collectStoryboardAndQaSection } from "../lib/studio-media.js";
 
 test("timeline-resolver - aligns display tokens, builds caption chunks, and resolves word-anchored/relative cues", () => {
   const words = normalizeTimedWords([
@@ -193,7 +198,7 @@ test("qa-media - probes stream specs, resolution, duration, and EBU R128 loudnes
     });
     assert.equal(passRes.passed, true);
     assert.equal(passRes.metrics.resolution, "1080x1920");
-    assert.equal(passRes.metrics.loudness?.integratedLufs ?? passRes.metrics.integratedLufs, -14.2);
+    assert.equal(passRes.metrics.integratedLufs, -14.2);
 
     const failRes = await runMediaQa({
       videoPath: mp4,
@@ -291,16 +296,15 @@ test("sfx-synth, waveform, voice-library, and preflight work deterministically",
     assert.equal(pre.passed, false);
     assert.ok(pre.errors.some((w) => w.includes("59s")));
 
-    // 9:16 brands without an explicit maxDurationSec do not trigger an arbitrary 59s error
-    fs.writeFileSync(
-      path.join(tmpRoot, "brand-9x16.json"),
-      JSON.stringify({ aspectRatio: "9:16", fonts: { heading: "Space Grotesk" } }),
-      "utf8"
-    );
+    // 9:16 v2 profiles without an explicit maxDurationSec do not trigger an arbitrary 59s error
+    const profile9x16 = resolveBundleProfile("shorts-vertical");
+    profile9x16.format.maxDurationSec = null;
+    profile9x16.theme.fonts.heading = "Space Grotesk";
+    fs.writeFileSync(path.join(tmpRoot, "profile-9x16.json"), JSON.stringify(profile9x16), "utf8");
     const preUnbounded = runPreflight({
       cwd: tmpRoot,
       entry: htmlPath,
-      brandPath: "brand-9x16.json",
+      profilePath: "profile-9x16.json",
       storyboardPath: "sb.json"
     });
     assert.equal(preUnbounded.passed, true);
@@ -339,57 +343,135 @@ test("vct-runtime-script generates timeline helper runtime", () => {
   assert.equal(sandbox.window.__VCT__.cueProgress("node_ping", 0.5, null, 0.6), 0.5);
 });
 
-test("studio-actions - review decisions, notes lifecycle, rule promotion, inline script patch, log tail containment, voice selection", () => {
+test("studio-actions - review decisions, corrupt manifest 409, notes lifecycle, rule promotion, inline script patch, log tail containment, voice selection", () => {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-actions-"));
+  const otherWs = path.join(tmpRoot, "other-ws");
+  const isoEnv = { VCT_VOICES_DIR: path.join(tmpRoot, "voices"), VCT_GLOBAL_DB_PATH: path.join(tmpRoot, "global.db"), VCT_CONFIG_PATH: path.join(tmpRoot, "vct.json") };
+  let store = null;
   try {
     const vctDir = path.join(tmpRoot, ".vct");
     fs.mkdirSync(path.join(vctDir, "logs"), { recursive: true });
-    fs.writeFileSync(path.join(vctDir, "brand-design-system.json"), JSON.stringify({ id: "dev-technical", voiceover: {} }), "utf8");
+    fs.mkdirSync(otherWs, { recursive: true });
+    store = new VctStore({ cwd: tmpRoot, dbPath: path.join(vctDir, "vct.db"), globalDbPath: isoEnv.VCT_GLOBAL_DB_PATH, env: isoEnv });
+    const initialProfile = resolveBundleProfile("shorts-vertical");
+    store.saveProfile(tmpRoot, initialProfile, { writeFiles: true });
     fs.writeFileSync(path.join(vctDir, "script.json"), JSON.stringify({
-      version: 1,
-      targetWpm: 150,
+      version: 1, targetWpm: 150,
       segments: [
         { id: "hook", index: 1, title: "Hook", text: "Old hook line", visualCue: "Hero card", stale: false },
         { id: "outro", index: 2, title: "Outro", text: "Final wrap up line", visualCue: "Outro card", stale: false }
       ]
     }), "utf8");
-    fs.writeFileSync(path.join(vctDir, "logs", "job.log"), "line1\nline2\nline3\n", "utf8");
+    fs.writeFileSync(path.join(vctDir, "logs", "job.log"), `${"x".repeat(2048)}\nline1\nline2\nline3\n`, "utf8");
+    const assertHttp = (fn, status) => assert.throws(fn, (err) => err instanceof MediaSecurityError && err.statusCode === status);
 
     const dec = updateMediaReviewDecision({ workspaceRoot: tmpRoot, id: "shot_1", status: "approved", notes: "Clean" });
     assert.equal(dec.status, "approved");
+    assertHttp(() => updateMediaReviewDecision({ workspaceRoot: tmpRoot, id: "   ", status: "approved" }), 400);
+    assertHttp(() => updateMediaReviewDecision({ workspaceRoot: tmpRoot, id: "shot_1", status: "maybe" }), 400);
+
+    // Corrupt media-review.json must fail fast with 409 Conflict
+    fs.writeFileSync(path.join(vctDir, "media-review.json"), "{corrupt-json", "utf8");
+    assert.throws(() => updateMediaReviewDecision({ workspaceRoot: tmpRoot, id: "shot_1", status: "rejected" }),
+      (err) => err instanceof MediaSecurityError && err.statusCode === 409 && /Malformed JSON/i.test(err.message));
+    fs.writeFileSync(path.join(vctDir, "media-review.json"), JSON.stringify({ version: 1, items: [] }), "utf8");
+
+    assertHttp(() => addReviewNote({ workspaceRoot: tmpRoot, timeSec: 1, category: "pacing", text: "   " }), 400);
+    assertHttp(() => deleteReviewNote({ workspaceRoot: tmpRoot, id: "" }), 400);
+    assertHttp(() => promoteNoteToRule({ workspaceRoot: tmpRoot, store, id: "missing-note", scope: "project" }), 404);
 
     const added = addReviewNote({ workspaceRoot: tmpRoot, timeSec: 12.5, category: "pacing", text: "Tighten cut at 12s" });
     assert.equal(added.items.length, 1);
-    const promoted = promoteNoteToRule({ workspaceRoot: tmpRoot, id: added.note.id, scope: "project" });
+    const promoted = promoteNoteToRule({ workspaceRoot: tmpRoot, store, id: added.note.id, scope: "project" });
     assert.equal(promoted.items[0].promoted, true);
     assert.ok(fs.readFileSync(path.join(vctDir, "LEARNED_RULES.md"), "utf8").includes("Tighten cut at 12s"));
-    const afterDel = deleteReviewNote({ workspaceRoot: tmpRoot, id: added.note.id });
-    assert.equal(afterDel.items.length, 0);
+    assert.equal(deleteReviewNote({ workspaceRoot: tmpRoot, id: added.note.id }).items.length, 0);
     assert.equal(readReviewNotes(tmpRoot).length, 0);
 
-    const patched = patchScriptSegmentInline({ workspaceRoot: tmpRoot, segmentId: "hook", text: "New concise hook line", pauseAfterMs: 140 });
-    assert.equal(patched.ok, true);
+    assertHttp(() => patchScriptSegmentInline({ workspaceRoot: tmpRoot, store, segmentId: "", text: "x" }), 400);
+    assertHttp(() => patchScriptSegmentInline({ workspaceRoot: tmpRoot, store, segmentId: "unknown", text: "x" }), 404);
+    assert.equal(patchScriptSegmentInline({ workspaceRoot: tmpRoot, store, segmentId: "hook", text: "New concise hook line", pauseAfterMs: 140 }).ok, true);
     const updatedScript = JSON.parse(fs.readFileSync(path.join(vctDir, "script.json"), "utf8"));
     assert.equal(updatedScript.segments[0].stale, true);
     assert.equal(updatedScript.segments[0].pauseAfterMs, 140);
+    fs.writeFileSync(path.join(vctDir, "script.json"), "{bad-script", "utf8");
+    assertHttp(() => patchScriptSegmentInline({ workspaceRoot: tmpRoot, store, segmentId: "hook", text: "x" }), 409);
 
-    const tail = readJobLogTail({ workspaceRoot: tmpRoot, logPath: ".vct/logs/job.log" });
+    // readJobLogTail enforces relative path inside .vct/logs/ and clamps maxBytes to [1024, 262144]
+    assertHttp(() => readJobLogTail({ workspaceRoot: tmpRoot, logPath: "" }), 400);
+    assertHttp(() => readJobLogTail({ workspaceRoot: tmpRoot, logPath: ".vct/logs/missing.log" }), 404);
+    const tail = readJobLogTail({ workspaceRoot: tmpRoot, logPath: ".vct/logs/job.log", maxBytes: 128 });
     assert.ok(tail.content.includes("line3"));
-    assert.throws(() => readJobLogTail({ workspaceRoot: tmpRoot, logPath: ".vct/brand-design-system.json" }), /403|inside \.vct\/logs/);
+    assert.equal(tail.logPath, path.join(".vct", "logs", "job.log"));
+    assert.equal(tail.truncated, true);
+    assert.equal(Buffer.byteLength(tail.content, "utf8"), 1024);
+    assertHttp(() => readJobLogTail({ workspaceRoot: tmpRoot, logPath: ".vct/profile.json" }), 403);
+    assertHttp(() => readJobLogTail({ workspaceRoot: tmpRoot, logPath: path.join(vctDir, "logs", "job.log") }), 403);
 
-    const env = { VCT_VOICES_DIR: path.join(tmpRoot, "voices") };
-    const voiceSel = selectWorkspaceVoice({ workspaceRoot: tmpRoot, voiceId: "engineer-dry", env });
+    // cancelWorkspaceJob strictly scopes to job.worktree and rejects invalid/missing/terminal jobs
+    assertHttp(() => cancelWorkspaceJob({ workspaceRoot: tmpRoot, store, jobId: "not-an-id" }), 400);
+    assertHttp(() => cancelWorkspaceJob({ workspaceRoot: tmpRoot, store, jobId: 999999 }), 404);
+    const foreignJob = store.recordJob({ sessionId: "s-other", worktree: otherWs, tool: "vct_render", engine: "hyperframes", status: "running" });
+    assert.throws(() => cancelWorkspaceJob({ workspaceRoot: tmpRoot, store, jobId: foreignJob }),
+      (err) => err instanceof MediaSecurityError && err.statusCode === 403 && /does not belong/i.test(err.message));
+    assertHttp(() => cancelWorkspaceJob({ workspaceRoot: tmpRoot, store: { getJob: () => ({ id: 99, status: "running", pid: null, worktree: null }) }, jobId: 99 }), 403);
+    const localJob = store.recordJob({ sessionId: "s-local", worktree: tmpRoot, tool: "vct_render", engine: "hyperframes", status: "running", pid: null });
+    const cancelled = cancelWorkspaceJob({ workspaceRoot: tmpRoot, store, jobId: localJob });
+    assert.equal(cancelled.ok, true);
+    assert.equal(cancelled.jobId, localJob);
+    assert.equal(store.getJob(localJob).status, "cancelled");
+    assertHttp(() => cancelWorkspaceJob({ workspaceRoot: tmpRoot, store, jobId: localJob }), 409);
+
+    // selectWorkspaceVoice clears activeBundle, redacts referenceAudio to "reference.wav", and preserves full path on disk
+    assertHttp(() => selectWorkspaceVoice({ workspaceRoot: tmpRoot, store, voiceId: "no-such-voice", env: isoEnv }), 404);
+    const generated = generateTactileSfxPack(path.join(tmpRoot, "sfx"));
+    saveVoiceProfile({ id: "engineer-dry", name: "Dry Senior Engineer", referenceAudio: generated.files[0].path, referenceText: "Context mode cuts output bloat cleanly.", env: isoEnv });
+    const rawVoice = getVoiceProfile("engineer-dry", { env: isoEnv });
+    const voiceSel = selectWorkspaceVoice({ workspaceRoot: tmpRoot, store, voiceId: "engineer-dry", env: isoEnv });
     assert.equal(voiceSel.voiceId, "engineer-dry");
+    assert.equal(voiceSel.ready, true);
+    assert.equal(voiceSel.profile.activeBundle, null);
+    assert.equal(voiceSel.profile.editorial.voiceover.referenceAudio, "reference.wav");
+    assert.equal(path.isAbsolute(voiceSel.profile.editorial.voiceover.referenceAudio), false);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(vctDir, "profile.json"), "utf8")).editorial.voiceover.referenceAudio, rawVoice.referenceAudio);
+
+    const dto = sanitizeVoiceProfile(rawVoice, isoEnv);
+    assert.equal("auditionPath" in dto, false);
+    assert.equal("referenceAudio" in dto, false);
+
+    // Seed an installed theme to verify non-vacuous installedPath stripping
+    const themesDir = path.join(vctDir, "themes");
+    fs.mkdirSync(themesDir, { recursive: true });
+    fs.writeFileSync(path.join(themesDir, "acme-theme.json"), JSON.stringify({ slug: "acme-theme", source: "local", installedPath: ".vct/themes/acme-theme.json", theme: initialProfile.theme }), "utf8");
+
+    const handlers = createStudioActionHandlers({ resolveWorkspace: () => tmpRoot, getStoreForWorkspace: () => store, env: isoEnv });
+    const voicesDto = handlers.getVoices();
+    assert.ok(voicesDto.items.length > 0);
+    for (const v of voicesDto.items) { assert.equal("auditionPath" in v, false); assert.equal("referenceAudio" in v, false); }
+    const axesDto = handlers.getAxes({ workspace: tmpRoot });
+    assert.equal(axesDto.installedThemes.length, 1);
+    for (const t of axesDto.installedThemes) assert.equal("installedPath" in t, false);
+
+    // parseBool("false") via axis + patch merge preserves sibling theme keys
+    const mergedTheme = handlers.postProfileUpdate({ workspace: tmpRoot, axis: "theme", patch: { colors: { accent: "#22d3ee" } }, replace: "false" });
+    assert.equal(mergedTheme.ok, true);
+    assert.equal(mergedTheme.profile.theme.colors.accent, "#22d3ee");
+    assert.equal(mergedTheme.profile.theme.colors.background, initialProfile.theme.colors.background);
+    assertHttp(() => handlers.postProfileUpdate({ workspace: tmpRoot, axis: "invalid-axis", patch: {} }), 400);
+
+    // Corrupt .vct/profile.json returns 409 from selectWorkspaceVoice
+    fs.writeFileSync(path.join(vctDir, "profile.json"), "{bad-profile", "utf8");
+    assertHttp(() => selectWorkspaceVoice({ workspaceRoot: tmpRoot, store, voiceId: "engineer-dry", env: isoEnv }), 409);
 
     fs.writeFileSync(path.join(vctDir, "storyboard.json"), JSON.stringify({
-      updatedAt: "2026-12-13T10:00:00.000Z",
-      totalDurationSec: 4.5,
+      updatedAt: "2026-12-13T10:00:00.000Z", totalDurationSec: 4.5,
       shots: [{ index: 1, id: "shot_01", segmentId: "hook", title: "Hook", durationSec: 4.5, kind: "infographic", notes: "Hook" }]
     }), "utf8");
     const sbSection = collectStoryboardAndQaSection(vctDir, tmpRoot, { listJobs: () => [] });
     assert.equal(sbSection.storyboard.shots[0].segmentId, "hook");
     assert.equal(sbSection.storyboard.shots[0].id, "shot_01");
   } finally {
+    if (store) store.close();
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
 });

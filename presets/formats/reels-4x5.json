@@ -1,0 +1,16 @@
+{
+  "id": "reels-4x5",
+  "name": "Social Feed Portrait 4:5",
+  "description": "Tall feed format optimized for LinkedIn, Instagram, and X timeline playback without full-screen cropping.",
+  "aspectRatio": "4:5",
+  "resolution": "1080x1350",
+  "fps": 30,
+  "maxDurationSec": 90,
+  "safeZones": {
+    "top": 100,
+    "right": 72,
+    "bottom": 240,
+    "left": 72
+  },
+  "targetLufs": -14
+}

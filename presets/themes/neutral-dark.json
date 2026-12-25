@@ -1,0 +1,42 @@
+{
+  "id": "neutral-dark",
+  "name": "Neutral Dark",
+  "description": "High-contrast matte charcoal canvas with crisp off-white typography and a restrained teal accent.",
+  "source": "builtin",
+  "colors": {
+    "background": "#101318",
+    "surface": "#1A1F28",
+    "primary": "#E5E7EB",
+    "accent": "#2DD4BF",
+    "text": "#F9FAFB",
+    "muted": "#94A3B8",
+    "border": "#2B3240"
+  },
+  "fonts": {
+    "heading": "Inter",
+    "body": "Inter",
+    "mono": "JetBrains Mono"
+  },
+  "captions": {
+    "style": "clean",
+    "highlightColor": "#5EEAD4",
+    "position": "bottom-center",
+    "maxWordsPerLine": 5
+  },
+  "borders": {
+    "radius": "10px",
+    "width": "1px",
+    "style": "solid"
+  },
+  "surfaces": {
+    "elevation": "flat",
+    "backdrop": "solid",
+    "grainOpacity": 0
+  },
+  "fontAudit": {
+    "status": "bundled",
+    "missingFonts": [],
+    "checkedAt": null,
+    "notes": "Uses HyperFrames bundled families only."
+  }
+}

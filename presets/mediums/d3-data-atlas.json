@@ -1,0 +1,30 @@
+{
+  "id": "d3-data-atlas",
+  "name": "D3 Data Atlas & Cartography",
+  "description": "Choropleth, hex, bubble, and flow-arc maps paired with animated editorial charts driven deterministically by GSAP onUpdate.",
+  "sourceFamily": "vct-craft",
+  "engine": "hyperframes",
+  "compatibleEngines": ["hyperframes"],
+  "runtime": "d3",
+  "runtimeRequirements": ["svg-dom"],
+  "motionGrammar": {
+    "easing": "outCubic",
+    "enterEase": "outQuart",
+    "exitEase": "inCubic",
+    "staggerMs": 50,
+    "banLinear": true,
+    "cadence": "analytical-choreography",
+    "transitions": ["map-zoom-pan", "data-morph", "cross-dissolve"],
+    "textures": ["baked-basemap", "hairline-graticule"],
+    "cameraStyle": "Smooth geographic pan/zoom and locked editorial chart frames",
+    "lighting": "Clean cartographic hierarchy with zero clutter behind labels",
+    "postFx": ["tabular-numerals", "hairline-axis", "subtle-shadow-depth"]
+  },
+  "aestheticTags": ["d3", "maps", "data", "charts", "journalism", "explainer", "documentary"],
+  "compatibleShots": ["kinetic-chart", "split-versus", "score-verdict-dial", "lower-third", "word-screen"],
+  "registryHints": ["d3-choropleth", "flow-arc-map", "animated-bar-race", "callout-annotation"],
+  "promptHints": [
+    "Drive D3 interpolation and arc-drawing purely from GSAP onUpdate timeline progress.",
+    "Bake heavy raster basemap layers once so per-frame SVG redraws stay fast and deterministic."
+  ]
+}

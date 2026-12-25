@@ -1,0 +1,30 @@
+{
+  "id": "lemo-golden-editorial",
+  "name": "Lemo Golden 35mm Editorial",
+  "description": "Warm 35mm editorial grain, generous pull-quote framing, and unhurried documentary camera drift.",
+  "sourceFamily": "lemo-opuscar",
+  "engine": "hyperframes",
+  "compatibleEngines": ["hyperframes", "ffmpeg"],
+  "runtime": "gsap-dom",
+  "runtimeRequirements": [],
+  "motionGrammar": {
+    "easing": "outCubic",
+    "enterEase": "outCubic",
+    "exitEase": "inOutQuad",
+    "staggerMs": 85,
+    "banLinear": true,
+    "cadence": "deliberate-documentary",
+    "transitions": ["cross-dissolve", "soft-wipe", "cut"],
+    "textures": ["fine-grain", "warm-film-curve", "soft-vignette"],
+    "cameraStyle": "Locked tripod or subtle 1.04x Ken Burns drift",
+    "lighting": "Soft natural window key with warm directional bounce",
+    "postFx": ["warm-film-curve", "fine-grain", "soft-vignette"]
+  },
+  "aestheticTags": ["film", "editorial", "documentary", "warm", "essay"],
+  "compatibleShots": ["quote-card", "lower-third", "word-screen", "kinetic-chart", "talking-head-callout"],
+  "registryHints": ["pull-quote", "film-grain-overlay", "ken-burns-frame", "chapter-card"],
+  "promptHints": [
+    "Anchor quotes on generous cards with ample breathing room and balanced line measure.",
+    "Keep cuts deliberate (5-8 seconds) except on rhythmic montage beats."
+  ]
+}

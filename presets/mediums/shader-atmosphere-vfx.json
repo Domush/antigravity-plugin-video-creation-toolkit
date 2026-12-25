@@ -1,0 +1,30 @@
+{
+  "id": "shader-atmosphere-vfx",
+  "name": "Shader Atmosphere VFX",
+  "description": "Domain-warp dissolves, soft light leaks, ripple/vortex accents, and subtle chromatic transitions rendered with WebGL fragment shaders.",
+  "sourceFamily": "vct-craft",
+  "engine": "hyperframes",
+  "compatibleEngines": ["hyperframes"],
+  "runtime": "webgl",
+  "runtimeRequirements": ["webgl"],
+  "motionGrammar": {
+    "easing": "inOutCubic",
+    "enterEase": "outQuart",
+    "exitEase": "inOutCubic",
+    "staggerMs": 80,
+    "banLinear": true,
+    "cadence": "atmospheric-flow",
+    "transitions": ["domain-warp-dissolve", "light-leak-wipe", "ripple-cut"],
+    "textures": ["domain-warp-field", "soft-light-leak", "fine-film-grain"],
+    "cameraStyle": "Slow drift framing punctuated by brief shader transition blooms",
+    "lighting": "Atmospheric gradient illumination with disciplined highlight roll-off",
+    "postFx": ["domain-warp-dissolve", "light-leak", "fine-film-grain"]
+  },
+  "aestheticTags": ["webgl", "shader", "vfx", "atmosphere", "cinematic", "transitions"],
+  "compatibleShots": ["particle-reveal", "quote-card", "word-screen", "beat-montage"],
+  "registryHints": ["shader-transition", "light-leak-overlay", "domain-warp-bg"],
+  "promptHints": [
+    "Cap full-screen shader transitions at 2 or fewer per video per HyperFrames guidance so pacing stays clean.",
+    "Pass timeSec directly into shader uniforms for deterministic frame capture."
+  ]
+}

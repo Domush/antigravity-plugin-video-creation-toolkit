@@ -7,93 +7,14 @@ import readline from "node:readline";
 import { PassThrough } from "node:stream";
 import { buildJianyingDraft, writeJianyingDraft } from "../lib/jianying.js";
 import { buildRenderPlan, escapeFfmpegSubtitlePath, parseResolution } from "../lib/render-adapters.js";
-import { VctStore } from "../lib/store.js";
-import { createTools } from "../lib/tools.js";
+import {
+  mapAspectRatioToResolution,
+  resolveProfileViewport,
+  resolveRenderResolution,
+  validateBeatSyncInputs
+} from "../lib/render-resolution.js";
 import { startMcpServer } from "../lib/mcp-server.js";
-
-function createRenderTestEnv(prefix, { doctorReport, binaryRunner, nodeRunner, browserFinder } = {}) {
-  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-  const dbPath = path.join(tmpRoot, "vct.db");
-  const worktree = path.join(tmpRoot, "project");
-  fs.mkdirSync(worktree, { recursive: true });
-
-  const fixtures = {
-    clipA: path.join(worktree, "clipA.mp4"),
-    clipB: path.join(worktree, "clipB.mp4"),
-    still: path.join(worktree, "frame.png"),
-    concatTxt: path.join(worktree, "list.txt"),
-    audio: path.join(worktree, "voice.wav"),
-    captions: path.join(worktree, "subs.srt"),
-    htmlScene: path.join(worktree, "scene.html"),
-    mjsScript: path.join(worktree, "sketch.mjs"),
-    jsScript: path.join(worktree, "scene.js"),
-    tsxEntry: path.join(worktree, "Root.tsx"),
-    blendFile: path.join(worktree, "hardware.blend"),
-    blenderPy: path.join(worktree, "render_rig.py"),
-    hfDir: path.join(worktree, "hf_project")
-  };
-
-  for (const [k, filePath] of Object.entries(fixtures)) {
-    if (k === "hfDir") {
-      fs.mkdirSync(filePath, { recursive: true });
-      fs.writeFileSync(path.join(filePath, "index.html"), "<html></html>", "utf8");
-    } else {
-      fs.writeFileSync(filePath, `dummy-${k}`, "utf8");
-    }
-  }
-
-  const env = { VCT_GLOBAL_DB_PATH: path.join(tmpRoot, "global.db"), VCT_CONFIG_PATH: path.join(tmpRoot, "vct.json"), VCT_ACTIVE_WORKSPACE_FILE: path.join(tmpRoot, "active-workspace.json") };
-  const store = new VctStore({ dbPath, globalDbPath: env.VCT_GLOBAL_DB_PATH, env, cwd: worktree });
-  const defaultReport = doctorReport || {
-    runtimes: {
-      node: { ok: true },
-      ffmpeg: { ok: true },
-      ffprobe: { ok: true },
-      python: { ok: true },
-      hyperframes: { ok: true },
-      remotion: { ok: true },
-      browser: { ok: true },
-      blender: { ok: true }
-    }
-  };
-
-  const binaryCalls = [];
-  const nodeCalls = [];
-  const tools = createTools({
-    store,
-    getCwd: () => worktree,
-    getSessionId: () => "render-test-session",
-    env,
-    doctorRunner: async () => defaultReport,
-    browserFinder: browserFinder || (() => "/mock/chrome"),
-    binaryRunner:
-      binaryRunner ||
-      (async (command, args) => {
-        binaryCalls.push({ command, args });
-        return { stdout: "render ok", stderr: "" };
-      }),
-    nodeRunner:
-      nodeRunner ||
-      (async (scriptPath, args) => {
-        nodeCalls.push({ scriptPath, args });
-        return { ok: true, renderer: "cdp", totalFrames: 90 };
-      })
-  });
-
-  return {
-    tmpRoot,
-    worktree,
-    fixtures,
-    store,
-    tools,
-    binaryCalls,
-    nodeCalls,
-    cleanup() {
-      store.close();
-      fs.rmSync(tmpRoot, { recursive: true, force: true });
-    }
-  };
-}
+import { createRenderTestEnv } from "./helpers/group-b-helpers.js";
 
 test("lib/jianying.js - builds and writes JianYing draft JSON files and rejects invalid inputs", () => {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-jianying-"));
@@ -238,7 +159,7 @@ test("vct_render - enforces gates, fallback hints, SQLite ok/error jobs, JianYin
   try {
     await assert.rejects(
       () => brandGateCtx.tools.vct_render({ engine: "ffmpeg", entry: "clipA.mp4", previewSeconds: 3 }),
-      /Brand gate blocked vct_render/
+      /Profile gate blocked vct_render/
     );
   } finally {
     brandGateCtx.cleanup();
@@ -246,7 +167,7 @@ test("vct_render - enforces gates, fallback hints, SQLite ok/error jobs, JianYin
 
   const sbGateCtx = createRenderTestEnv("vct-render-sbgate-");
   try {
-    await sbGateCtx.tools.vct_brand({ action: "init", templateId: "neutral", activeEngine: "hyperframes" });
+    await sbGateCtx.tools.vct_brand({ action: "init", bundle: "neutral", activeEngine: "hyperframes" });
     await assert.rejects(() => sbGateCtx.tools.vct_render({ engine: "hyperframes", entry: "hf_project" }), /Storyboard gate blocked full render/);
     await assert.rejects(() => sbGateCtx.tools.vct_render({ engine: "hyperframes", entry: "hf_project", previewSeconds: 11 }), /Storyboard gate blocked full render/);
 
@@ -294,7 +215,7 @@ test("vct_render - enforces gates, fallback hints, SQLite ok/error jobs, JianYin
     }
   });
   try {
-    await missingRtCtx.tools.vct_brand({ action: "init", templateId: "neutral" });
+    await missingRtCtx.tools.vct_brand({ action: "init", bundle: "neutral" });
     await assert.rejects(
       () => missingRtCtx.tools.vct_render({ engine: "blender", entry: "hardware.blend", previewSeconds: 2 }),
       (err) =>
@@ -314,7 +235,7 @@ test("vct_render - enforces gates, fallback hints, SQLite ok/error jobs, JianYin
     }
   });
   try {
-    await failingExecCtx.tools.vct_brand({ action: "init", templateId: "neutral" });
+    await failingExecCtx.tools.vct_brand({ action: "init", bundle: "neutral" });
     await assert.rejects(() => failingExecCtx.tools.vct_render({ engine: "ffmpeg", entry: "clipA.mp4", previewSeconds: 2 }), /ffmpeg exited with code 1/);
     const errJobs = (await failingExecCtx.tools.vct_status({ limit: 5 })).jobs.filter((j) => j.tool === "vct_render");
     assert.equal(errJobs.length, 1);
@@ -397,9 +318,9 @@ test("MCP JSON-RPC E2E - dispatches vct_route and vct_render via startMcpServer 
       arguments: { engine: "ffmpeg", entry: "clipA.mp4", previewSeconds: 2 }
     });
     assert.equal(blockedRender.result.isError, true);
-    assert.ok(blockedRender.result.content[0].text.includes("Brand gate blocked vct_render"));
+    assert.ok(blockedRender.result.content[0].text.includes("Profile gate blocked vct_render"));
 
-    await ctx.tools.vct_brand({ action: "init", templateId: "neutral" });
+    await ctx.tools.vct_brand({ action: "init", bundle: "neutral" });
     const smokeRender = await callRpc(5, "tools/call", {
       name: "vct_render",
       arguments: { engine: "ffmpeg", entry: "clipA.mp4", previewSeconds: 2 }
@@ -409,6 +330,96 @@ test("MCP JSON-RPC E2E - dispatches vct_route and vct_render via startMcpServer 
   } finally {
     rl.close();
     input.end();
+    ctx.cleanup();
+  }
+});
+
+test("lib/render-resolution.js - maps 5 aspect ratios including 21:9, resolves v2 profile viewport/resolution, validates beat sync inputs", () => {
+  const ctx = createRenderTestEnv("vct-render-res-");
+  try {
+    assert.equal(mapAspectRatioToResolution("21:9"), "2560x1080");
+    assert.equal(mapAspectRatioToResolution("4:5"), "1080x1350");
+    assert.equal(mapAspectRatioToResolution("1:1"), "1080x1080");
+    assert.equal(mapAspectRatioToResolution("9:16"), "1080x1920");
+    assert.equal(mapAspectRatioToResolution("16:9"), "1920x1080");
+    assert.equal(mapAspectRatioToResolution("9:16", { verticalAspect: "720x1280" }), "720x1280");
+    assert.equal(mapAspectRatioToResolution("16:9", { defaultResolution: "1280x720" }), "1280x720");
+
+    for (const badAspect of ["3:2", "", "  ", null, 169]) {
+      assert.throws(() => mapAspectRatioToResolution(badAspect), TypeError);
+    }
+
+    assert.equal(
+      resolveRenderResolution({
+        resolution: "3840x2160",
+        profile: { format: { resolution: "2560x1080", aspectRatio: "9:16" } },
+        config: { defaultResolution: "1280x720" }
+      }),
+      "3840x2160"
+    );
+    assert.equal(
+      resolveRenderResolution({
+        profile: { format: { resolution: "2560x1080", aspectRatio: "9:16" } },
+        config: { defaultResolution: "1280x720" }
+      }),
+      "2560x1080"
+    );
+    assert.equal(
+      resolveRenderResolution({
+        profile: { format: { aspectRatio: "21:9" } },
+        config: { defaultResolution: "1280x720" }
+      }),
+      "2560x1080"
+    );
+    assert.equal(resolveRenderResolution({ profile: null, config: { defaultResolution: "1280x720" } }), "1280x720");
+    assert.equal(resolveRenderResolution({}), "1920x1080");
+
+    assert.equal(resolveProfileViewport({ format: { resolution: "2560x1080" } }), "2560x1080");
+    assert.equal(resolveProfileViewport({ format: { aspectRatio: "4:5" } }), "1080x1350");
+    assert.equal(resolveProfileViewport(null, { defaultResolution: "1280x720" }), "1280x720");
+    assert.equal(resolveProfileViewport(null, { defaultResolution: "" }), null);
+    assert.equal(resolveProfileViewport(null, {}), null);
+
+    const validBeat = validateBeatSyncInputs({
+      cwd: ctx.worktree,
+      config: { defaultFps: 30 },
+      profile: { format: { fps: 60 } },
+      audioPath: "voice.wav",
+      fps: null,
+      sensitivity: 0.6,
+      asyncMode: false
+    });
+    assert.equal(validBeat.resolvedAudio, ctx.fixtures.audio);
+    assert.equal(validBeat.resolvedFps, 60);
+
+    const explicitFpsBeat = validateBeatSyncInputs({
+      cwd: ctx.worktree,
+      config: { defaultFps: 30 },
+      profile: { format: { fps: 60 } },
+      audioPath: "voice.wav",
+      fps: 24,
+      sensitivity: 0.5,
+      asyncMode: false
+    });
+    assert.equal(explicitFpsBeat.resolvedFps, 24);
+
+    assert.throws(
+      () => validateBeatSyncInputs({ cwd: ctx.worktree, config: {}, audioPath: "missing.wav", fps: 30, sensitivity: 0.5, asyncMode: false }),
+      /Audio file not found/
+    );
+    for (const bad of [
+      { fps: 0, sensitivity: 0.5, asyncMode: false },
+      { fps: 241, sensitivity: 0.5, asyncMode: false },
+      { fps: 30, sensitivity: 0, asyncMode: false },
+      { fps: 30, sensitivity: 1.1, asyncMode: false },
+      { fps: 30, sensitivity: 0.5, asyncMode: "yes" }
+    ]) {
+      assert.throws(
+        () => validateBeatSyncInputs({ cwd: ctx.worktree, config: {}, audioPath: "voice.wav", ...bad }),
+        TypeError
+      );
+    }
+  } finally {
     ctx.cleanup();
   }
 });

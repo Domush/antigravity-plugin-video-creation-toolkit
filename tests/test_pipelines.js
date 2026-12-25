@@ -4,53 +4,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { VctStore } from "../lib/store.js";
-import { createTools } from "../lib/tools.js";
 import { TOOL_DEFINITIONS } from "../lib/tool-schemas.js";
 import { formatToolResultMarkdown } from "../lib/format.js";
 import { createFakeFfmpegShims, findPython3, MINIMAL_PNG } from "./helpers/fake_ffmpeg.js";
-
-function createPipelineTestEnv(prefix, overrides = {}) {
-  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-  const dbPath = path.join(tmpRoot, "vct.db");
-  const worktree = path.join(tmpRoot, "project");
-  fs.mkdirSync(worktree, { recursive: true });
-
-  const mediaFile = path.join(worktree, "talking-head.mp4");
-  const audioFile = path.join(worktree, "track.wav");
-  fs.writeFileSync(mediaFile, "dummy-video", "utf8");
-  fs.writeFileSync(audioFile, "dummy-audio", "utf8");
-
-  const globalDbPath = path.join(tmpRoot, "global.db");
-  const env = {
-    VCT_GLOBAL_DB_PATH: globalDbPath,
-    VCT_CONFIG_PATH: path.join(tmpRoot, "vct.json"),
-    VCT_ACTIVE_WORKSPACE_FILE: path.join(tmpRoot, "active-workspace.json"),
-    VCT_AUDIOCPP_DIR: path.join(tmpRoot, "no-audiocpp"),
-    VCT_TTS_CACHE_DIR: path.join(tmpRoot, "no-tts-cache")
-  };
-  const store = new VctStore({ dbPath, globalDbPath, env, cwd: worktree });
-  const tools = createTools({
-    store,
-    getCwd: () => worktree,
-    getSessionId: () => "pipeline-test-session",
-    env,
-    ...overrides
-  });
-
-  return {
-    tmpRoot,
-    worktree,
-    mediaFile,
-    audioFile,
-    store,
-    tools,
-    cleanup() {
-      store.close();
-      fs.rmSync(tmpRoot, { recursive: true, force: true });
-    }
-  };
-}
+import { createPipelineTestEnv } from "./helpers/group-b-helpers.js";
 
 test("TOOL_DEFINITIONS exposes all 14 vct_* tools including vct_transcribe, vct_beat_sync, vct_route, vct_render, vct_script, and vct_voiceover", () => {
   const names = TOOL_DEFINITIONS.map((t) => t.name);
@@ -112,7 +69,7 @@ test("vct_transcribe and vct_beat_sync - delegate to Python runners, validate in
         inputPath: ctx.audioFile,
         durationSec: 30.0,
         sampleRate: 44100,
-        fps: 60,
+        fps: 30,
         sensitivity: 0.7,
         bpm: 124.5,
         beatCount: 62,
@@ -128,7 +85,7 @@ test("vct_transcribe and vct_beat_sync - delegate to Python runners, validate in
   });
 
   try {
-    await ctx.tools.vct_brand({ action: "init", templateId: "tech-promo" }); // sets fps: 60
+    await ctx.tools.vct_brand({ action: "init", bundle: "tech-promo" }); // youtube-16x9 uses fps: 30
 
     const tr = await ctx.tools.vct_transcribe({
       inputPath: "talking-head.mp4",
@@ -144,9 +101,9 @@ test("vct_transcribe and vct_beat_sync - delegate to Python runners, validate in
 
     const bs = await ctx.tools.vct_beat_sync({ audioPath: "track.wav", sensitivity: 0.7 });
     assert.equal(bs.bpm, 124.5);
-    assert.equal(bs.fps, 60);
+    assert.equal(bs.fps, 30);
     assert.equal(pyCalls[1].script, "beat_sync.py");
-    assert.ok(pyCalls[1].args.includes("60"));
+    assert.ok(pyCalls[1].args.includes("30"));
 
     const trMd = formatToolResultMarkdown("vct_transcribe", tr);
     assert.ok(trMd.includes("## vct_transcribe"));
@@ -167,7 +124,7 @@ test("vct_transcribe and vct_beat_sync - delegate to Python runners, validate in
     assert.equal(brandJob.engine, null);
     assert.equal(brandJob.status, "ok");
     assert.equal(brandJob.input_path, null);
-    assert.equal(brandJob.output_path, path.join(ctx.worktree, ".vct", "brand-design-system.json"));
+    assert.equal(brandJob.output_path, path.join(ctx.worktree, ".vct", "profile.json"));
     assert.equal(brandJob.metadata_json, null);
     assert.ok(transcribeJob);
     assert.equal(transcribeJob.session_id, "pipeline-test-session");
@@ -190,7 +147,7 @@ test("vct_transcribe and vct_beat_sync - delegate to Python runners, validate in
       bpm: 124.5,
       beatCount: 62,
       onsetCount: 95,
-      fps: 60
+      fps: 30
     });
 
     await assert.rejects(() => ctx.tools.vct_transcribe({ inputPath: "missing.mp4" }), /Input media file not found/);
@@ -357,11 +314,11 @@ test("vct_brand clone_style & vct_storyboard shots - probe URLs/files, save bran
       referenceVideos: ["talking-head.mp4", "https://www.tiktok.com/@creator/video/123"],
       activeEngine: "hyperframes"
     });
-    assert.equal(cloned.brand.aspectRatio, "9:16");
-    assert.equal(cloned.brand.fps, 60);
-    assert.equal(cloned.brand.colors.primary, "#38BDF8");
-    assert.equal(cloned.brand.pacing.zoomOnEmphasis, true);
-    assert.equal(fs.existsSync(cloned.brandPath), true);
+    assert.equal(cloned.profile.format.aspectRatio, "9:16");
+    assert.equal(cloned.profile.format.fps, 60);
+    assert.equal(cloned.profile.theme.colors.primary, "#38BDF8");
+    assert.equal(cloned.profile.editorial.pacing.zoomOnEmphasis, true);
+    assert.equal(fs.existsSync(cloned.profilePath), true);
     assert.ok(formatToolResultMarkdown("vct_brand", cloned).includes("## vct_brand (Cloned Style)"));
 
     const sb = await ctx.tools.vct_storyboard({
@@ -438,6 +395,10 @@ test("real Node & Python pipeline CLI smoke tests (contact_sheet.mjs, style_prob
     const spJson = JSON.parse(spRun.stdout.trim());
     assert.equal(spJson.ok, true);
     assert.equal(spJson.aggregate.aspectRatio, "16:9");
+    assert.equal(spJson.extractedAxes.format.aspectRatio, "16:9");
+    assert.equal(spJson.extractedAxes.theme.source, "reference-video");
+    assert.equal(typeof spJson.extractedAxes.editorial.pacing.maxShotSeconds, "number");
+    assert.equal(Array.isArray(spJson.extractedAxes.mediumHints.tags), true);
     assert.ok(spJson.videos[0].dominantColors.length >= 1);
     assert.equal(fs.existsSync(spJson.videos[0].contactSheetPath), true);
 

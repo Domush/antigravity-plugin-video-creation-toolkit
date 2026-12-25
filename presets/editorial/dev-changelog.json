@@ -1,0 +1,53 @@
+{
+  "id": "dev-changelog",
+  "name": "Developer Review & Changelog",
+  "description": "Candid senior-engineer voice built for release deltas, code reviews, and technical tool breakdowns.",
+  "script": {
+    "language": "en",
+    "targetAudience": "technical",
+    "tone": "candid-engineer",
+    "style": "evidence-first-review",
+    "detailLevel": "concise",
+    "targetWpm": 165,
+    "hookStyle": "concrete-problem",
+    "pronunciationPreset": "pronunciation-tech",
+    "instructions": "Sound like a candid senior engineer. Open on frame 1 with a concrete developer pain point or release delta, state honest trade-offs, use natural contractions, and keep dense tokens in on-screen cards.",
+    "forbiddenPhrases": [
+      "game-changer",
+      "supercharge",
+      "unlock the power",
+      "delve into",
+      "in today's fast-paced",
+      "without further ado",
+      "let's dive in",
+      "let's break it down",
+      "revolutionize",
+      "seamless experience",
+      "next-level",
+      "elevate your"
+    ]
+  },
+  "voiceover": {
+    "quantization": "auto",
+    "backend": "auto",
+    "voiceName": "engineer-dry",
+    "referenceAudio": null,
+    "referenceText": null,
+    "speed": 1,
+    "pauseBetweenSegmentsMs": 140,
+    "autoTranscribe": true
+  },
+  "pacing": {
+    "maxShotSeconds": 8,
+    "cutOnSilenceMs": 280,
+    "zoomOnEmphasis": false,
+    "beatSync": false
+  },
+  "sfx": {
+    "pack": "tactile-ui",
+    "ambienceDb": -30,
+    "transitionDb": -18,
+    "accentDb": -16,
+    "bgmDuckDb": -20
+  }
+}

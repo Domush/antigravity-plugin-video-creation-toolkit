@@ -1,0 +1,31 @@
+{
+  "id": "lemo-cyber-telemetry",
+  "name": "Lemo Cyber Telemetry HUD",
+  "description": "Precision monospace instrumentation with hairline data grids, tabular numerals, and disciplined semantic status accents.",
+  "sourceFamily": "lemo-opuscar",
+  "engine": "hyperframes",
+  "compatibleEngines": ["hyperframes"],
+  "runtime": "gsap-dom",
+  "runtimeRequirements": [],
+  "motionGrammar": {
+    "easing": "outExpo",
+    "enterEase": "outExpo",
+    "exitEase": "inQuad",
+    "staggerMs": 45,
+    "banLinear": true,
+    "cadence": "snappy-instrumentation",
+    "transitions": ["snap-pan", "hard-cut", "axis-wipe"],
+    "textures": ["hairline-grid", "subtle-vignette"],
+    "cameraStyle": "Snap pan and orthographic UI zoom",
+    "lighting": "Crisp matte surfaces with hairline border hierarchy and zero fake glow",
+    "postFx": ["hairline-grid", "tabular-numerals", "subtle-vignette"]
+  },
+  "aestheticTags": ["hud", "telemetry", "sci-fi", "terminal", "technical"],
+  "compatibleShots": ["annotated-terminal", "score-verdict-dial", "kinetic-chart", "changelog-diff", "word-screen"],
+  "registryHints": ["telemetry-gauge", "hairline-grid", "metric-readout", "data-table"],
+  "promptHints": [
+    "Use 1px hairline borders at 16-20% opacity and limit each beat to one semantic accent role.",
+    "Animate numeric counters with font-variant-numeric: tabular-nums to prevent horizontal jitter.",
+    "Skip decorative targeting reticles, fake code rain, and heavy scanlines over readable metrics."
+  ]
+}

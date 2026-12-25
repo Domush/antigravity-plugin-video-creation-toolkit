@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { runDoctor } from "../../lib/doctor.js";
 import { VctGlobalStore, VctStoreRegistry } from "../../lib/store.js";
 import { MediaSecurityError, streamSafeMediaResponse } from "../../lib/studio-state.js";
-import { handleStandaloneActionRequest, registerSidecarActionRoutes } from "../../lib/studio-events.js";
+import { handleRawAssetRequest, handleSseEventsRequest, handleStandaloneActionRequest, registerSidecarActionRoutes, tokensMatch } from "../../lib/studio-events.js";
 import {
   BASE_SECURITY_HEADERS,
   createStudioHandlers,
@@ -15,6 +15,13 @@ import {
 
 function readStaticAsset(filePath) {
   return fs.readFileSync(filePath);
+}
+
+function handleFaviconRequest(req, res, pathname) {
+  if (pathname !== "/favicon.ico" || (req.method !== "GET" && req.method !== "HEAD")) return false;
+  res.writeHead(204, BASE_SECURITY_HEADERS);
+  res.end();
+  return true;
 }
 
 function sendJson(res, status, payload) {
@@ -53,7 +60,11 @@ function readJsonBody(req, maxBytes = 1024 * 1024) {
       }
       try {
         const parsed = JSON.parse(raw);
-        resolve(parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {});
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          reject(new MediaSecurityError("JSON request body must be an object", 400));
+          return;
+        }
+        resolve(parsed);
       } catch {
         reject(new MediaSecurityError("Invalid JSON request body", 400));
       }
@@ -106,11 +117,7 @@ function handleSidecarMediaRequest(req, res, url, handlers, expectedToken) {
   }
   if (expectedToken) {
     const provided = req.headers?.["x-sidecar-token"] || url.searchParams.get("token");
-    if (req.method !== "GET" && req.method !== "HEAD" && provided !== expectedToken) {
-      sendJson(res, 401, { error: "unauthorized" });
-      return;
-    }
-    if ((req.method === "GET" || req.method === "HEAD") && provided && provided !== expectedToken) {
+    if (!tokensMatch(provided, expectedToken)) {
       sendJson(res, 401, { error: "unauthorized" });
       return;
     }
@@ -152,7 +159,13 @@ export async function startStudioServer({
     return globalStore;
   };
 
+  const sseClients = new Set();
+  const closeSseClients = () => {
+    for (const cleanup of Array.from(sseClients)) cleanup();
+    sseClients.clear();
+  };
   const closeOwnedStores = () => {
+    closeSseClients();
     storeRegistry.closeAll();
     if (globalStore) {
       globalStore.close();
@@ -218,7 +231,7 @@ export async function startStudioServer({
       app.api("/api/state", wrapSidecarJson("GET /api/state", (data) => handlers.getPublicState(data)), "GET");
       app.api("/api/doctor/refresh", wrapSidecarJson("POST /api/doctor/refresh", (data) => handlers.postDoctorRefresh(data)), "POST");
       app.api("/api/open", wrapSidecarJson("POST /api/open", (data) => handlers.postOpenTarget(data)), "POST");
-      registerSidecarActionRoutes(app, wrapSidecarJson, handlers);
+      registerSidecarActionRoutes(app, wrapSidecarJson, handlers, { ResponseClass, securityHeaders: BASE_SECURITY_HEADERS });
       app.api("/api/preview", (data) => {
         try {
           const preview = handlers.getPreviewHtmlAsset(data);
@@ -272,9 +285,27 @@ export async function startStudioServer({
             sendJson(res, 400, { error: "Invalid request URL" });
             return;
           }
+          if (handleFaviconRequest(req, res, parsedUrl.pathname)) return;
+          if (parsedUrl.pathname === "/api/events") {
+            const expectedToken = env.ANTIGRAVITY_SIDECAR_UI_TOKEN;
+            if (expectedToken) {
+              const provided = req.headers?.["x-sidecar-token"] || parsedUrl.searchParams.get("token");
+              if (!tokensMatch(provided, expectedToken)) {
+                sendJson(res, 401, { error: "unauthorized" });
+                return;
+              }
+            }
+            handleSseEventsRequest({ req, res, url: parsedUrl, handlers, securityHeaders: BASE_SECURITY_HEADERS, sendJson, sseClients });
+            return;
+          }
           if (parsedUrl.pathname === "/api/media") {
             handleSidecarMediaRequest(req, res, parsedUrl, handlers, env.ANTIGRAVITY_SIDECAR_UI_TOKEN);
             return;
+          }
+          if (parsedUrl.pathname === "/api/fonts" || parsedUrl.pathname === "/api/fonts/css" || parsedUrl.pathname.startsWith("/api/fonts/") || parsedUrl.pathname === "/api/voices/audition") {
+            if (handleRawAssetRequest({ req, res, url: parsedUrl, handlers, securityHeaders: BASE_SECURITY_HEADERS, sendJson, expectedToken: env.ANTIGRAVITY_SIDECAR_UI_TOKEN || null })) {
+              return;
+            }
           }
           for (const listener of sdkListeners) {
             listener.call(server, req, res);
@@ -303,6 +334,8 @@ export async function startStudioServer({
       try {
         const url = new URL(req.url || "/", `http://${host}:${parsedPort || 80}`);
 
+        if (handleFaviconRequest(req, res, url.pathname)) return;
+
         if (req.method === "GET" && url.pathname === "/preload.js") {
           res.writeHead(200, { ...BASE_SECURITY_HEADERS, "Content-Type": "application/javascript; charset=utf-8" });
           res.end("// Standalone mode: Antigravity host sidecar bridge not active.\n");
@@ -321,6 +354,7 @@ export async function startStudioServer({
             sendJson(res, 405, { error: "Method Not Allowed" });
             return;
           }
+          assertLocalStandaloneRequest(req);
           const params = Object.fromEntries(url.searchParams.entries());
           const payload = await handlers.getPublicState(params);
           sendJson(res, 200, payload);
@@ -362,7 +396,8 @@ export async function startStudioServer({
             securityHeaders: BASE_SECURITY_HEADERS,
             sendJson,
             assertLocalStandaloneRequest,
-            readJsonBody
+            readJsonBody,
+            sseClients
           })
         ) {
           return;
@@ -373,6 +408,7 @@ export async function startStudioServer({
             sendJson(res, 405, { error: "Method Not Allowed" });
             return;
           }
+          assertLocalStandaloneRequest(req);
           const params = Object.fromEntries(url.searchParams.entries());
           const preview = handlers.getPreviewHtmlAsset(params);
           res.writeHead(preview.status, { ...preview.headers, "Content-Type": preview.contentType });
@@ -385,6 +421,7 @@ export async function startStudioServer({
             sendJson(res, 405, { error: "Method Not Allowed" });
             return;
           }
+          assertLocalStandaloneRequest(req);
           const params = Object.fromEntries(url.searchParams.entries());
           const resolved = handlers.resolveMediaAsset(params);
           streamSafeMediaResponse(req, res, resolved, BASE_SECURITY_HEADERS, url.searchParams.get("range"));
@@ -422,6 +459,8 @@ export async function startStudioServer({
       server,
       store: store || null,
       async close() {
+        closeSseClients();
+        server.closeAllConnections?.();
         await new Promise((resolve) => server.close(() => resolve()));
         closeOwnedStores();
       }

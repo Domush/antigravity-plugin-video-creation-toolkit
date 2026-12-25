@@ -3,367 +3,261 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { spawn } from "node:child_process";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import { BRAND_TEMPLATES, VctStore } from "../lib/store.js";
+import { resolveBundleProfile } from "../lib/presets.js";
+import { VctStore } from "../lib/store.js";
+import {
+  collectWorkspaceSnapshot,
+  openHookStoreWithStatus
+} from "../hooks/hook-utils.js";
 import { handlePreToolUse } from "../hooks/pre-tool-use.js";
 import {
-  extractHookCwd,
-  openHookStore,
-  parseHookPayload,
-  readActiveWorkspace,
-  recordActiveWorkspace,
-  resolveActiveWorkspaceFile,
-  resolveSharedSessionId
-} from "../hooks/hook-utils.js";
+  extractLeadingCommand,
+  partitionRedirections,
+  resolveCdTarget,
+  splitShellSegments,
+  tokenizeArgs
+} from "../hooks/shell-parse.js";
 
-const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-
-async function withIsolatedWorkspace(prefix, fn) {
-  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-  const worktree = path.join(tmpRoot, "workspace");
-  const dbPath = path.join(tmpRoot, "state", "vct.db");
-  const globalDbPath = path.join(tmpRoot, "state", "global.db");
-  const configPath = path.join(tmpRoot, "state", "vct.json");
-  const activeWorkspaceFile = path.join(tmpRoot, "state", "active-workspace.json");
+function createHookEnv(t, prefix = "vct-hooks-") {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  const worktree = path.join(root, "project");
+  const vctDir = path.join(worktree, ".vct");
   fs.mkdirSync(worktree, { recursive: true });
-
-  const isolatedEnv = { VCT_DB_PATH: dbPath, VCT_GLOBAL_DB_PATH: globalDbPath, VCT_CONFIG_PATH: configPath, VCT_ACTIVE_WORKSPACE_FILE: activeWorkspaceFile };
-  const prevEnv = Object.fromEntries(Object.keys(isolatedEnv).map((k) => [k, process.env[k]]));
-  Object.assign(process.env, isolatedEnv);
-  const store = new VctStore({ dbPath, globalDbPath, env: isolatedEnv, cwd: worktree });
-
-  try {
-    return await fn({ tmpRoot, worktree, dbPath, globalDbPath, configPath, activeWorkspaceFile, isolatedEnv, store });
-  } finally {
-    try { store.close(); } catch { /* ignore */ }
-    for (const [k, v] of Object.entries(prevEnv)) {
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
-    }
-    fs.rmSync(tmpRoot, { recursive: true, force: true });
-  }
-}
-
-function seedRuntimeCache(store, available = ["node", "ffmpeg"], missing = ["blender"]) {
-  const summary = {
-    updatedAt: "2026-01-01T00:00:00.000Z",
-    available,
-    missing,
-    flags: { node: available.includes("node"), ffmpeg: available.includes("ffmpeg"), blender: available.includes("blender") }
+  const env = {
+    VCT_GLOBAL_DB_PATH: path.join(root, "global.db"),
+    VCT_CONFIG_PATH: path.join(root, "vct.json"),
+    VCT_ACTIVE_WORKSPACE_FILE: path.join(root, "active-workspace.json")
   };
-  store.setRuntimeCache(DOCTOR_CACHE_KEY, summary, { ttlMs: DOCTOR_CACHE_TTL_MS });
-  return summary;
-}
-
-function runHookSubprocess(relScriptPath, { cwd, isolatedEnv, stdinText = null, keepStdinOpen = false, timeoutMs = 6000 }) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [path.join(REPO_ROOT, relScriptPath)], {
-      cwd, env: { ...process.env, ...isolatedEnv }, stdio: ["pipe", "pipe", "pipe"], windowsHide: true
-    });
-    let stdout = "";
-    let stderr = "";
-    let settled = false;
-    const timer = setTimeout(() => {
-      if (settled) return;
-      settled = true;
-      child.kill("SIGKILL");
-      reject(new Error(`Hook subprocess timed out after ${timeoutMs}ms: ${relScriptPath}`));
-    }, timeoutMs);
-    child.stdout.setEncoding("utf8");
-    child.stderr.setEncoding("utf8");
-    child.stdout.on("data", (chunk) => { stdout += chunk; });
-    child.stderr.on("data", (chunk) => { stderr += chunk; });
-    child.on("error", (err) => { if (!settled) { settled = true; clearTimeout(timer); reject(err); } });
-    child.on("close", (code, signal) => { if (!settled) { settled = true; clearTimeout(timer); resolve({ code, signal, stdout, stderr }); } });
-    if (!keepStdinOpen) {
-      if (stdinText !== null) child.stdin.write(stdinText);
-      child.stdin.end();
+  const openStores = [];
+  t.after(() => {
+    for (const s of openStores) {
+      if (!s._closed) s.close();
     }
+    fs.rmSync(root, { recursive: true, force: true });
   });
-}
-
-function parseFrontmatter(markdown) {
-  const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(markdown);
-  assert.ok(match, "Expected YAML frontmatter block delimited by ---");
-  const fields = {};
-  for (const line of match[1].split(/\r?\n/)) {
-    const idx = line.indexOf(":");
-    if (idx === -1) continue;
-    const key = line.slice(0, idx).trim();
-    const val = line.slice(idx + 1).trim();
-    fields[key] = val;
-  }
-  return fields;
-}
-
-test("manifest, rules/AGENTS.md, and all 6 skills/*/SKILL.md contracts", () => {
-  const hooksJsonPath = path.join(REPO_ROOT, "hooks.json");
-  assert.equal(fs.existsSync(hooksJsonPath), true);
-  const manifest = JSON.parse(fs.readFileSync(hooksJsonPath, "utf8"));
-  const vctHooks = manifest["video-creation-toolkit"];
-  assert.equal(typeof vctHooks, "object");
-
-  assert.equal(vctHooks.PreToolUse.length, 1);
-  assert.equal(vctHooks.PreToolUse[0].matcher, "run_command|write_file|.*vct_render");
-  assert.equal(vctHooks.PreToolUse[0].hooks[0].command, "node ./hooks/pre-tool-use.js");
-  assert.equal(vctHooks.SessionStart, undefined);
-  assert.equal(vctHooks.PreInvocation, undefined);
-
-  assert.equal(fs.existsSync(path.join(REPO_ROOT, "hooks/pre-tool-use.js")), true, "Missing hook script: hooks/pre-tool-use.js");
-  assert.equal(fs.existsSync(path.join(REPO_ROOT, "hooks/session-start.js")), false);
-  assert.equal(fs.existsSync(path.join(REPO_ROOT, "hooks/pre-invocation.js")), false);
-
-  const agentsPath = path.join(REPO_ROOT, "rules", "AGENTS.md");
-  assert.equal(fs.existsSync(agentsPath), true);
-  const agentsMd = fs.readFileSync(agentsPath, "utf8");
-  for (const requiredToken of [
-    "Brand-First Gate",
-    "vct_brand",
-    "Storyboard-Before-Render Gate",
-    "vct_storyboard",
-    "Smoke-Test First",
-    "previewSeconds",
-    "Timestamped Feedback",
-    "vct_learn",
-    "No Raw Binary Dumps"
-  ]) {
-    assert.equal(agentsMd.includes(requiredToken), true, `rules/AGENTS.md missing ${requiredToken}`);
-  }
-
-  const skillExpectations = {
-    "video-creation-toolkit": ["vct_doctor", "vct_route", "vct_render"],
-    "yt-research": ["vct_research", "script_check"],
-    "brand-griller": ["vct_brand", "ask_question"],
-    "talking-head-cut": ["cutOnSilenceMs", "vct_transcribe"],
-    "motion-director": ["downbeatsSec", "vct_beat_sync"],
-    "visual-qa-learner": ["vct_storyboard", "vct_qa", "vct_learn"]
+  return {
+    root,
+    worktree,
+    vctDir,
+    env,
+    track(s) { openStores.push(s); return s; }
   };
+}
 
-  for (const [skillName, expectedTokens] of Object.entries(skillExpectations)) {
-    const skillPath = path.join(REPO_ROOT, "skills", skillName, "SKILL.md");
-    assert.equal(fs.existsSync(skillPath), true, `Missing skill file: ${skillPath}`);
-    const body = fs.readFileSync(skillPath, "utf8");
-    const fm = parseFrontmatter(body);
-    assert.equal(fm.name, skillName);
-    assert.equal(typeof fm.description, "string");
-    assert.equal(fm.description.length > 30, true);
-    for (const token of expectedTokens) {
-      assert.equal(body.includes(token), true, `${skillName}/SKILL.md missing ${token}`);
-    }
-  }
+function runShellPayload(cwd, commandLine) {
+  return { cwd, sessionId: "hook-test", toolCall: { name: "run_command", args: { CommandLine: commandLine } } };
+}
+
+test("hook-utils - collectWorkspaceSnapshot reports legacy migration, corrupt profile error, and valid profile without side effects", (t) => {
+  const ctx = createHookEnv(t, "vct-hooks-snap-");
+  fs.mkdirSync(ctx.vctDir, { recursive: true });
+
+  // 1) Legacy v1 file pending migration -> no profile.json created
+  const legacyPath = path.join(ctx.vctDir, "brand-design-system.json");
+  fs.writeFileSync(legacyPath, JSON.stringify({ name: "Old Brand" }), "utf8");
+  const snapLegacy = collectWorkspaceSnapshot({ cwd: ctx.worktree, env: ctx.env });
+  assert.equal(snapLegacy.profileConfigured, false);
+  assert.equal(snapLegacy.profileNeedsMigration, true);
+  assert.equal(snapLegacy.profileError, null);
+  assert.equal(snapLegacy.profileLabel.includes("brand-design-system.json"), true);
+  assert.equal(fs.existsSync(path.join(ctx.vctDir, "profile.json")), false);
+
+  // 2) Corrupt profile.json -> sets profileError without crashing
+  const profilePath = path.join(ctx.vctDir, "profile.json");
+  fs.writeFileSync(profilePath, "{broken-json", "utf8");
+  const snapBad = collectWorkspaceSnapshot({ cwd: ctx.worktree, env: ctx.env });
+  assert.equal(snapBad.profileConfigured, false);
+  assert.equal(snapBad.profileNeedsMigration, false);
+  assert.match(snapBad.profileError, /Malformed profile JSON/i);
+  assert.equal(snapBad.profileLabel.includes("Invalid .vct/profile.json"), true);
+  assert.equal(snapBad.profileSig.startsWith("error:"), true);
+
+  // 3) Valid v2 profile -> profileConfigured true
+  const valid = resolveBundleProfile("neutral");
+  fs.writeFileSync(profilePath, JSON.stringify(valid, null, 2), "utf8");
+  const snapOk = collectWorkspaceSnapshot({ cwd: ctx.worktree, env: ctx.env });
+  assert.equal(snapOk.profileConfigured, true);
+  assert.equal(snapOk.profileNeedsMigration, false);
+  assert.equal(snapOk.profileError, null);
+  assert.equal(snapOk.profileLabel.includes("1920x1080"), true);
+
+  // 4) Schema-invalid v1 profile.json read through a valid VctStore.peekProfile surfaces profileError cleanly
+  const store = ctx.track(new VctStore({ dbPath: path.join(ctx.vctDir, "vct.db"), globalDbPath: ctx.env.VCT_GLOBAL_DB_PATH, env: ctx.env, cwd: ctx.worktree }));
+  fs.writeFileSync(profilePath, JSON.stringify({ ...valid, schemaVersion: 1 }), "utf8");
+  const snapBadStore = collectWorkspaceSnapshot({ cwd: ctx.worktree, store, env: ctx.env });
+  assert.equal(snapBadStore.profileConfigured, false);
+  assert.match(snapBadStore.profileError, /schemaVersion: expected 2, got 1/);
 });
 
-test("pre-tool-use - run_command FFmpeg and brand guards", async () => {
-  await withIsolatedWorkspace("vct-hook-cmd-", async ({ worktree }) => {
-    for (const cmd of [
-      "ffmpeg -i clip.mp4 clip.mp4",
-      "ffmpeg -y -i clip.mp4 clip.mp4 > ffmpeg.log 2>&1",
-      "ffmpeg -i clip.mp4 clip.mp4 2>err.log",
-      "ffmpeg -i clip.mp4 clip.mp4 -y",
-      "echo step1 && ffmpeg -i ./clip.mp4 clip.mp4"
-    ]) {
-      const res = await handlePreToolUse({ cwd: worktree, toolCall: { name: "run_command", args: { CommandLine: cmd } } });
-      assert.equal(res.decision, "deny", `Expected deny for: ${cmd}`);
-      assert.equal(res.reason.includes("cannot overwrite input media file"), true);
-    }
+test("pre-tool-use - vct_render fails closed on corrupt vct.db", async (t) => {
+  const ctx = createHookEnv(t, "vct-hooks-corruptdb-");
+  fs.mkdirSync(ctx.vctDir, { recursive: true });
+  const dbPath = path.join(ctx.vctDir, "vct.db");
+  fs.writeFileSync(dbPath, "NOT A VALID SQLITE DATABASE FILE", "utf8");
 
-    for (const cmd of [
-      "ffmpeg -i clip.mp4 out.mp4",
-      "ffmpeg -i clip.mp4 -f null -",
-      "ffmpeg -i clip.mp4 /dev/null",
-      "ffprobe -v quiet -print_format json clip.mp4",
-      "Get-Content .vct/brand-design-system.json",
-      "cp .vct/brand-design-system.json .vct/brand-backup.json"
-    ]) {
-      const res = await handlePreToolUse({ cwd: worktree, toolCall: { name: "run_command", args: { command: cmd } } });
-      assert.deepEqual(res, { decision: "allow" }, `Expected allow for: ${cmd}`);
-    }
+  const opened = openHookStoreWithStatus(ctx.worktree, ctx.env);
+  assert.equal(opened.store, null);
+  assert.equal(typeof opened.error, "string");
 
-    for (const cmd of [
-      "rm .vct/brand-design-system.json",
-      'powershell -Command "Remove-Item .vct/brand-design-system.json"',
-      "cp other.json .vct/brand-design-system.json",
-      "mv other.json .vct/brand-design-system.json",
-      "echo {} > .vct/brand-design-system.json",
-      "Copy-Item -Path other.json -Destination .vct\\brand-design-system.json"
-    ]) {
-      const res = await handlePreToolUse({ cwd: worktree, toolCall: { name: "run_command", args: { CommandLine: cmd } } });
-      assert.equal(res.decision, "deny", `Expected deny for: ${cmd}`);
-      assert.equal(res.reason.includes(".vct/brand-design-system.json"), true);
-    }
-  });
+  const res = await handlePreToolUse(
+    {
+      cwd: ctx.worktree,
+      sessionId: "hook-corrupt",
+      toolCall: { name: "vct_render", args: { projectDir: ctx.worktree, previewSeconds: 5 } }
+    },
+    { env: ctx.env }
+  );
+  assert.equal(res.decision, "deny");
+  assert.equal(res.reason.includes("SQLite store failed to open/migrate"), true);
 });
 
-test("pre-tool-use - write_file binary media and brand JSON guards", async () => {
-  await withIsolatedWorkspace("vct-hook-write-", async ({ worktree }) => {
-    for (const mediaName of ["clip.mp4", "frame.png", "audio.wav"]) {
-      fs.writeFileSync(path.join(worktree, mediaName), "binary-placeholder", "utf8");
-      const res = await handlePreToolUse({
-        cwd: worktree,
-        toolCall: { name: "write_file", args: { Path: mediaName, Content: "corrupt text overwrite" } }
-      });
-      assert.equal(res.decision, "deny", `Expected deny for binary overwrite: ${mediaName}`);
-      assert.equal(res.reason.includes("Refusing to overwrite binary media file"), true);
-    }
+test("pre-tool-use - file mutation tools protect .vct/profile.json and legacy backup even when absent", async (t) => {
+  const ctx = createHookEnv(t, "vct-hooks-files-");
+  const validProfile = resolveBundleProfile("neutral");
+  const validJson = JSON.stringify(validProfile, null, 2);
+  const profilePath = path.join(ctx.vctDir, "profile.json");
+  const legacyPath = path.join(ctx.vctDir, "brand-design-system.json");
 
-    const brandRel = ".vct/brand-design-system.json";
-    for (const [label, badContent] of [
-      ["empty string", "   "],
-      ["invalid JSON", "{not-valid-json"],
-      ["empty object", "{}"],
-      ["JSON array", "[]"]
-    ]) {
-      const res = await handlePreToolUse({
-        cwd: worktree,
-        toolCall: { name: "write_file", args: { path: brandRel, content: badContent } }
-      });
-      assert.equal(res.decision, "deny", `Expected deny for brand ${label}`);
-      assert.equal(res.reason.includes(".vct/brand-design-system.json"), true);
-    }
-
-    const validBrandRes = await handlePreToolUse({
-      cwd: worktree,
-      toolCall: { name: "write_file", args: { Path: brandRel, Content: JSON.stringify({ id: "creator", name: "Creator Bold" }) } }
-    });
-    assert.deepEqual(validBrandRes, { decision: "allow" });
-
-    const normalFileRes = await handlePreToolUse({
-      cwd: worktree,
-      toolCall: { name: "write_file", args: { Path: "scenes/main.html", Content: "<html></html>" } }
-    });
-    assert.deepEqual(normalFileRes, { decision: "allow" });
-  });
-});
-
-test("pre-tool-use - vct_render storyboard gate, smoke-test boundary, and in-place clobber guard", async () => {
-  await withIsolatedWorkspace("vct-hook-render-", async ({ worktree }) => {
-    const blockedFull = await handlePreToolUse({
-      cwd: worktree,
-      toolCall: { name: "vct_render", args: { engine: "ffmpeg", entry: "in.mp4", outPath: "out.mp4" } }
-    });
-    assert.equal(blockedFull.decision, "deny");
-    assert.equal(blockedFull.reason.includes("Storyboard gate blocked full vct_render"), true);
-
-    for (const badPreview of [11, 0, -1]) {
-      const res = await handlePreToolUse({
-        cwd: worktree,
-        toolCall: { name: "mcp__vct__vct_render", args: { engine: "hyperframes", entry: "scene.html", previewSeconds: badPreview } }
-      });
-      assert.equal(res.decision, "deny", `Expected deny for previewSeconds=${badPreview}`);
-    }
-
-    for (const okPreview of [8, 10]) {
-      const res = await handlePreToolUse({
-        cwd: worktree,
-        toolCall: { name: "vct_render", args: { engine: "hyperframes", entry: "scene.html", previewSeconds: okPreview } }
-      });
-      assert.deepEqual(res, { decision: "allow" }, `Expected allow for previewSeconds=${okPreview}`);
-    }
-
-    const clobberEntry = await handlePreToolUse({
-      cwd: worktree,
-      toolCall: { name: "vct_render", args: { entry: "clips/raw.mp4", outPath: "clips/raw.mp4", previewSeconds: 5 } }
-    });
-    assert.equal(clobberEntry.decision, "deny");
-    assert.equal(clobberEntry.reason.includes("matches input source"), true);
-
-    const clobberInputs = await handlePreToolUse({
-      cwd: worktree,
-      toolCall: { name: "vct_render", args: { inputs: ["a.mp4", "b.mp4"], outPath: "./b.mp4", previewSeconds: 5 } }
-    });
-    assert.equal(clobberInputs.decision, "deny");
-    assert.equal(clobberInputs.reason.includes("matches input source"), true);
-
-    fs.mkdirSync(path.join(worktree, ".vct"), { recursive: true });
-    fs.writeFileSync(
-      path.join(worktree, ".vct", "storyboard.json"),
-      JSON.stringify({ shots: [{ title: "Hook", durationSec: 3 }] }),
-      "utf8"
+  // Legacy backup blocked for ALL 5 mutation tools even when absent on disk
+  for (const toolName of ["write_file", "edit_file", "replace_file_content", "multi_replace_file_content", "delete_file"]) {
+    const res = await handlePreToolUse(
+      {
+        cwd: ctx.worktree,
+        sessionId: "hook-legacy",
+        toolCall: { name: toolName, args: { Path: legacyPath, Content: validJson, Target: "a", Replacement: "b", TargetContent: "a", ReplacementContent: "b", ReplacementChunks: [{ TargetContent: "a", ReplacementContent: "b" }] } }
+      },
+      { env: ctx.env }
     );
-    const allowedFull = await handlePreToolUse({
-      cwd: worktree,
-      toolCall: { name: "vct_render", args: { engine: "ffmpeg", entry: "in.mp4", outPath: "out.mp4" } }
-    });
-    assert.deepEqual(allowedFull, { decision: "allow" });
-  });
+    assert.equal(res.decision, "deny", `${toolName} must block legacy backup`);
+    assert.equal(res.reason.includes("brand-design-system.json"), true);
+  }
+
+  // write_file rejects empty, invalid JSON, and schema-invalid v1 for .vct/profile.json
+  for (const badContent of ["", "   ", "{bad", JSON.stringify({ schemaVersion: 1, name: "v1" })]) {
+    const res = await handlePreToolUse(
+      { cwd: ctx.worktree, toolCall: { name: "write_file", args: { Path: profilePath, Content: badContent } } },
+      { env: ctx.env }
+    );
+    assert.equal(res.decision, "deny");
+  }
+
+  // write_file allows schema-valid v2 profile
+  const okWrite = await handlePreToolUse(
+    { cwd: ctx.worktree, toolCall: { name: "write_file", args: { Path: profilePath, Content: validJson } } },
+    { env: ctx.env }
+  );
+  assert.equal(okWrite.decision, "allow");
+
+  // Write valid profile to disk, then verify corrupting edits are denied across edit tools
+  fs.mkdirSync(ctx.vctDir, { recursive: true });
+  fs.writeFileSync(profilePath, validJson, "utf8");
+
+  const corruptEdit = await handlePreToolUse(
+    { cwd: ctx.worktree, toolCall: { name: "edit_file", args: { Path: profilePath, Target: '"schemaVersion": 2', Replacement: '"schemaVersion": 1' } } },
+    { env: ctx.env }
+  );
+  assert.equal(corruptEdit.decision, "deny");
+
+  const corruptReplace = await handlePreToolUse(
+    { cwd: ctx.worktree, toolCall: { name: "replace_file_content", args: { TargetFile: profilePath, TargetContent: '"fps": 30', ReplacementContent: '"fps": -5' } } },
+    { env: ctx.env }
+  );
+  assert.equal(corruptReplace.decision, "deny");
+
+  const corruptMulti = await handlePreToolUse(
+    { cwd: ctx.worktree, toolCall: { name: "multi_replace_file_content", args: { TargetFile: profilePath, ReplacementChunks: [{ TargetContent: '"aspectRatio": "16:9"', ReplacementContent: '"aspectRatio": "0:0"' }] } } },
+    { env: ctx.env }
+  );
+  assert.equal(corruptMulti.decision, "deny");
+
+  const validEdit = await handlePreToolUse(
+    { cwd: ctx.worktree, toolCall: { name: "edit_file", args: { Path: profilePath, Target: `"name": "${validProfile.name}"`, Replacement: '"name": "Updated Studio"' } } },
+    { env: ctx.env }
+  );
+  assert.equal(validEdit.decision, "allow");
+
+  const delProfile = await handlePreToolUse(
+    { cwd: ctx.worktree, toolCall: { name: "delete_file", args: { Path: profilePath } } },
+    { env: ctx.env }
+  );
+  assert.equal(delProfile.decision, "deny");
 });
 
-test("pre-tool-use - lazy workspace isolation leaves non-VCT workspaces untouched", async () => {
-  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-hook-lazy-"));
-  try {
-    const cleanWs = path.join(tmpRoot, "non-video-project");
-    fs.mkdirSync(cleanWs, { recursive: true });
-    const pointerFile = path.join(tmpRoot, "active.json");
-    const env = { VCT_ACTIVE_WORKSPACE_FILE: pointerFile, VCT_GLOBAL_DB_PATH: path.join(tmpRoot, "global.db"), VCT_CONFIG_PATH: path.join(tmpRoot, "vct.json") };
+test("pre-tool-use - denies all shell bypass vectors targeting .vct/profile.json and .vct", async (t) => {
+  const ctx = createHookEnv(t, "vct-hooks-deny-");
+  const subDir = path.join(ctx.worktree, "sub");
+  fs.mkdirSync(subDir, { recursive: true });
 
-    assert.equal(openHookStore(cleanWs, env), null);
-    await handlePreToolUse({ cwd: cleanWs, conversationId: "non-vct", toolCall: { name: "run_command", args: { CommandLine: "npm test" } } }, { env });
-    await handlePreToolUse({ cwd: cleanWs, conversationId: "non-vct", toolCall: { name: "write_file", args: { Path: "README.md", Content: "# Hi" } } }, { env });
-    assert.equal(fs.existsSync(path.join(cleanWs, ".vct")), false);
-    assert.equal(fs.existsSync(pointerFile), false);
+  const mustDeny = [
+    `env -i rm .vct/profile.json`,
+    `env -u FOO rm .vct/profile.json`,
+    `env -C .vct rm profile.json`,
+    `cmd /c "echo hi & del .vct\\profile.json"`,
+    `cd /d .vct && rm profile.json`,
+    `cd "sub\\" ; rm ../.vct/profile.json`,
+    `Add-Content .vct/profile.json "{}"`,
+    `Rename-Item .vct/profile.json .vct/old.json`,
+    `echo hi | Tee-Object .vct/profile.json`,
+    `sed -i 's/a/b/' .vct/profile.json`,
+    `perl -pi -e 's/a/b/' .vct/profile.json`,
+    `rm .vct//profile.json`,
+    `rm -rf .vct`,
+    `echo bad > ".vct/profile.json"`,
+    `Copy-Item foo.json -Destination:.vct/profile.json`,
+    `node -e "fs.cpSync('a', '.vct/profile.json')"`,
+    `node -e "fs.openSync('.vct/profile.json', 'w')"`,
+    `python -c "import os; os.replace('a', '.vct/profile.json')"`,
+    `python -c "import shutil; shutil.copy('a', '.vct/profile.json')"`,
+    `python -c "open('.vct/profile.json', 'r+')"`,
+    `python -c "open('.vct/profile.json', 'rb+')"`,
+    `python -c "open('.vct/profile.json', 'x')"`,
+    `bash -c "echo \\"hi\\"; rm .vct/profile.json"`
+  ];
 
-    // vct_render smoke test check must still not create .vct/vct.db implicitly
-    const smokeRes = await handlePreToolUse({ cwd: cleanWs, conversationId: "non-vct", toolCall: { name: "vct_render", args: { previewSeconds: 5, entry: "a.html", outPath: "o.mp4" } } }, { env });
-    assert.deepEqual(smokeRes, { decision: "allow" });
-    assert.equal(fs.existsSync(path.join(cleanWs, ".vct", "vct.db")), false);
-  } finally {
-    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  for (const cmd of mustDeny) {
+    const res = await handlePreToolUse(runShellPayload(ctx.worktree, cmd), { env: ctx.env });
+    assert.equal(res.decision, "deny", `Expected DENY for: ${cmd}`);
+    assert.equal(typeof res.reason, "string");
+    assert.equal(res.reason.includes("[video-creation-toolkit guard]"), true);
   }
 });
 
-test("hook-utils - parseHookPayload, resolveSharedSessionId, extractHookCwd, and workspace pointer isolation", async () => {
-  assert.deepEqual(parseHookPayload(""), {});
-  assert.deepEqual(parseHookPayload("{invalid"), {});
-  assert.deepEqual(parseHookPayload("[1,2,3]"), {});
-  assert.deepEqual(parseHookPayload('{"cwd":"/tmp/a"}'), { cwd: "/tmp/a" });
+test("pre-tool-use - allows safe read-only and unrelated shell commands", async (t) => {
+  const ctx = createHookEnv(t, "vct-hooks-allow-");
+  const mustAllow = [
+    `Get-Content "my sc/.vct/profile.json"`,
+    `rg "rm" .vct/profile.json`,
+    `python -c "print(open('.vct/profile.json', 'r').read())"`,
+    `node -e "console.log('abc'.replace('a', 'b'))"`,
+    `ffmpeg -i in.mp4 out.mp4 2>&1`,
+    `& "C:\\bin\\ffmpeg.exe" -version`
+  ];
 
-  assert.equal(
-    resolveSharedSessionId(
-      { rootConversationId: "root-1", conversationId: "child-2" },
-      { ANTIGRAVITY_CONVERSATION_ID: "env-3" }
-    ),
-    "root-1"
-  );
-  assert.equal(
-    resolveSharedSessionId({}, { ANTIGRAVITY_PARENT_CONVERSATION_ID: "parent-9" }),
-    "parent-9"
-  );
-  const unscoped = resolveSharedSessionId({ cwd: process.cwd() }, {});
-  assert.equal(/^unscoped:[0-9a-f]{12}$/.test(unscoped), true);
-
-  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-hook-iso-"));
-  try {
-    const wsA = path.join(tmpRoot, "ws-a");
-    const wsB = path.join(tmpRoot, "ws-b");
-    fs.mkdirSync(wsA, { recursive: true });
-    fs.mkdirSync(wsB, { recursive: true });
-    const pointerFile = path.join(tmpRoot, "pointer", "active.json");
-    const env = { VCT_ACTIVE_WORKSPACE_FILE: pointerFile, VCT_GLOBAL_DB_PATH: path.join(tmpRoot, "global.db"), VCT_CONFIG_PATH: path.join(tmpRoot, "vct.json") };
-    assert.equal(resolveActiveWorkspaceFile(env), path.resolve(pointerFile));
-
-    assert.equal(extractHookCwd({ workspaceFolders: [pathToFileURL(wsA).href] }, {}), path.resolve(wsA));
-    assert.equal(extractHookCwd({ workspaceFolders: [{ uri: pathToFileURL(wsB).href }] }, {}), path.resolve(wsB));
-    assert.equal(extractHookCwd({}, { ANTIGRAVITY_PROJECT_ROOT: wsA }), path.resolve(wsA));
-    assert.equal(extractHookCwd({}, { VCT_WORKSPACE_DIR: wsB }), path.resolve(wsB));
-
-    recordActiveWorkspace(REPO_ROOT, "s1", env);
-    recordActiveWorkspace(path.join(REPO_ROOT, "sidecars", "studio"), "s1", env);
-    assert.equal(fs.existsSync(pointerFile), false);
-    assert.equal(readActiveWorkspace(env), null);
-
-    recordActiveWorkspace(wsA, "s1", env);
-    assert.equal(readActiveWorkspace(env), path.resolve(wsA));
-
-    fs.writeFileSync(pointerFile, "{broken-json", "utf8");
-    assert.equal(readActiveWorkspace(env), null);
-    fs.writeFileSync(pointerFile, JSON.stringify({ workspaceRoot: path.join(REPO_ROOT, "sidecars", "studio") }), "utf8");
-    assert.equal(readActiveWorkspace(env), null);
-
-    assert.equal(openHookStore(REPO_ROOT, env), null);
-    assert.equal(openHookStore(path.join(REPO_ROOT, "sidecars", "studio"), env), null);
-    assert.equal(fs.existsSync(path.join(REPO_ROOT, "sidecars", "studio", ".vct")), false);
-  } finally {
-    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  for (const cmd of mustAllow) {
+    const res = await handlePreToolUse(runShellPayload(ctx.worktree, cmd), { env: ctx.env });
+    assert.equal(res.decision, "allow", `Expected ALLOW for: ${cmd} (got: ${res.reason || "none"})`);
   }
+});
+
+test("shell-parse - segment splitting, redirections, env chdir, and cd target resolution", () => {
+  assert.deepEqual(splitShellSegments(`ffmpeg -i a.mp4 b.mp4 2>&1`), [`ffmpeg -i a.mp4 b.mp4 2>&1`]);
+  assert.deepEqual(splitShellSegments(`echo hi & del x`), ["echo hi", "del x"]);
+  assert.deepEqual(
+    splitShellSegments(`bash -c "echo \\"hi\\"; rm .vct/profile.json"`),
+    [`bash -c "echo \\"hi\\"; rm .vct/profile.json"`]
+  );
+
+  const tokens = tokenizeArgs(`echo hi > "my dir/out.txt" 2>&1`);
+  const { args, writeTargets } = partitionRedirections(tokens);
+  assert.deepEqual(args, ["echo", "hi"]);
+  assert.deepEqual(writeTargets, ["my dir/out.txt"]);
+
+  const lead = extractLeadingCommand(["FOO=1", "env", "-i", "-C", ".vct", "rm", "profile.json"]);
+  assert.equal(lead.cmd, "rm");
+  assert.equal(lead.envChdir, ".vct");
+  assert.deepEqual(lead.rest, ["profile.json"]);
+
+  assert.equal(resolveCdTarget(["/d", "sub"]), "sub");
+  assert.equal(resolveCdTarget(["-LiteralPath", "my dir"]), "my dir");
+  assert.equal(resolveCdTarget(["-Path:other"]), "other");
 });

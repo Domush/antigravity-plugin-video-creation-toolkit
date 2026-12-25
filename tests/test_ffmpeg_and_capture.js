@@ -306,13 +306,14 @@ test("mapAspectRatioToResolution & detectCompositionEmbeddedMedia - valid mappin
   assert.equal(mapAspectRatioToResolution("9:16"), "1080x1920");
   assert.equal(mapAspectRatioToResolution("1:1"), "1080x1080");
   assert.equal(mapAspectRatioToResolution(" 4:5 "), "1080x1350");
+  assert.equal(mapAspectRatioToResolution("21:9"), "2560x1080");
   assert.equal(mapAspectRatioToResolution("16:9", { defaultResolution: "1280x720" }), "1280x720");
   assert.equal(mapAspectRatioToResolution("9:16", { verticalAspect: "720x1280" }), "720x1280");
 
-  for (const badRatio of ["", "   ", null, undefined, 169, "21:9", "3:2"]) {
+  for (const badRatio of ["", "   ", null, undefined, 169, "3:2"]) {
     assert.throws(
       () => mapAspectRatioToResolution(badRatio),
-      (err) => err instanceof TypeError && /Invalid brand aspectRatio/.test(err.message)
+      (err) => err instanceof TypeError && /Invalid aspectRatio/.test(err.message)
     );
   }
   assert.throws(

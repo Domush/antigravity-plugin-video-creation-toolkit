@@ -30,7 +30,7 @@ Verify every composition visually before and after rendering, fix timestamped no
    ```
 3. **Inspect with `read_file`:** Open `sheetPath` (or `stillPaths`) and verify:
    - Text legibility, contrast, proper glyph rendering for the project's language, and safe-zone margins (no clipped edges or overlapping captions).
-   - Alignment with the active brand design system in `.vct/BRAND.md` and any user-requested overrides.
+   - Alignment with the active 5-axis creative profile in `.vct/profile.json` and `.vct/BRAND.md` (Format aspect/safe zones, Theme palette/fonts/captions, Medium motion feel, Editorial tone/pacing) and any user-requested overrides.
    - Subject framing and pacing progression across shots.
 
 ---
@@ -44,8 +44,8 @@ Run `vct_qa` on every smoke-test or final MP4:
   "sampleCount": 4
 }
 ```
-- Confirm `passed: true` and verify resolution and FPS match the project target.
-- Check `audioVolume.meanDb` and `maxDb`: verify levels match the project's intended loudness (typically `-18 dB` to `-14 dB` for narrated content, with clean headroom below `0 dB`, unless the user requested quieter/ambient audio).
+- Confirm `passed: true` and verify resolution and FPS match `profile.format`.
+- Check `audioVolume.meanDb` and `maxDb`: verify levels match `profile.format.targetLufs` and `profile.editorial.sfx` (typically `-18 dB` to `-14 dB` for narrated content, with clean headroom below `0 dB`, unless the user requested quieter/ambient audio).
 - Inspect every extracted image in `framePaths` (`.vct/qa_frames/qa_frame_*.png`) via `read_file` to catch black frames, frozen overlays, text clipping, or layout drift.
 
 ---

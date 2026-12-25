@@ -1,0 +1,30 @@
+{
+  "id": "paper-collage-cutout",
+  "name": "Paper Collage Cutout",
+  "description": "Layered photo and paper cutouts with torn edges, tactile drop shadows, and subtle stop-motion jitter.",
+  "sourceFamily": "vct-craft",
+  "engine": "hyperframes",
+  "compatibleEngines": ["hyperframes"],
+  "runtime": "gsap-dom",
+  "runtimeRequirements": ["svg-dom"],
+  "motionGrammar": {
+    "easing": "steps(5, end)",
+    "enterEase": "outBack",
+    "exitEase": "inQuad",
+    "staggerMs": 85,
+    "banLinear": false,
+    "cadence": "stepped-collage-tactile",
+    "transitions": ["paper-tear-wipe", "cutout-slide", "snap-cut"],
+    "textures": ["torn-paper-edge", "halftone-grain", "hard-drop-shadow"],
+    "cameraStyle": "Multi-plane parallax table camera with gentle rotational tilts",
+    "lighting": "Overhead studio table lighting casting crisp layered paper shadows",
+    "postFx": ["paper-grain-overlay", "torn-edge-mask", "cutout-shadow"]
+  },
+  "aestheticTags": ["collage", "paper", "cutout", "editorial", "tactile", "explainer", "zine"],
+  "compatibleShots": ["quote-card", "split-versus", "word-screen", "lower-third", "beat-montage"],
+  "registryHints": ["collage-frame", "torn-paper-wipe", "tape-label", "halftone-overlay"],
+  "promptHints": [
+    "Seed cutout rotation and jitter offsets deterministically per frame bucket (8-12 fps boil) so renders stay repeatable.",
+    "Pair with generous archival margins and tactile paper-rustle transition SFX."
+  ]
+}

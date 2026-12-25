@@ -10,7 +10,7 @@ import { buildUnbufferedMediaResponse } from "../../lib/studio-http.js";
 import { launchSystemTarget, resolveOpenRequest } from "../../lib/studio-open.js";
 import { sanitizeAndRewritePreviewHtml } from "../../lib/studio-preview.js";
 import { createStudioActionHandlers, readReviewNotes } from "../../lib/studio-actions.js";
-import { listVoiceProfiles } from "../../lib/voice-library.js";
+import { sanitizeVoiceCatalog } from "../../lib/studio-brand-actions.js";
 import { extractWavWaveform } from "../../lib/waveform.js";
 import {
   MediaSecurityError,
@@ -250,7 +250,7 @@ export function createStudioHandlers({
         if (_fullDoctorReport) {
           setBoundedReportCache(key, _fullDoctorReport);
         }
-        return { ...publicReadOnly, voices: listVoiceProfiles({ env }), reviewNotes: readReviewNotes(workspaceRoot) };
+        return { ...publicReadOnly, voices: sanitizeVoiceCatalog(env), reviewNotes: readReviewNotes(workspaceRoot) };
       }
 
       if (refresh) {
@@ -279,7 +279,7 @@ export function createStudioHandlers({
       return {
         ...publicState,
         voiceover: publicState.voiceover ? { ...publicState.voiceover, waveform } : publicState.voiceover,
-        voices: listVoiceProfiles({ env }),
+        voices: sanitizeVoiceCatalog(env),
         reviewNotes: readReviewNotes(workspaceRoot)
       };
     } finally {
@@ -404,9 +404,14 @@ export function createStudioHandlers({
     "/": { file: path.join(__dirname, "index.html"), contentType: "text/html; charset=utf-8", headers: HTML_SECURITY_HEADERS },
     "/index.html": { file: path.join(__dirname, "index.html"), contentType: "text/html; charset=utf-8", headers: HTML_SECURITY_HEADERS },
     "/styles.css": { file: path.join(__dirname, "styles.css"), contentType: "text/css; charset=utf-8", headers: BASE_SECURITY_HEADERS },
+    "/brand-styles.css": { file: path.join(__dirname, "brand-styles.css"), contentType: "text/css; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/media-loader.js": { file: path.join(__dirname, "media-loader.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/sections.js": { file: path.join(__dirname, "sections.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/lightbox.js": { file: path.join(__dirname, "lightbox.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
+    "/brand-preview.js": { file: path.join(__dirname, "brand-preview.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
+    "/brand-theme-panel.js": { file: path.join(__dirname, "brand-theme-panel.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
+    "/brand-editorial-panel.js": { file: path.join(__dirname, "brand-editorial-panel.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
+    "/brand-configurator.js": { file: path.join(__dirname, "brand-configurator.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/overview-view.js": { file: path.join(__dirname, "overview-view.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/media-review-view.js": { file: path.join(__dirname, "media-review-view.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },
     "/monitor-view.js": { file: path.join(__dirname, "monitor-view.js"), contentType: "application/javascript; charset=utf-8", headers: BASE_SECURITY_HEADERS },

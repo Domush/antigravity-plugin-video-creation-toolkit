@@ -1,0 +1,42 @@
+{
+  "id": "neutral-light",
+  "name": "Neutral Light",
+  "description": "Clean off-white editorial surface with deep slate ink typography and a focused cobalt accent.",
+  "source": "builtin",
+  "colors": {
+    "background": "#F8FAFC",
+    "surface": "#FFFFFF",
+    "primary": "#0F172A",
+    "accent": "#2563EB",
+    "text": "#0F172A",
+    "muted": "#475569",
+    "border": "#CBD5E1"
+  },
+  "fonts": {
+    "heading": "Inter",
+    "body": "Inter",
+    "mono": "JetBrains Mono"
+  },
+  "captions": {
+    "style": "clean",
+    "highlightColor": "#2563EB",
+    "position": "bottom-center",
+    "maxWordsPerLine": 5
+  },
+  "borders": {
+    "radius": "10px",
+    "width": "1px",
+    "style": "solid"
+  },
+  "surfaces": {
+    "elevation": "subtle",
+    "backdrop": "solid",
+    "grainOpacity": 0
+  },
+  "fontAudit": {
+    "status": "bundled",
+    "missingFonts": [],
+    "checkedAt": null,
+    "notes": "Uses HyperFrames bundled families only."
+  }
+}

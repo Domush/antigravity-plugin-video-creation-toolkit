@@ -1,0 +1,31 @@
+{
+  "id": "liquid-glass-ui",
+  "name": "Liquid Glass UI (WebGPU)",
+  "description": "Frosted translucent glass cards, refracted iconography, and aurora shader backdrops powered by WebGPU.",
+  "sourceFamily": "vct-craft",
+  "engine": "hyperframes",
+  "compatibleEngines": ["hyperframes"],
+  "runtime": "webgpu",
+  "runtimeRequirements": ["webgpu-browser"],
+  "fallbackMediumId": "editorial-dark-ui",
+  "motionGrammar": {
+    "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+    "enterEase": "outExpo",
+    "exitEase": "inOutCubic",
+    "staggerMs": 70,
+    "banLinear": true,
+    "cadence": "fluid-refraction",
+    "transitions": ["refraction-dissolve", "soft-scale", "cross-fade"],
+    "textures": ["frosted-glass", "aurora-backdrop", "specular-rim"],
+    "cameraStyle": "Smooth shallow parallax glide across layered translucent panes",
+    "lighting": "Soft specular edge refraction over gentle ambient aurora field",
+    "postFx": ["backdrop-refraction", "specular-hairline", "subtle-bloom"]
+  },
+  "aestheticTags": ["webgpu", "glass", "liquid-glass", "ui", "shader", "modern", "promo"],
+  "compatibleShots": ["browser-tour", "word-screen", "split-versus", "kinetic-chart", "lower-third"],
+  "registryHints": ["glass-card", "aurora-shader-bg", "refracted-icon"],
+  "promptHints": [
+    "Requires a WebGPU-capable headless browser; automatically fall back to editorial-dark-ui when WebGPU is unavailable.",
+    "Maintain strong foreground text contrast over frosted surfaces for readability."
+  ]
+}

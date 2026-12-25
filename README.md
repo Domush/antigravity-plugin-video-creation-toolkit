@@ -6,7 +6,7 @@
 [![Node.js >= 22](https://img.shields.io/badge/node-%3E%3D22.0.0-brightgreen.svg)]()
 [![Antigravity App Compatible](https://img.shields.io/badge/Antigravity%20App-Native%20Plugin-6366f1.svg)]()
 
-**Antigravity Video Creation Toolkit** unifies an end-to-end, local-first AI video production workflow into a single **Google Antigravity App** plugin. Instead of juggling disconnected prompts and brittle manual steps, it combines competitor research, interactive brand design systems, local speech rough-cutting, code-driven motion graphics engines, audio beat synchronization, storyboard-first visual verification, and self-learning editing rules.
+**Antigravity Video Creation Toolkit** unifies an end-to-end, local-first AI video production workflow into a single **Google Antigravity App** plugin. Instead of juggling disconnected prompts and brittle manual steps, it combines per-axis competitor research, a modular 5-axis creative profile (**Format**, **Theme**, **Medium & Motion**, **Voice & Editorial**, and **Shot Recipes**) with an interactive **Video Creation Studio** configurator, local speech rough-cutting, code-driven motion graphics engines, audio beat synchronization, storyboard-first visual verification, and self-learning editing rules.
 
 <img width="926" height="922" alt="image_3926632f9cb9d5f0" src="https://github.com/user-attachments/assets/1b0b8398-79e2-4333-b52e-f3cc08643830" />
 
@@ -39,9 +39,9 @@ Restart or open the **Google Antigravity App**, and Video Creation Toolkit loads
 │    • Channel outlier scans, contact sheets, hook & pacing checks     │
 │    • Structured spoken segments with WPM timing & custom brand rules   │
 ├──────────────────────────────────────────────────────────────────────┤
-│ 2. Interactive Brand Design System ("Grill Me")                      │
-│    • Guided brand interview or 3-video style cloning                 │
-│    • Visual tokens, script voice rules, and voiceover cloning setup  │
+│ 2. 5-Axis Creative Profile & Visual Studio Configurator              │
+│    • Format, Theme, Medium & Motion, Voice & Editorial, Shot Recipes │
+│    • Starter bundles, theme auto-install + font audit, style cloning │
 ├──────────────────────────────────────────────────────────────────────┤
 │ 3. Local Neural Voiceovers & Talking-Head Rough Cuts                 │
 │    • Higgs Audio v3 voiceovers (audio.cpp) + zero-shot voice cloning │
@@ -69,10 +69,10 @@ Video Creation Toolkit organizes the workflows, skills, and open-source tools fr
 | Stage | Capabilities & Integrated Tooling |
 | :--- | :--- |
 | **Research & Scripts** | YouTube/Reel/TikTok transcript & frame contact sheets, channel outlier detection, hook rubric grading, and script pacing checks inspired by `ytb-research-skills`. |
-| **Brand & Style Lock** | Interactive choice-driven brand interviews inspired by `grill-me` and `ytb-edit-kit`, plus 3-video frame-by-frame style cloning into reusable brand config files. |
+| **Brand & Style Lock** | Visual 5-axis profile configuration inside **Video Creation Studio → Brand** backed by starter bundles, native `FRAME.md` and `awesome-design-md` theme installation with automatic font auditing, and selective reference-video cloning across chosen axes. |
 | **Talking-Head Rough Cuts** | Zero-subscription local Whisper transcription (multilingual), automatic silence/retake trimming, subject cut-out overlays, and burned-in/ASS captions. |
 | **HTML & Promo Rendering** | Deterministic HTML/CSS/GSAP/Canvas motion graphics and product demos with **HyperFrames**, `hyperframes check` safe-zone/contrast gates, and modular multi-composition timelines. |
-| **Film Styles & Kinetic Presets** | Curated **HyperFrames** visual style and shot presets plus searchable discovery and installation of over 400 ready-made **HyperFrames** blocks and components spanning transitions, overlays, lower thirds, editorial dark UI, kinetic typography, captions, developer telemetry, charts, CRT/glitch overlays, watercolor/chalk diagrams, and WebGL motion. |
+| **Film Styles & Kinetic Presets** | 25 **Medium & Motion** presets spanning editorial UI, kinetic typography, watercolor/chalk/collage/stop-motion, blueprint vector animation, CRT/glitch/shader VFX, 3D WebGL/Blender stages, talking-head cuts, and beat montages (including WebGPU liquid-glass UI with automatic compatibility guidance), plus 15 shot recipes and searchable discovery/installation of over 400 ready-made **HyperFrames** blocks and components. |
 | **3D CGI & Direct Media Processing** | Headless **Blender** scenes for exploded hardware and 3D camera fly-throughs alongside **FFmpeg** rough-cut assembly, concat, and caption burn-in. |
 | **Beat Sync & Visual QA** | Audio beat/onset detection via `librosa`, mandatory pre-render storyboard contact sheets, frame-level self-checks, and persistent dated rules built from user notes. |
 
@@ -85,7 +85,7 @@ Video Creation Toolkit organizes the workflows, skills, and open-source tools fr
 | Capability | Status | What It Does |
 | :--- | :---: | :--- |
 | **Environment Diagnostics** | Live | Checks installed media tools, Python packages, browsers, and 3D software readiness for your workspace. |
-| **Brand Design System** | Live | Creates, loads, or updates your project's visual identity, language, optional duration ceiling, target audience (starter profiles General Public, End-Users, Technical, Experts, or any custom audience), script tone and pacing, and voiceover profile from starter templates or reference videos, and exports live-editable color and font variables for HyperFrames Studio. |
+| **5-Axis Creative Profile** | Live | Separates video identity into five independent axes—**Format** (aspect ratio, resolution, frame rate, safe zones, loudness), **Theme** (colors, fonts, captions, surfaces), **Medium & Motion** (25 rendering and motion presets), **Voice & Editorial** (language, target audience, script tone, pacing, voiceover, SFX), and **Shot Recipes** (15 per-scene layouts)—with 6 starter bundles, native `FRAME.md` and `awesome-design-md` theme auto-install with font auditing, selective per-axis cloning from reference videos, and live-editable HyperFrames color and font variables. |
 | **Script Authoring** | Live | Structures spoken scripts into timed segments in any language with visual cues, audience-appropriate clarity and quality checks, per-segment editing, and direct storyboard conversion. |
 | **Local Neural Voiceovers** | Live | Generates local narration powered by **Higgs Audio v3** (`audio.cpp` `v0.9.7`) with automatic Windows/Linux/macOS setup, Vulkan/Metal GPU or CPU fallback, automatic `Q8_0`/`BF16` model selection based on available VRAM/RAM, a reusable global voice profile library alongside zero-shot voice cloning from a short reference clip and transcript, boundary-safe technical pronunciation hints, pitch-preserving speed control, silence-trimmed segment joining, automatic caption alignment, and shot duration sync. |
 | **Audio Mastering & Tactile SFX** | Live | Balances narration with sidechain-ducked background music, timestamped tactile sound-effect cues (including a built-in procedural SFX pack generator), and two-pass linear EBU R128 loudness normalization. |
@@ -100,7 +100,7 @@ Video Creation Toolkit organizes the workflows, skills, and open-source tools fr
 | **Workspace Status & Async Jobs** | Live | Summarizes workspace state in `.vct/`, runs 7 long-running operations (rendering, neural voiceover synthesis, storyboarding, transcription, beat sync, research, and brand style cloning) in detached `async: true` background workers, and lets `vct_status` inspect (`get`), list (`list`), tail logs (`logs` with `tailLines`), or cancel (`cancel`) jobs by `jobId` with live PID reconciliation. |
 | **Multi-Engine Video Rendering** | Live | Routes projects across **HyperFrames**, **FFmpeg**, and **Blender** with searchable **HyperFrames** block and component installation, safe-zone layout verification, preflight checks, BT.709 color tagging, probed FFmpeg capability propagation, automatic voiceover/caption attachment, and optional editor project draft export. |
 | **Guided Production Workflows & Guardrails** | Live | Provides step-by-step creative workflows for research, brand interviews, script and voiceover production, talking-head rough cuts, motion directing, and visual QA, backed by lazy `.vct/` workspace initialization, strict config validation, overwrite protection, the **Media & Asset Consent Gate**, and the **Visual/Audio-First Selection Gate**. |
-| **Interactive Studio Preview Pane** | Live | Provides a 4-tab QC Studio sidebar (`Timeline`, `Review`, `Brand`, `Activity`) with a pinned frame-stepping monitor, safe-zone overlay, A/B compare, timestamped revision notes with rule promotion, inline script editing, audio waveform previews, voice profile selector, on-demand Runtime Health drawer, inline `Media & Asset Approval`, and live background updates. |
+| **Interactive Studio Preview Pane** | Live | Provides a 4-tab QC Studio sidebar (`Timeline`, `Review`, `Brand`, `Activity`) with a pinned frame-stepping monitor, safe-zone overlay, A/B compare, timestamped revision notes with rule promotion, inline script editing, audio waveform previews, voice profile selector, an interactive 5-axis **Brand** configurator with live preview across 6 sub-tabs, on-demand Runtime Health drawer, inline `Media & Asset Approval`, and live background updates. |
 
 ---
 
@@ -109,7 +109,7 @@ Video Creation Toolkit organizes the workflows, skills, and open-source tools fr
 
 ## Async Background Jobs & `vct_status`
 
-Long-running MCP tools accept `async: true` to spawn a detached worker (`lib/job-worker.js`) and return a `jobId` immediately for sleep/wake polling:
+Long-running MCP tools accept `async: true` to run in a detached background worker and return a `jobId` immediately for sleep/wake polling:
 
 - **Async-capable tools (7):** `vct_render`, neural voiceover synthesis, `vct_storyboard`, `vct_transcribe`, `vct_beat_sync`, `vct_research`, and `vct_brand`.
 - **`vct_status` actions & parameters:**
@@ -124,7 +124,7 @@ Long-running MCP tools accept `async: true` to spawn a detached worker (`lib/job
 
 The **Video Creation Studio** sidecar provides live project-local workspace sync inside a compact 4-tab layout (`Timeline`, `Review`, `Brand`, `Activity`) paired with a sticky header, on-demand Runtime Health drawer, and pinned **Stage Monitor** featuring `MM:SS:FF` timecode scrubbing, frame-by-frame stepping, speed cycling, safe-zone overlays, A/B comparison, and timestamped revision notes that can be promoted into permanent editing rules:
 
-- **`Timeline` & `Brand`:** Inspect audio waveforms, switch or audition reusable voice profiles, edit script segments inline (automatically marking edited segments stale for voiceover re-synthesis), inspect beat markers, and review brand palettes and typography tokens.
+- **`Timeline` & `Brand`:** Inspect audio waveforms, switch or audition reusable voice profiles, edit script segments inline (automatically marking edited segments stale for voiceover re-synthesis), and inspect beat markers in `Timeline`; configure every axis visually inside `Brand` using a pinned live intersection preview and 6 sub-tabs (`Bundles`, `Format`, `Theme`, `Medium & Motion`, `Voice & Editorial`, and `Shot Recipes`) with real color swatches, font specimens, runtime badges, and one-click theme installation with automatic font auditing.
 - **`Review` & `Media & Asset Approval`:** Discovers candidate review manifests and temporary HTML comparison sheets in your workspace `.vct/` directory, rendering dark-themed inline HTML, image, audio, and video preview cards with approve/reject controls, QA frame inspection, and OS-native `Open` and `Open Preview` actions.
 - **Media Playback & `Activity`:** Streams audio and video inside the sandboxed sidebar with seeking support, live job log viewing, background job cancellation, automatic `Latest Rendered Video` updates whenever newer renders or smoke tests complete, and live change notifications.
 

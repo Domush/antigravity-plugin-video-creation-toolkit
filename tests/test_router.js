@@ -4,462 +4,463 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
-  PRESET_CATEGORIES,
-  getPreset,
-  listPresets,
-  loadBrandTemplatesMap,
-  loadPresetCatalog
+  DEFAULT_PRESETS_DIR,
+  clearPresetCache,
+  getBundle,
+  getBuiltinTheme,
+  getEditorial,
+  getFormat,
+  getMedium,
+  getShot,
+  listBundles,
+  listBuiltinThemes,
+  listEditorials,
+  listFormats,
+  listMediums,
+  listShots,
+  resolveBundleProfile
 } from "../lib/presets.js";
-import { BRAND_TEMPLATES, getBrandTemplate, listBrandTemplates } from "../lib/brand-templates.js";
-import { FALLBACK_CHAINS, checkEngineAvailability, recommendRoute } from "../lib/router.js";
-import { formatRender, formatRoute } from "../lib/format-render.js";
-import { getEngineInstallHint } from "../lib/doctor.js";
-import { VctStore } from "../lib/store.js";
-import { createTools } from "../lib/tools.js";
+import {
+  AXIS_NAMES,
+  CAPTION_POSITIONS,
+  CAPTION_STYLES,
+  FONT_AUDIT_STATUSES,
+  MEDIUM_RUNTIMES,
+  PROFILE_SCHEMA_VERSION,
+  ProfileMigrationError,
+  ProfileValidationError,
+  THEME_SOURCES,
+  validateBundlePointer,
+  validateEditorialAxis,
+  validateFormatAxis,
+  validateMediumAxis,
+  validateProfile,
+  validateThemeAxis,
+  resolveAxisMerge
+} from "../lib/profile-schema.js";
+import { formatProfileMarkdown, migrateV1ToV2 } from "../lib/profile-migration.js";
+import {
+  FALLBACK_CHAINS,
+  checkEngineAvailability,
+  checkMediumRuntimeRequirements,
+  recommendRoute
+} from "../lib/router.js";
 
-function createRouterTestEnv(prefix, { doctorReport } = {}) {
-  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-  const dbPath = path.join(tmpRoot, "vct.db");
-  const worktree = path.join(tmpRoot, "project");
-  fs.mkdirSync(worktree, { recursive: true });
-  const globalDbPath = path.join(tmpRoot, "global.db");
-  const env = {
-    VCT_GLOBAL_DB_PATH: globalDbPath,
-    VCT_CONFIG_PATH: path.join(tmpRoot, "vct.json"),
-    VCT_ACTIVE_WORKSPACE_FILE: path.join(tmpRoot, "active-workspace.json")
-  };
-  const store = new VctStore({ dbPath, globalDbPath, env, cwd: worktree });
-
-  const defaultReport = doctorReport || {
-    runtimes: {
-      node: { ok: true },
-      ffmpeg: { ok: true },
-      ffprobe: { ok: true },
-      python: { ok: true },
-      hyperframes: { ok: true },
-      remotion: { ok: true },
-      browser: { ok: true },
-      blender: { ok: true }
-    }
-  };
-
-  const tools = createTools({
-    store,
-    getCwd: () => worktree,
-    getSessionId: () => "router-test-session",
-    env,
-    doctorRunner: async () => defaultReport,
-    binaryRunner: async () => ({ stdout: "", stderr: "" })
-  });
-
-  return {
-    tmpRoot,
-    worktree,
-    store,
-    tools,
-    cleanup() {
-      store.close();
-      fs.rmSync(tmpRoot, { recursive: true, force: true });
-    }
-  };
+function withTempDir(t, prefix) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
 }
 
-test("lib/presets.js - loads all 35 presets, enforces immutability, and returns defensive clones", () => {
-  assert.deepEqual(PRESET_CATEGORIES, ["brand-template", "style", "shot"]);
+function copyPresetsDir(destRoot) {
+  fs.cpSync(DEFAULT_PRESETS_DIR, destRoot, { recursive: true });
+  return destRoot;
+}
 
-  const catalog = loadPresetCatalog();
-  assert.equal(catalog.brandTemplates.length, 6);
-  assert.equal(catalog.styles.length, 14);
-  assert.equal(catalog.shots.length, 15);
-  assert.equal(catalog.all.length, 35);
-  assert.equal(Object.isFrozen(catalog), true);
-  assert.equal(Object.isFrozen(catalog.all), true);
-  assert.equal(Object.isFrozen(catalog.styles[0]), true);
+function makeUnsafeObject(key, value) {
+  return JSON.parse(`{"${key}":${JSON.stringify(value)}}`);
+}
 
-  const styles = listPresets({ category: "style" });
-  assert.equal(styles.length, 14);
-  const firstStyle = styles[0];
-  const originalName = firstStyle.name;
-  const originalTag0 = firstStyle.tags[0];
-  firstStyle.name = "MUTATED";
-  firstStyle.tags[0] = "mutated-tag";
-  firstStyle.tokens.palette.push("#FFFFFF");
+function makeBaseValidProfile() {
+  return resolveBundleProfile("neutral");
+}
 
-  const refetched = getPreset(firstStyle.id, { category: "style" });
-  assert.equal(refetched.name, originalName);
-  assert.equal(refetched.tags[0], originalTag0);
-  assert.equal(refetched.tokens.palette.includes("#FFFFFF"), false);
+test("lib/presets.js - 5-axis catalog counts, defensive clones, and lookups", () => {
+  const formats = listFormats();
+  const themes = listBuiltinThemes();
+  const mediums = listMediums();
+  const editorials = listEditorials();
+  const bundles = listBundles();
+  const shots = listShots();
 
-  refetched.summary = "MUTATED_SUMMARY";
-  assert.notEqual(getPreset(firstStyle.id).summary, "MUTATED_SUMMARY");
+  assert.equal(formats.length, 6);
+  assert.equal(themes.length, 2);
+  assert.equal(mediums.length, 25);
+  assert.equal(editorials.length, 6);
+  assert.equal(bundles.length, 6);
+  assert.equal(shots.length, 15);
+
+  assert.deepEqual(themes.map((item) => item.id).sort(), ["neutral-dark", "neutral-light"]);
+  assert.deepEqual(
+    bundles.map((item) => item.id).sort(),
+    ["creator", "dev-technical", "documentary", "neutral", "shorts-vertical", "tech-promo"]
+  );
+
+  // Defensive clone guarantee
+  const before = formats[0].aspectRatio;
+  formats[0].aspectRatio = "99:1";
+  assert.equal(getFormat(formats[0].id).aspectRatio, before);
+
+  assert.equal(getFormat("youtube-16x9").resolution, "1920x1080");
+  assert.equal(getBuiltinTheme("neutral-dark").source, "builtin");
+  assert.equal(getMedium("liquid-glass-ui").fallbackMediumId, "editorial-dark-ui");
+  assert.equal(getEditorial("dev-changelog").script.targetAudience, "technical");
+  assert.equal(getBundle("dev-technical").editorial, "dev-changelog");
+  assert.equal(getShot("browser-tour").category, "shot");
+  assert.equal(getFormat("does-not-exist"), null);
+  assert.equal(getMedium("does-not-exist"), null);
+  assert.equal(getShot("does-not-exist"), null);
+
+  assert.throws(() => getFormat(""), { name: "TypeError" });
+  assert.throws(() => listMediums({ engine: "remotion" }), { name: "TypeError" });
+  assert.throws(() => listMediums({ runtime: "flash" }), { name: "TypeError" });
+  assert.throws(() => listShots({ engine: "invalid" }), { name: "TypeError" });
 });
 
-test("lib/presets.js - listPresets filters by category, engine, tag, query, and rejects invalid inputs", () => {
-  assert.equal(listPresets().length, 35);
-  assert.equal(listPresets({ category: "brand-templates" }).length, 6);
-  assert.equal(listPresets({ category: "styles" }).length, 14);
-  assert.equal(listPresets({ category: "shots" }).length, 15);
+test("lib/presets.js - filtering mediums, editorials, and shots", () => {
+  const webgpuMediums = listMediums({ runtime: "webgpu" });
+  assert.deepEqual(webgpuMediums.map((m) => m.id), ["liquid-glass-ui"]);
 
-  const hfStyles = listPresets({ category: "style", engine: "hyperframes" });
-  assert.ok(hfStyles.some((p) => p.id === "p5-brush-watercolor"));
-  assert.ok(hfStyles.some((p) => p.id === "threejs-hologram-stage"));
+  const blenderMediums = listMediums({ engine: "blender" });
+  assert.equal(blenderMediums.some((m) => m.engine === "blender"), true);
+  assert.equal(blenderMediums.every((m) => m.engine === "blender" || m.compatibleEngines.includes("blender")), true);
 
-  const noirPresets = listPresets({ tag: "noir" });
-  assert.deepEqual(
-    noirPresets.map((p) => p.id),
-    ["lemo-neo-noir"]
-  );
+  const taggedMediums = listMediums({ tag: "glass" });
+  assert.equal(taggedMediums.some((m) => m.id === "liquid-glass-ui"), true);
 
-  const watercolorQuery = listPresets({ query: "watercolor" });
-  assert.deepEqual(
-    watercolorQuery.map((p) => p.id).sort(),
-    ["hand-drawn-diagram", "p5-brush-watercolor"]
-  );
+  const techEditorials = listEditorials({ audience: "technical" });
+  assert.equal(techEditorials.some((e) => e.id === "dev-changelog"), true);
 
-  const watercolorStyleQuery = listPresets({ category: "style", query: "watercolor" });
-  assert.deepEqual(
-    watercolorStyleQuery.map((p) => p.id),
-    ["p5-brush-watercolor"]
-  );
-
-  const combined = listPresets({ category: "style", engine: "hyperframes", tag: "retro" });
-  assert.deepEqual(
-    combined.map((p) => p.id),
-    ["pixelfx-arcade-crt"]
-  );
-
-  assert.equal(getPreset("lemo-neo-noir", { category: "style" }).engine, "hyperframes");
-  assert.equal(getPreset("lemo-neo-noir", { category: "shot" }), null);
-  assert.equal(getPreset("non-existent-preset-id"), null);
-
-  for (const badId of [null, undefined, "", "   ", 42, []]) {
-    assert.throws(
-      () => getPreset(badId),
-      (err) => err instanceof TypeError && err.message.includes("non-empty preset id")
-    );
-  }
-
-  for (const badCat of ["", "   ", "unknown", 123, [], false]) {
-    assert.throws(() => listPresets({ category: badCat }), TypeError);
-  }
-  for (const badEngine of [123, [], {}, "premiere"]) {
-    assert.throws(() => listPresets({ engine: badEngine }), TypeError);
-  }
-  for (const badTag of [123, [], {}]) {
-    assert.throws(
-      () => listPresets({ tag: badTag }),
-      (err) => err instanceof TypeError && err.message.includes("tag filter must be a string")
-    );
-  }
-  for (const badQuery of [123, [], {}]) {
-    assert.throws(
-      () => listPresets({ query: badQuery }),
-      (err) => err instanceof TypeError && err.message.includes("query filter must be a string")
-    );
-  }
+  const glassShots = listShots({ medium: "liquid-glass-ui" });
+  assert.equal(glassShots.some((s) => s.id === "browser-tour"), true);
 });
 
-test("lib/brand-templates.js & vct_brand - neutral template, defensive clones, and unknown IDs", async () => {
-  const expectedIds = ["creator", "dev-technical", "documentary", "neutral", "shorts-vertical", "tech-promo"];
-  assert.deepEqual(Object.keys(BRAND_TEMPLATES).sort(), expectedIds);
-  assert.equal(Object.isFrozen(BRAND_TEMPLATES), true);
-  assert.equal(Object.isFrozen(BRAND_TEMPLATES.neutral), true);
-
-  const loadedMap = loadBrandTemplatesMap();
-  assert.deepEqual(Object.keys(loadedMap).sort(), expectedIds);
-
-  const listed = listBrandTemplates();
-  assert.deepEqual(
-    listed.map((t) => t.id).sort(),
-    expectedIds
-  );
-  assert.equal("category" in listed[0], false);
-
-  const neutralCopy = getBrandTemplate("neutral");
-  assert.equal(neutralCopy.id, "neutral");
-  assert.equal(neutralCopy.aspectRatio, "16:9");
-  assert.equal(neutralCopy.resolution, "1920x1080");
-  assert.equal(neutralCopy.fps, 30);
-  neutralCopy.colors.accent = "#000000";
-  assert.equal(getBrandTemplate("neutral").colors.accent, "#2DD4BF");
-  assert.equal(BRAND_TEMPLATES.neutral.colors.accent, "#2DD4BF");
-
-  assert.equal(getBrandTemplate("does-not-exist"), null);
-  for (const badId of ["", "   ", null, undefined, 99, []]) {
-    assert.throws(
-      () => getBrandTemplate(badId),
-      (err) => err instanceof TypeError && err.message.includes("non-empty templateId")
-    );
-  }
-
-  const ctx = createRouterTestEnv("vct-brand-neutral-");
-  try {
-    const res = await ctx.tools.vct_brand({ action: "init", templateId: "neutral" });
-    assert.equal(res.action, "init");
-    assert.equal(res.brand.id, "neutral");
-    assert.equal(res.brand.name, "Neutral Studio Baseline");
-    assert.equal(res.brand.colors.primary, "#E5E7EB");
-    assert.equal(fs.existsSync(res.brandPath), true);
-    assert.equal(fs.existsSync(res.brandMarkdownPath), true);
-
-    await assert.rejects(
-      () => ctx.tools.vct_brand({ action: "init", templateId: "unknown-template" }),
-      (err) => err instanceof Error && err.message.includes('Unknown brand template "unknown-template"')
-    );
-  } finally {
-    ctx.cleanup();
-  }
-});
-
-test("lib/router.js - checkEngineAvailability evaluates runtime prerequisites and script entries", () => {
-  const unknown = checkEngineAvailability("hyperframes", null, { platform: "linux" });
-  assert.equal(unknown.known, false);
-  assert.equal(unknown.available, null);
-  assert.deepEqual(unknown.missing, []);
-  assert.ok(unknown.installHint.includes("npm install --save-dev hyperframes"));
-  assert.ok(unknown.installHint.includes("sudo apt install ffmpeg"));
-
-  const hfMissing = checkEngineAvailability(
-    "hyperframes",
-    { ffmpeg: true, hyperframes: false },
-    { platform: "win32" }
-  );
-  assert.equal(hfMissing.known, true);
-  assert.equal(hfMissing.available, false);
-  assert.deepEqual(hfMissing.missing, ["hyperframes"]);
-  assert.ok(hfMissing.installHint.includes("npm install --save-dev hyperframes"));
-
-  const blenderReady = checkEngineAvailability("blender", { blender: true }, { entry: "rig.blend", platform: "linux" });
-  assert.equal(blenderReady.available, true);
-  assert.deepEqual(blenderReady.missing, []);
-  assert.equal(blenderReady.installHint, null);
-
-  assert.throws(() => checkEngineAvailability("remotion", { ffmpeg: true }), TypeError);
-  assert.throws(() => checkEngineAvailability("ffmpeg", ["bad"]), TypeError);
-  assert.throws(() => checkEngineAvailability("ffmpeg", "bad"), TypeError);
-});
-
-test("lib/router.js - recommendRoute maps all content types, aesthetics, fallbacks, presets, and aspect ratios", () => {
-  const allReady = {
-    ffmpeg: true,
-    hyperframes: true,
-    browser: true,
-    blender: true
-  };
-
-  const cases = [
-    {
-      input: { contentType: "talking-head", aesthetic: "youtube tutorial", availableRuntimes: allReady },
-      expectedEngine: "hyperframes",
-      expectedTemplate: "creator",
-      expectedStep: "vct_transcribe"
-    },
-    {
-      input: { contentType: "saas-promo", aesthetic: "glassmorphism launch", availableRuntimes: allReady },
-      expectedEngine: "hyperframes",
-      expectedTemplate: "tech-promo",
-      expectedStep: "vct_beat_sync"
-    },
-    {
-      input: { contentType: "explainer", aesthetic: "hand-painted watercolor", availableRuntimes: allReady },
-      expectedEngine: "hyperframes",
-      expectedTemplate: "neutral"
-    },
-    {
-      input: { contentType: "pixel-vfx", aesthetic: "retro arcade crt", availableRuntimes: allReady },
-      expectedEngine: "hyperframes",
-      expectedTemplate: "neutral"
-    },
-    {
-      input: { contentType: "3d-physics", aesthetic: "rapier simulation", availableRuntimes: allReady },
-      expectedEngine: "hyperframes",
-      expectedTemplate: "tech-promo"
-    },
-    {
-      input: { contentType: "cgi-hardware", aesthetic: "exploded cycles", availableRuntimes: allReady },
-      expectedEngine: "blender",
-      expectedTemplate: "tech-promo"
-    },
-    {
-      input: { contentType: "rough-cut", inputs: ["clip_a.mp4", "clip_b.mp4"], availableRuntimes: allReady },
-      expectedEngine: "ffmpeg",
-      expectedTemplate: "neutral"
-    }
-  ];
-
-  for (const tc of cases) {
-    const route = recommendRoute(tc.input);
-    assert.equal(route.primaryEngine, tc.expectedEngine);
-    assert.equal(route.runtimeAvailable, true);
-    assert.equal(route.fallbackEngine, null);
-    assert.equal(route.installHint, null);
-    assert.equal(route.suggestedBrandTemplate, tc.expectedTemplate);
-    assert.equal(route.stylePresets.length, 3);
-    assert.equal(route.shotPresets.length, 4);
-    if (tc.expectedStep) {
-      assert.ok(route.recommendedPipeline.some((step) => step.tool === tc.expectedStep));
-    }
-  }
-
-  // Exact top preset matching
-  const handPaintedRoute = recommendRoute({ contentType: "hand-painted", aesthetic: "watercolor" });
-  assert.equal(handPaintedRoute.stylePresets[0].id, "p5-brush-watercolor");
-
-  const pixelRoute = recommendRoute({ contentType: "pixel-vfx", aesthetic: "arcade crt" });
-  assert.equal(pixelRoute.stylePresets[0].id, "pixelfx-arcade-crt");
-
-  // Aspect ratio & documentary template suggestion
-  const shortsRoute = recommendRoute({ contentType: "talking-head", aspectRatio: "9:16" });
-  assert.equal(shortsRoute.aspectRatio, "9:16");
-  assert.equal(shortsRoute.suggestedBrandTemplate, "shorts-vertical");
-
-  const docRoute = recommendRoute({ contentType: "documentary", aesthetic: "neo-noir" });
-  assert.equal(docRoute.primaryEngine, "hyperframes");
-  assert.equal(docRoute.suggestedBrandTemplate, "documentary");
-  assert.equal(docRoute.stylePresets[0].id, "lemo-neo-noir");
-
-  // Explicit documentary signal takes priority even on 9:16 vertical aspect ratio
-  const docVerticalRoute = recommendRoute({ contentType: "documentary", aspectRatio: "9:16" });
-  assert.equal(docVerticalRoute.suggestedBrandTemplate, "documentary");
-
-  // Fallback chain when primary runtime is unavailable
-  assert.deepEqual(FALLBACK_CHAINS.blender, ["hyperframes", "ffmpeg"]);
-  const blenderMissingReport = {
-    runtimes: {
-      ffmpeg: { ok: true },
-      browser: { ok: true },
-      hyperframes: { ok: true },
-      blender: { ok: false }
-    }
-  };
-  const fallbackRoute = recommendRoute(
-    { contentType: "cgi-hardware", inputs: ["rig.blend"], availableRuntimes: blenderMissingReport },
-    { platform: "win32" }
-  );
-  assert.equal(fallbackRoute.primaryEngine, "blender");
-  assert.equal(fallbackRoute.runtimeAvailable, false);
-  assert.deepEqual(fallbackRoute.missingRuntimes, ["blender"]);
-  assert.equal(fallbackRoute.installHint, getEngineInstallHint("blender", "win32", blenderMissingReport));
-  assert.equal(fallbackRoute.fallbackEngine, "hyperframes");
-  assert.equal(fallbackRoute.fallbackAvailable, true);
-
-  // All runtimes unavailable -> fallbackEngine is null
-  const noneReady = { ffmpeg: false, hyperframes: false, browser: false, blender: false };
-  const noFallback = recommendRoute({ contentType: "saas-promo", availableRuntimes: noneReady }, { platform: "linux" });
-  assert.equal(noFallback.primaryEngine, "hyperframes");
-  assert.equal(noFallback.runtimeAvailable, false);
-  assert.equal(noFallback.fallbackEngine, null);
-  assert.equal(noFallback.fallbackAvailable, null);
-  assert.equal(
-    noFallback.installHint,
-    getEngineInstallHint("hyperframes", "linux", { runtimes: { hyperframes: { ok: false }, browser: { ok: false }, ffmpeg: { ok: false } } })
-  );
-
-  // Negative-path validation
-  assert.throws(() => recommendRoute({ aspectRatio: "21:9" }), TypeError);
-  assert.throws(() => recommendRoute({ contentType: 42 }), TypeError);
-  assert.throws(() => recommendRoute({ aesthetic: ["noir"] }), TypeError);
-  assert.throws(() => recommendRoute({ inputs: 123 }), TypeError);
-  assert.throws(() => recommendRoute({ inputs: [123] }), TypeError);
-  assert.throws(() => recommendRoute({ availableRuntimes: [] }), TypeError);
-});
-
-test("vct_route & lib/format-render.js - recommend, list_presets, get_preset, errors, and Markdown formatting", async () => {
-  const ctx = createRouterTestEnv("vct-route-tool-", {
-    doctorReport: {
-      runtimes: {
-        ffmpeg: { ok: true },
-        hyperframes: { ok: false },
-        browser: { ok: true },
-        blender: { ok: false }
-      }
-    }
+test("lib/presets.js - resolveBundleProfile supports overrides and rejects unsafe/invalid keys", () => {
+  const resolved = resolveBundleProfile("neutral", {
+    name: "Custom Studio",
+    activeBundle: "dev-technical",
+    format: "square-1x1",
+    theme: { colors: { accent: "#38BDF8" } }
   });
+  assert.equal(resolved.schemaVersion, PROFILE_SCHEMA_VERSION);
+  assert.equal(resolved.name, "Custom Studio");
+  assert.equal(resolved.activeBundle, "dev-technical");
+  assert.equal(resolved.format.aspectRatio, "1:1");
+  assert.equal(resolved.format.resolution, "1080x1080");
+  assert.equal(resolved.theme.colors.accent, "#38BDF8");
 
-  try {
-    await ctx.tools.vct_brand({ action: "init", templateId: "shorts-vertical" });
+  assert.throws(
+    () => resolveBundleProfile("neutral", { unknownKey: 123 }),
+    (err) => err instanceof ProfileValidationError && err.code === "UNKNOWN_OVERRIDE_KEY"
+  );
+  assert.throws(
+    () => resolveBundleProfile("neutral", makeUnsafeObject("__proto__", { polluted: true })),
+    (err) => err instanceof ProfileValidationError && err.code === "UNSAFE_KEY"
+  );
+  assert.throws(
+    () => resolveBundleProfile("neutral", { name: "   " }),
+    (err) => err instanceof ProfileValidationError && err.code === "INVALID_FIELD" && err.field === "name"
+  );
+  assert.throws(
+    () => resolveBundleProfile("neutral", { activeBundle: "   " }),
+    (err) => err instanceof ProfileValidationError && err.code === "INVALID_FIELD" && err.field === "activeBundle"
+  );
+  assert.throws(
+    () => resolveBundleProfile("missing-bundle"),
+    (err) => err instanceof ProfileValidationError && err.code === "UNKNOWN_BUNDLE"
+  );
+  assert.throws(
+    () => resolveBundleProfile("neutral", { format: "missing-format" }),
+    (err) => err instanceof ProfileValidationError && err.code === "UNKNOWN_PRESET"
+  );
+  assert.throws(
+    () => resolveBundleProfile("neutral", { theme: 42 }),
+    (err) => err instanceof ProfileValidationError && err.code === "INVALID_OVERRIDE"
+  );
+});
 
-    const rec = await ctx.tools.vct_route({
-      action: "recommend",
-      contentType: "saas-promo",
-      aesthetic: "glassmorphism"
-    });
-    assert.equal(rec.action, "recommend");
-    assert.equal(rec.aspectRatio, "9:16");
-    assert.equal(rec.primaryEngine, "hyperframes");
-    assert.equal(rec.runtimeAvailable, false);
-    assert.equal(rec.fallbackEngine, "ffmpeg");
-    assert.equal(rec.suggestedBrandTemplate, "shorts-vertical");
+test("lib/presets.js - detects missing fallbackMediumId and fallback cycles in catalog", (t) => {
+  const dirMissing = copyPresetsDir(path.join(withTempDir(t, "vct-preset-miss-"), "presets"));
+  const mPath1 = path.join(dirMissing, "mediums", "liquid-glass-ui.json");
+  const m1 = JSON.parse(fs.readFileSync(mPath1, "utf8"));
+  m1.fallbackMediumId = "ghost-medium";
+  fs.writeFileSync(mPath1, JSON.stringify(m1, null, 2));
 
-    const recMd = formatRoute(rec);
-    assert.ok(recMd.includes("## vct_route (Recommendation)"));
-    assert.ok(recMd.includes("- **Primary Engine:** `hyperframes` (Unavailable)"));
-    assert.ok(recMd.includes("- **Available Fallback Engine:** `ffmpeg`"));
-    assert.ok(recMd.includes("### Matched Style Presets"));
-    assert.ok(recMd.includes("### Matched Shot Presets"));
-    assert.ok(recMd.includes("### Recommended Pipeline"));
+  t.after(() => clearPresetCache());
+  assert.throws(
+    () => listMediums({ presetsDir: dirMissing }),
+    (err) => err instanceof ProfileValidationError && err.code === "UNKNOWN_FALLBACK_MEDIUM"
+  );
 
-    const status = await ctx.tools.vct_status({ limit: 5 });
-    assert.equal(status.jobs[0].tool, "vct_route");
-    assert.equal(status.jobs[0].engine, "hyperframes");
+  const dirCycle = copyPresetsDir(path.join(withTempDir(t, "vct-preset-cycle-"), "presets"));
+  const aPath = path.join(dirCycle, "mediums", "liquid-glass-ui.json");
+  const bPath = path.join(dirCycle, "mediums", "editorial-dark-ui.json");
+  const mA = JSON.parse(fs.readFileSync(aPath, "utf8"));
+  const mB = JSON.parse(fs.readFileSync(bPath, "utf8"));
+  mA.fallbackMediumId = "editorial-dark-ui";
+  mB.fallbackMediumId = "liquid-glass-ui";
+  fs.writeFileSync(aPath, JSON.stringify(mA, null, 2));
+  fs.writeFileSync(bPath, JSON.stringify(mB, null, 2));
 
-    const listed = await ctx.tools.vct_route({
-      action: "list_presets",
-      category: "shot",
-      engine: "hyperframes"
-    });
-    assert.equal(listed.action, "list_presets");
-    assert.ok(listed.presets.length >= 2);
-    assert.ok(listed.presets.every((p) => p.category === "shot"));
+  assert.throws(
+    () => listMediums({ presetsDir: dirCycle }),
+    (err) => err instanceof ProfileValidationError && err.code === "FALLBACK_CYCLE"
+  );
+});
 
-    const listMd = formatRoute(listed);
-    assert.ok(listMd.includes("## vct_route (Presets)"));
-    assert.ok(listMd.includes(`- **Count:** ${listed.presets.length}`));
-    assert.ok(listMd.includes("| ID | Category | Engine | Name |"));
+test("lib/profile-schema.js - exports and strict format/aspectRatio/resolution validation", () => {
+  assert.deepEqual(AXIS_NAMES, ["format", "theme", "medium", "editorial"]);
+  assert.deepEqual(CAPTION_STYLES, ["none", "clean", "bold-highlight", "karaoke", "boxed"]);
+  assert.equal(CAPTION_POSITIONS.includes("safe-lower"), true);
+  assert.equal(THEME_SOURCES.includes("awesome-design-md"), true);
+  assert.equal(MEDIUM_RUNTIMES.includes("webgpu"), true);
+  assert.equal(FONT_AUDIT_STATUSES.includes("downloaded"), true);
 
-    const emptyListMd = formatRoute({ action: "list_presets", presets: [] });
-    assert.ok(emptyListMd.includes("_No matching presets found._"));
+  const base = makeBaseValidProfile();
+  const normalized = validateFormatAxis({ ...base.format, resolution: "01920X01080" });
+  assert.equal(normalized.resolution, "1920x1080");
 
-    const single = await ctx.tools.vct_route({ action: "get_preset", id: "physics-drop" });
-    assert.equal(single.action, "get_preset");
-    assert.equal(single.preset.id, "physics-drop");
-    assert.equal(single.preset.engine, "hyperframes");
+  const ultrawide = validateFormatAxis({ ...base.format, aspectRatio: "21:9", resolution: "2560x1080" });
+  assert.equal(ultrawide.aspectRatio, "21:9");
+  assert.equal(ultrawide.resolution, "2560x1080");
 
-    const singleMd = formatRoute(single);
-    assert.ok(singleMd.includes("## vct_route (physics-drop)"));
-    assert.ok(singleMd.includes("- **Engine:** `hyperframes`"));
-    assert.ok(singleMd.includes("```json"));
-
-    const renderMd = formatRender({
-      engine: "hyperframes",
-      isSmokeTest: true,
-      previewSeconds: 5,
-      resolution: "1080x1920",
-      fps: 30,
-      outPath: "/tmp/out.mp4",
-      durationMs: 123,
-      commandPreview: "npx hyperframes render",
-      jianying: {
-        draftDir: "/tmp/out.jianying",
-        draftContentPath: "/tmp/out.jianying/draft_content.json"
-      }
-    });
-    assert.ok(renderMd.includes("- **Mode:** Smoke Test (5s)"));
-    assert.ok(renderMd.includes("- **JianYing Draft:** `/tmp/out.jianying`"));
-
-    await assert.rejects(
-      () => ctx.tools.vct_route({ action: "get_preset", id: "missing-preset" }),
-      (err) => err instanceof Error && err.message.includes('Preset not found: "missing-preset"')
+  for (const badAr of ["0:0", "16:0", "0:9", "wide", "-16:9"]) {
+    assert.throws(
+      () => validateFormatAxis({ ...base.format, aspectRatio: badAr }),
+      (err) => err instanceof ProfileValidationError && err.field === "aspectRatio"
     );
-    await assert.rejects(
-      () => ctx.tools.vct_route({ action: "get_preset" }),
-      (err) => err instanceof TypeError && err.message.includes("non-empty preset id")
-    );
-    await assert.rejects(
-      () => ctx.tools.vct_route({ action: "bogus" }),
-      (err) => err instanceof Error && err.message.includes('Unsupported vct_route action "bogus"')
-    );
-  } finally {
-    ctx.cleanup();
   }
+  assert.throws(
+    () => validateFormatAxis({ ...base.format, resolution: "32x32" }),
+    (err) => err instanceof ProfileValidationError && err.code === "INVALID_RANGE"
+  );
+  // Zero-overlap enforcement across axes
+  assert.throws(
+    () => validateFormatAxis({ ...base.format, colors: {} }),
+    (err) => err instanceof ProfileValidationError && err.code === "CROSS_AXIS_OVERLAP"
+  );
+});
+
+test("lib/profile-schema.js - theme, medium, editorial, and bundle strict validation", () => {
+  const base = makeBaseValidProfile();
+
+  // Theme CSS injection, legacy captions.enabled, captions.position enum, fontAudit.notes
+  for (const badColor of ["#fff; color:red", "url(https://evil.example/x)", "expression(alert(1))", "@import 'x'", "javascript:1"]) {
+    assert.throws(
+      () => validateThemeAxis({ ...base.theme, colors: { ...base.theme.colors, accent: badColor } }),
+      (err) => err instanceof ProfileValidationError && err.code === "UNSAFE_VALUE"
+    );
+  }
+  assert.throws(
+    () => validateThemeAxis({ ...base.theme, captions: { ...base.theme.captions, enabled: false } }),
+    (err) => err instanceof ProfileValidationError && err.code === "LEGACY_FIELD"
+  );
+  assert.throws(
+    () => validateThemeAxis({ ...base.theme, captions: { ...base.theme.captions, position: "middle-left" } }),
+    (err) => err instanceof ProfileValidationError && err.code === "INVALID_ENUM"
+  );
+  assert.throws(
+    () => validateThemeAxis({
+      ...base.theme,
+      fontAudit: { status: "pending", missingFonts: [], checkedAt: null, notes: 123 }
+    }),
+    (err) => err instanceof ProfileValidationError && err.code === "INVALID_TYPE" && err.field === "fontAudit.notes"
+  );
+
+  // Medium engine inclusion & self-fallback
+  assert.throws(
+    () => validateMediumAxis({ ...base.medium, engine: "blender", compatibleEngines: ["hyperframes"] }),
+    (err) => err instanceof ProfileValidationError && err.code === "INCONSISTENT_ENGINE"
+  );
+  assert.throws(
+    () => validateMediumAxis({ ...base.medium, id: "self-loop", fallbackMediumId: "self-loop" }),
+    (err) => err instanceof ProfileValidationError && err.code === "SELF_FALLBACK"
+  );
+
+  // Editorial quantization/backend enums, referenceAudio traversal, cross-axis targetLufs, legacy SFX
+  assert.throws(
+    () => validateEditorialAxis({
+      ...base.editorial,
+      voiceover: { ...base.editorial.voiceover, quantization: "q4_k" }
+    }),
+    (err) => err instanceof ProfileValidationError && err.code === "INVALID_ENUM"
+  );
+  assert.throws(
+    () => validateEditorialAxis({
+      ...base.editorial,
+      voiceover: { ...base.editorial.voiceover, backend: "cuda" }
+    }),
+    (err) => err instanceof ProfileValidationError && err.code === "INVALID_ENUM"
+  );
+  for (const badRef of ["../secret.wav", "audio\\..\\secret.wav", "good.wav\u0000.txt"]) {
+    assert.throws(
+      () => validateEditorialAxis({
+        ...base.editorial,
+        voiceover: { ...base.editorial.voiceover, referenceAudio: badRef }
+      }),
+      (err) => err instanceof ProfileValidationError && err.code === "UNSAFE_PATH"
+    );
+  }
+  assert.throws(
+    () => validateEditorialAxis({
+      ...base.editorial,
+      voiceover: { ...base.editorial.voiceover, targetLufs: -14 }
+    }),
+    (err) => err instanceof ProfileValidationError && err.code === "CROSS_AXIS_OVERLAP"
+  );
+  assert.throws(
+    () => validateEditorialAxis({
+      ...base.editorial,
+      sfx: { ...base.editorial.sfx, whooshDb: -12 }
+    }),
+    (err) => err instanceof ProfileValidationError && err.code === "LEGACY_SFX_KEY"
+  );
+
+  // Bundle pointer & validateProfile schemaVersion check
+  const bundle = validateBundlePointer(getBundle("neutral"));
+  assert.equal(bundle.id, "neutral");
+  assert.throws(
+    () => validateProfile({ ...base, schemaVersion: 1 }),
+    (err) => err instanceof ProfileValidationError && err.code === "INVALID_SCHEMA_VERSION"
+  );
+});
+
+test("lib/profile-schema.js - resolveAxisMerge blocks __proto__, constructor, prototype", () => {
+  const base = makeBaseValidProfile().theme;
+  for (const key of ["__proto__", "constructor", "prototype"]) {
+    assert.throws(
+      () => resolveAxisMerge(base, makeUnsafeObject(key, { x: 1 }), "theme"),
+      (err) => err instanceof ProfileValidationError && err.code === "UNSAFE_KEY"
+    );
+    assert.throws(
+      () => resolveAxisMerge(base, { colors: makeUnsafeObject(key, "#000000") }, "theme"),
+      (err) => err instanceof ProfileValidationError && err.code === "UNSAFE_KEY"
+    );
+  }
+  assert.throws(
+    () => resolveAxisMerge(base, {}, "nonexistent"),
+    (err) => err instanceof ProfileValidationError && err.code === "UNKNOWN_AXIS"
+  );
+});
+
+test("lib/profile-migration.js - aspect defaults, fallback precedence, captions, SFX Math.max, strict rejections", () => {
+  const sq = migrateV1ToV2({ name: "Square", aspectRatio: "1:1" });
+  assert.equal(sq.format.resolution, "1080x1080");
+  assert.equal(sq.format.targetLufs, -16);
+
+  const ultra = migrateV1ToV2({ name: "Cinema", aspectRatio: "21:9" });
+  assert.equal(ultra.format.resolution, "2560x1080");
+  assert.equal(ultra.format.targetLufs, -16);
+
+  // Explicit v1 values beat fallback*; captions.enabled: false wins over captions.style; Math.max SFX reduction
+  const merged = migrateV1ToV2(
+    {
+      schemaVersion: 1,
+      id: "creator",
+      name: "Explicit Brand",
+      aspectRatio: "4:5",
+      fps: 60,
+      colors: { accent: "#FF5500" },
+      captions: { enabled: false, style: "karaoke", maxWordsPerLine: 3 },
+      sfx: { whooshDb: -20, riserDb: -11, popDb: -24, uiSnapDb: -9, confirmDb: -15, hitDb: -13 },
+      script: { targetWpm: 165, forbiddenPhrases: ["  synergy  "] },
+      activeEngine: "blender"
+    },
+    {
+      fallbackFormat: { fps: 24, targetLufs: -20 },
+      fallbackTheme: { colors: { accent: "#0000FF" } },
+      fallbackEditorial: { script: { targetWpm: 120 } }
+    }
+  );
+
+  assert.equal(merged.activeBundle, "creator");
+  assert.equal(merged.format.resolution, "1080x1350");
+  assert.equal(merged.format.fps, 60);
+  assert.equal(merged.format.targetLufs, -20);
+  assert.equal(merged.theme.colors.accent, "#FF5500");
+  assert.equal(merged.theme.captions.style, "none");
+  assert.equal(merged.theme.captions.maxWordsPerLine, 3);
+  assert.equal(merged.editorial.sfx.transitionDb, -11);
+  assert.equal(merged.editorial.sfx.accentDb, -9);
+  assert.equal(merged.editorial.script.targetWpm, 165);
+  assert.deepEqual(merged.editorial.script.forbiddenPhrases, ["synergy"]);
+  assert.equal(merged.medium.engine, "blender");
+
+  const md = formatProfileMarkdown(merged);
+  assert.equal(md.includes("# Creative Profile: Explicit Brand"), true);
+  assert.equal(md.includes("2560x1080"), false);
+  assert.equal(md.includes("1080x1350"), true);
+
+  // Strict migration rejections
+  assert.throws(
+    () => migrateV1ToV2({ schemaVersion: 2 }),
+    (err) => err instanceof ProfileMigrationError && err.code === "ALREADY_V2"
+  );
+  assert.throws(
+    () => migrateV1ToV2({ schemaVersion: 99 }),
+    (err) => err instanceof ProfileMigrationError && err.code === "UNSUPPORTED_SCHEMA_VERSION"
+  );
+  assert.throws(
+    () => migrateV1ToV2({ activeEngine: "remotion" }),
+    (err) => err instanceof ProfileMigrationError && err.code === "INVALID_ENGINE"
+  );
+  assert.throws(
+    () => migrateV1ToV2({ captions: { style: "sparkle" } }),
+    (err) => err instanceof ProfileMigrationError && err.code === "INVALID_CAPTIONS"
+  );
+  assert.throws(
+    () => migrateV1ToV2({ script: { forbiddenPhrases: [""] } }),
+    (err) => err instanceof ProfileMigrationError && err.code === "INVALID_FORBIDDEN_PHRASES"
+  );
+  assert.throws(
+    () => migrateV1ToV2({ script: { forbiddenPhrases: "not-an-array" } }),
+    (err) => err instanceof ProfileMigrationError && err.code === "INVALID_FORBIDDEN_PHRASES"
+  );
+  assert.throws(
+    () => migrateV1ToV2({ sfx: { whooshDb: Number.NaN } }),
+    (err) => err instanceof ProfileMigrationError && err.code === "INVALID_SFX"
+  );
+});
+
+test("lib/router.js - 25 mediums, liquid-glass-ui webgpu warning & fallback, engine chains, and error paths", () => {
+  assert.deepEqual(FALLBACK_CHAINS.blender, ["hyperframes", "ffmpeg"]);
+  assert.deepEqual(FALLBACK_CHAINS.hyperframes, ["ffmpeg"]);
+  assert.deepEqual(FALLBACK_CHAINS.ffmpeg, []);
+
+  const allMediums = listMediums();
+  assert.equal(allMediums.length, 25);
+
+  const glass = getMedium("liquid-glass-ui");
+  const unmet = checkMediumRuntimeRequirements(glass, { ffmpeg: true, hyperframes: true });
+  assert.deepEqual(unmet.unmetRequirements, ["webgpu-browser"]);
+  assert.equal(unmet.fallbackMediumId, "editorial-dark-ui");
+  assert.equal(unmet.warnings.length, 1);
+  assert.equal(unmet.warnings[0].includes("webgpu-browser"), true);
+
+  const met = checkMediumRuntimeRequirements(glass, { ffmpeg: true, hyperframes: true, webgpu: true });
+  assert.deepEqual(met.unmetRequirements, []);
+  assert.equal(met.fallbackMediumId, null);
+  assert.deepEqual(met.warnings, []);
+
+  const glassRoute = recommendRoute({
+    contentType: "liquid-glass promo",
+    aesthetic: "liquid-glass webgpu",
+    availableRuntimes: { ffmpeg: true, hyperframes: true, webgpu: false }
+  });
+  assert.equal(glassRoute.primaryEngine, "hyperframes");
+  assert.equal(glassRoute.primaryMedium.id, "liquid-glass-ui");
+  assert.equal(glassRoute.fallbackMediumId, "editorial-dark-ui");
+  assert.equal(glassRoute.runtimeWarnings.length, 1);
+  assert.equal(glassRoute.matchedMediums.length, 3);
+  assert.equal(glassRoute.shotPresets.length, 4);
+
+  const blenderFallback = recommendRoute({
+    contentType: "exploded hardware CGI",
+    inputs: ["product.blend"],
+    availableRuntimes: { blender: false, hyperframes: true, ffmpeg: true }
+  });
+  assert.equal(blenderFallback.primaryEngine, "blender");
+  assert.equal(blenderFallback.runtimeAvailable, false);
+  assert.deepEqual(blenderFallback.missingRuntimes, ["blender"]);
+  assert.equal(blenderFallback.fallbackEngine, "hyperframes");
+  assert.equal(blenderFallback.fallbackAvailable, true);
+
+  const avail = checkEngineAvailability("ffmpeg", { ffmpeg: true });
+  assert.equal(avail.available, true);
+  assert.deepEqual(avail.missing, []);
+
+  assert.throws(() => checkEngineAvailability("unknown", {}), { name: "TypeError" });
+  assert.throws(() => recommendRoute({ aspectRatio: "2:1" }), { name: "TypeError" });
+  assert.throws(() => recommendRoute({ contentType: 42 }), { name: "TypeError" });
+  assert.throws(() => recommendRoute({ inputs: [123] }), { name: "TypeError" });
 });

@@ -1,0 +1,9 @@
+{
+  "id": "documentary",
+  "name": "Editorial & Documentary",
+  "description": "Anamorphic 24fps cinema format with 35mm golden editorial medium and measured essay narration.",
+  "format": "cinema-24",
+  "theme": "neutral-dark",
+  "medium": "lemo-golden-editorial",
+  "editorial": "doc-narrator"
+}

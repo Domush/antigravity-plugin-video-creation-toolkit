@@ -1,0 +1,30 @@
+{
+  "id": "talking-head-clean",
+  "name": "Talking-Head Clean Editorial",
+  "description": "Presenter-first framing with punch-in emphasis cuts, clean lower thirds, and optional subject cutout overlays.",
+  "sourceFamily": "ytb-edit-kit",
+  "engine": "ffmpeg",
+  "compatibleEngines": ["ffmpeg", "hyperframes"],
+  "runtime": "ffmpeg-filter",
+  "runtimeRequirements": ["ffmpeg"],
+  "motionGrammar": {
+    "easing": "outCubic",
+    "enterEase": "outCubic",
+    "exitEase": "inQuad",
+    "staggerMs": 60,
+    "banLinear": true,
+    "cadence": "conversational-speaker",
+    "transitions": ["hard-cut", "punch-in-zoom", "l-cut"],
+    "textures": ["clean-grade", "subtle-vignette"],
+    "cameraStyle": "Eye-level presenter frame with crisp 1.05x-1.10x punch-ins on key beats",
+    "lighting": "Natural balanced skin-tone key light with gentle background separation",
+    "postFx": ["subtle-color-balance", "caption-safe-padding"]
+  },
+  "aestheticTags": ["talking-head", "presenter", "youtube", "podcast", "tutorial", "creator", "ffmpeg"],
+  "compatibleShots": ["talking-head-callout", "lower-third", "quote-card", "word-screen", "split-versus"],
+  "registryHints": ["lower-third-card", "b-roll-pip", "subject-cutout-frame"],
+  "promptHints": [
+    "Remove long silences and repeated takes first with vct_transcribe before placing emphasis punch-ins.",
+    "Keep lower thirds and floating B-roll cards strictly outside caption safe zones."
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "id": "threejs-hologram-stage",
+  "name": "Three.js Volumetric Hologram Stage",
+  "description": "Architectural wireframe and precision point-cloud stage with subtle rim shading and fine film grain.",
+  "sourceFamily": "threejs-postprocessing",
+  "engine": "hyperframes",
+  "compatibleEngines": ["hyperframes"],
+  "runtime": "threejs",
+  "runtimeRequirements": ["webgl"],
+  "motionGrammar": {
+    "easing": "outQuart",
+    "enterEase": "outExpo",
+    "exitEase": "inOutCubic",
+    "staggerMs": 80,
+    "banLinear": true,
+    "cadence": "spatial-orbit-measured",
+    "transitions": ["depth-dissolve", "camera-orbit-cut", "scan-reveal"],
+    "textures": ["fine-film-grain", "soft-vignette"],
+    "cameraStyle": "Measured orthographic or 50mm orbit around concrete domain geometry",
+    "lighting": "Matte studio stage with disciplined cool rim light and single accent telemetry line",
+    "postFx": ["subtle-rim-highlight", "fine-film-grain", "soft-vignette"]
+  },
+  "aestheticTags": ["3d", "threejs", "hologram", "particles", "postprocessing", "spatial"],
+  "compatibleShots": ["particle-reveal", "exploded-callout", "kinetic-chart", "word-screen"],
+  "registryHints": ["three-point-cloud", "wireframe-stage", "orbit-camera-rig"],
+  "promptHints": [
+    "Drive shader uTime directly from timeSec passed to window.__VCT_RENDER_FRAME.",
+    "Avoid generic floating glowing orbs or neon bloom; model concrete domain diagrams or hardware silhouettes.",
+    "Keep selective bloom minimal (threshold >= 0.85, strength <= 0.3) so edges stay razor sharp."
+  ]
+}

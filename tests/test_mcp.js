@@ -1,151 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
 import path from "node:path";
 import fs from "node:fs";
 import os from "node:os";
-import readline from "node:readline";
 import { PassThrough } from "node:stream";
 import { pathToFileURL } from "node:url";
 import { VctStore } from "../lib/store.js";
 import { startMcpServer } from "../lib/mcp-server.js";
+import { waitFor, withMcpServer } from "./helpers/group-b-helpers.js";
 
 const PKG_VERSION = JSON.parse(
   fs.readFileSync(path.resolve(import.meta.dirname, "..", "package.json"), "utf8")
 ).version;
-
-async function waitFor(predicate, timeoutMs = 3000, description = "condition") {
-  const deadline = Date.now() + timeoutMs;
-  while (!predicate()) {
-    if (Date.now() >= deadline) {
-      throw new Error(`Timed out after ${timeoutMs}ms waiting for ${description}`);
-    }
-    await new Promise((r) => setImmediate(r));
-  }
-}
-
-async function withMcpServer(fn, { extraEnv = {}, useDbPathOverride = true } = {}) {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "vct-mcp-"));
-  const tmpDbPath = path.join(tmpDir, "vct-test.db");
-  const globalDbPath = path.join(tmpDir, "global.db");
-  const configPath = path.join(tmpDir, "vct.json");
-  const activeWorkspaceFile = path.join(tmpDir, "active-workspace.json");
-  const serverPath = path.resolve("server.js");
-  const isolatedEnv = {
-    VCT_GLOBAL_DB_PATH: globalDbPath,
-    VCT_CONFIG_PATH: configPath,
-    VCT_ACTIVE_WORKSPACE_FILE: activeWorkspaceFile,
-    VCT_AUDIOCPP_DIR: path.join(tmpDir, "no-audiocpp"),
-    VCT_TTS_CACHE_DIR: path.join(tmpDir, "no-tts-cache")
-  };
-  const childEnv = { ...process.env, ...isolatedEnv };
-  if (useDbPathOverride) {
-    childEnv.VCT_DB_PATH = tmpDbPath;
-  } else {
-    delete childEnv.VCT_DB_PATH;
-  }
-  delete childEnv.ANTIGRAVITY_PROJECT_ROOT;
-  delete childEnv.VCT_WORKSPACE_DIR;
-  delete childEnv.ANTIGRAVITY_ROOT_CONVERSATION_ID;
-  delete childEnv.ANTIGRAVITY_PARENT_CONVERSATION_ID;
-  delete childEnv.ANTIGRAVITY_CONVERSATION_ID;
-  delete childEnv.CONVERSATION_ID;
-  Object.assign(childEnv, extraEnv);
-
-  const child = spawn(process.execPath, [serverPath], {
-    stdio: ["pipe", "pipe", "pipe"],
-    env: childEnv
-  });
-
-  const rl = readline.createInterface({ input: child.stdout, terminal: false });
-  const stderrChunks = [];
-  child.stderr.on("data", (chunk) => stderrChunks.push(chunk.toString("utf8")));
-
-  const queuedResponses = [];
-  const waiters = [];
-  let parseError = null;
-
-  function flushWaiters() {
-    for (let i = 0; i < waiters.length; i += 1) {
-      const waiter = waiters[i];
-      if (parseError) {
-        waiters.splice(i, 1);
-        i -= 1;
-        clearTimeout(waiter.timer);
-        waiter.reject(parseError);
-        continue;
-      }
-      const idx = queuedResponses.findIndex((r) => r.id === waiter.id);
-      if (idx !== -1) {
-        const [match] = queuedResponses.splice(idx, 1);
-        waiters.splice(i, 1);
-        i -= 1;
-        clearTimeout(waiter.timer);
-        waiter.resolve(match);
-      }
-    }
-  }
-
-  rl.on("line", (line) => {
-    if (line.trim()) {
-      try {
-        queuedResponses.push(JSON.parse(line));
-      } catch (err) {
-        parseError = new Error(`Malformed JSON on server stdout: ${line} (${err.message})`);
-      }
-      flushWaiters();
-    }
-  });
-
-  function send(msg) {
-    child.stdin.write(JSON.stringify(msg) + "\n");
-  }
-
-  function sendRaw(rawLine) {
-    child.stdin.write(rawLine);
-  }
-
-  function waitForResponse(id, timeoutMs = 8000) {
-    if (parseError) return Promise.reject(parseError);
-    const existingIdx = queuedResponses.findIndex((r) => r.id === id);
-    if (existingIdx !== -1) {
-      const [match] = queuedResponses.splice(existingIdx, 1);
-      return Promise.resolve(match);
-    }
-    return new Promise((resolve, reject) => {
-      const entry = { id, resolve, reject, timer: null };
-      entry.timer = setTimeout(() => {
-        const idx = waiters.indexOf(entry);
-        if (idx !== -1) waiters.splice(idx, 1);
-        reject(new Error(`Timed out waiting for id ${String(id)}: ${stderrChunks.join("")}`));
-      }, timeoutMs);
-      waiters.push(entry);
-    });
-  }
-
-  try {
-    await fn({ tmpDir, tmpDbPath, env: isolatedEnv, send, sendRaw, waitForResponse, stderrChunks });
-  } finally {
-    rl.close();
-    if (child.exitCode === null && child.signalCode === null) {
-      await new Promise((resolve) => {
-        let killTimer;
-        let exitTimer;
-        const finish = () => {
-          clearTimeout(killTimer);
-          clearTimeout(exitTimer);
-          child.removeListener("exit", finish);
-          resolve();
-        };
-        child.once("exit", finish);
-        killTimer = setTimeout(() => child.kill(), 300);
-        exitTimer = setTimeout(finish, 2000);
-        child.stdin.end();
-      });
-    }
-    fs.rmSync(tmpDir, { recursive: true, force: true });
-  }
-}
 
 test("MCP Server - JSON-RPC handshake, tools/list, and core vct_* tool calls", async () => {
   await withMcpServer(async ({ tmpDir, send, waitForResponse }) => {
@@ -165,18 +31,53 @@ test("MCP Server - JSON-RPC handshake, tools/list, and core vct_* tool calls", a
     send({ jsonrpc: "2.0", id: 2, method: "tools/list" });
     const listRes = await waitForResponse(2);
     const toolNames = listRes.result.tools.map((t) => t.name);
-    for (const expected of [
+    assert.equal(toolNames.length, 14, `Expected exactly 14 MCP tools, got ${toolNames.length}: ${toolNames.join(", ")}`);
+    const expectedTools = [
       "vct_doctor",
       "vct_brand",
       "vct_learn",
       "vct_probe",
       "vct_research",
+      "vct_script",
+      "vct_voiceover",
+      "vct_transcribe",
+      "vct_beat_sync",
       "vct_storyboard",
       "vct_qa",
+      "vct_route",
+      "vct_render",
       "vct_status"
-    ]) {
+    ];
+    for (const expected of expectedTools) {
       assert.ok(toolNames.includes(expected), `Missing tool ${expected}`);
     }
+
+    const brandTool = listRes.result.tools.find((t) => t.name === "vct_brand");
+    assert.deepEqual(brandTool.inputSchema.properties.action.enum, [
+      "get",
+      "init",
+      "set",
+      "axes_list",
+      "bundle_list",
+      "theme_catalog",
+      "install_theme",
+      "clone_style",
+      "export_hyperframes"
+    ]);
+    assert.equal(brandTool.inputSchema.properties.action.enum.includes("template_list"), false);
+    assert.equal(Object.hasOwn(brandTool.inputSchema.properties, "templateId"), false);
+    assert.deepEqual(brandTool.inputSchema.properties.applyAxes.items.enum, ["format", "theme", "editorial"]);
+
+    const routeTool = listRes.result.tools.find((t) => t.name === "vct_route");
+    assert.deepEqual(routeTool.inputSchema.properties.category.enum, [
+      "all",
+      "format",
+      "theme",
+      "medium",
+      "editorial",
+      "bundle",
+      "shot"
+    ]);
 
     send({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "vct_doctor", arguments: {} } });
     const docRes = await waitForResponse(3);
@@ -187,7 +88,7 @@ test("MCP Server - JSON-RPC handshake, tools/list, and core vct_* tool calls", a
       jsonrpc: "2.0",
       id: 4,
       method: "tools/call",
-      params: { name: "vct_brand", arguments: { action: "init", templateId: "tech-promo" } }
+      params: { name: "vct_brand", arguments: { action: "init", bundle: "tech-promo" } }
     });
     const brandRes = await waitForResponse(4);
     assert.equal(brandRes.result.isError, false);
@@ -217,7 +118,7 @@ test("MCP Server - JSON-RPC handshake, tools/list, and core vct_* tool calls", a
     });
     const statusRes = await waitForResponse(6);
     assert.equal(statusRes.result.isError, false);
-    assert.ok(statusRes.result.content[0].text.includes("Brand System:** Configured"));
+    assert.ok(statusRes.result.content[0].text.includes("Profile:** Configured"));
 
     send({
       jsonrpc: "2.0",
@@ -437,6 +338,8 @@ test("startMcpServer - drains in-flight async tools/call on piped stdin EOF befo
       verifyStore.close();
     }
   } finally {
+    if (!input.writableEnded) input.end();
+    if (!output.writableEnded) output.end();
     store.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -466,7 +369,7 @@ test("MCP Server - workspaceFolders & rootUri bind and switch project-local stor
       send({ jsonrpc: "2.0", id: 104, method: "initialize", params: { workspaceFolders: [{ uri: pathToFileURL(wsA).href, name: "Alpha" }] } });
       assert.equal((await waitForResponse(104)).result.serverInfo.name, "vct");
 
-      send({ jsonrpc: "2.0", id: 105, method: "tools/call", params: { name: "vct_brand", arguments: { action: "init", templateId: "tech-promo" } } });
+      send({ jsonrpc: "2.0", id: 105, method: "tools/call", params: { name: "vct_brand", arguments: { action: "init", bundle: "tech-promo" } } });
       assert.equal((await waitForResponse(105)).result.isError, false);
       assert.equal(fs.existsSync(path.join(wsA, ".vct", "vct.db")), true);
 
@@ -491,7 +394,7 @@ test("MCP Server - workspaceFolders & rootUri bind and switch project-local stor
       assert.equal(fs.existsSync(path.join(wsB, ".vct", "vct.db")), false);
 
       // Mutating vct_brand(init) initializes wsB/.vct/vct.db cleanly
-      send({ jsonrpc: "2.0", id: 110, method: "tools/call", params: { name: "vct_brand", arguments: { action: "init", templateId: "creator" } } });
+      send({ jsonrpc: "2.0", id: 110, method: "tools/call", params: { name: "vct_brand", arguments: { action: "init", bundle: "creator" } } });
       assert.equal((await waitForResponse(110)).result.isError, false);
       assert.equal(fs.existsSync(path.join(wsB, ".vct", "vct.db")), true);
     },

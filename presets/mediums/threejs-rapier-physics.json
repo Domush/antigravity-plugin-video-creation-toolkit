@@ -1,0 +1,31 @@
+{
+  "id": "threejs-rapier-physics",
+  "name": "Three.js + Rapier Tactile Physics",
+  "description": "Tactile matte-material 3D rigid-body simulations with crisp contact shadows and studio softbox lighting.",
+  "sourceFamily": "threejs-rapier",
+  "engine": "hyperframes",
+  "compatibleEngines": ["hyperframes"],
+  "runtime": "threejs",
+  "runtimeRequirements": ["webgl", "wasm"],
+  "motionGrammar": {
+    "easing": "outCubic",
+    "enterEase": "outQuart",
+    "exitEase": "inCubic",
+    "staggerMs": 60,
+    "banLinear": true,
+    "cadence": "physical-simulation",
+    "transitions": ["camera-sweep-cut", "gravity-drop", "hard-cut"],
+    "textures": ["contact-shadows", "matte-pbr-grain"],
+    "cameraStyle": "35mm orbital sweep with gentle damping and shallow depth of field",
+    "lighting": "Three-point studio softbox with HDRI environment reflections",
+    "postFx": ["contact-shadows", "smaa-antialias", "subtle-dof"]
+  },
+  "aestheticTags": ["3d", "threejs", "physics", "rapier", "postprocessing", "data"],
+  "compatibleShots": ["physics-drop", "kinetic-chart", "split-versus", "score-verdict-dial"],
+  "registryHints": ["rapier-rigid-body", "studio-softbox-rig", "contact-shadow-floor"],
+  "promptHints": [
+    "Step Rapier physics with a fixed dt = 1 / fps inside window.__VCT_RENDER_FRAME.",
+    "Favor matte anodized or ceramic PBR surfaces (roughness 0.4-0.75) over glowing neon blocks.",
+    "Avoid global bloom on solid data blocks; rely on grounded contact shadows for tactile weight."
+  ]
+}

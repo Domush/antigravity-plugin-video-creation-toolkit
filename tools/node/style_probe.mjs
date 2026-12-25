@@ -7,28 +7,37 @@ import { resolveExecInvocation } from "../../lib/doctor.js";
 
 const execFileAsync = promisify(execFile);
 
-function gcd(a, b) {
-  let x = Math.abs(a);
-  let y = Math.abs(b);
-  while (y !== 0) {
-    const t = y;
-    y = x % y;
-    x = t;
-  }
-  return x || 1;
-}
-
 function computeAspectRatio(width, height) {
   if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
     return "16:9";
   }
-  const d = gcd(width, height);
-  const rw = width / d;
-  const rh = height / d;
-  if (Math.abs(width / height - 16 / 9) < 0.04) return "16:9";
-  if (Math.abs(width / height - 9 / 16) < 0.04) return "9:16";
-  if (Math.abs(width / height - 1) < 0.04) return "1:1";
-  return `${rw}:${rh}`;
+  const ratio = width / height;
+  const canonical = [
+    { label: "21:9", value: 21 / 9, tol: 0.1 },
+    { label: "16:9", value: 16 / 9, tol: 0.08 },
+    { label: "1:1", value: 1, tol: 0.06 },
+    { label: "4:5", value: 4 / 5, tol: 0.06 },
+    { label: "9:16", value: 9 / 16, tol: 0.06 }
+  ];
+  let best = null;
+  for (const cand of canonical) {
+    const diff = Math.abs(ratio - cand.value);
+    if (diff <= cand.tol && (!best || diff < best.diff)) {
+      best = { label: cand.label, diff };
+    }
+  }
+  if (best) return best.label;
+  // Snap any remaining aspect ratio to the closest supported canonical ratio so downstream format validation succeeds.
+  let closest = canonical[0];
+  let minDiff = Math.abs(ratio - closest.value);
+  for (const cand of canonical.slice(1)) {
+    const diff = Math.abs(ratio - cand.value);
+    if (diff < minDiff) {
+      closest = cand;
+      minDiff = diff;
+    }
+  }
+  return closest.label;
 }
 
 function parseFps(rateStr) {
@@ -261,6 +270,78 @@ function derivePaletteRoles(analyses) {
   return { background: bg, surface, primary, accent, text };
 }
 
+function deriveMediumHints({ avgCpm, avgShotSec, colors, avgMeanDb }) {
+  const parseHexLum = (hex) => {
+    const clean = String(hex || "").replace(/^#/, "");
+    if (clean.length !== 6) return 128;
+    const r = Number.parseInt(clean.slice(0, 2), 16);
+    const g = Number.parseInt(clean.slice(2, 4), 16);
+    const b = Number.parseInt(clean.slice(4, 6), 16);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const parseHexSat = (hex) => {
+    const clean = String(hex || "").replace(/^#/, "");
+    if (clean.length !== 6) return 0;
+    const r = Number.parseInt(clean.slice(0, 2), 16);
+    const g = Number.parseInt(clean.slice(2, 4), 16);
+    const b = Number.parseInt(clean.slice(4, 6), 16);
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    return max === 0 ? 0 : (max - min) / max;
+  };
+
+  const cadence = avgCpm >= 18 ? "fast-kinetic" : avgCpm >= 8 ? "balanced" : "measured-editorial";
+  const brightness = parseHexLum(colors.background) < 90 ? "dark" : parseHexLum(colors.background) > 175 ? "light" : "mid-tone";
+  const saturation = Math.max(parseHexSat(colors.primary), parseHexSat(colors.accent)) >= 0.5 ? "high-contrast" : "muted";
+  const motionTags = [];
+  if (avgCpm >= 18) motionTags.push("rapid-cuts", "kinetic");
+  else if (avgCpm >= 8) motionTags.push("dynamic-cuts");
+  else motionTags.push("long-takes", "calm");
+  if (avgShotSec > 0 && avgShotSec <= 3) motionTags.push("short-beats");
+  if (brightness === "dark") motionTags.push("dark-ui");
+  if (saturation === "high-contrast") motionTags.push("accent-driven");
+  if (Number.isFinite(avgMeanDb) && avgMeanDb > -18) motionTags.push("punchy-audio");
+
+  return {
+    cadence,
+    brightness,
+    saturation,
+    tags: motionTags,
+    contactSheetRecommended: true,
+    note: "Review the generated contact sheet PNG(s) with read_file to pick the closest visual medium preset before applying medium."
+  };
+}
+
+function buildExtractedAxes({ primary, avgCpm, avgShotSec, avgMeanDb, colors }) {
+  const aspectRatio = primary.aspectRatio || "16:9";
+  const suggestedTargetLufs = aspectRatio === "9:16" || aspectRatio === "4:5" ? -14 : -16;
+  const maxShotSeconds = Math.max(1.5, Math.min(12, Math.round((avgShotSec || 4) * 10) / 10));
+  const zoomOnEmphasis = (avgCpm ?? 0) >= 12;
+
+  return {
+    format: {
+      resolution: primary.resolution,
+      aspectRatio,
+      fps: primary.fps,
+      suggestedTargetLufs
+    },
+    theme: {
+      source: "reference-video",
+      colors
+    },
+    editorial: {
+      pacing: {
+        maxShotSeconds,
+        cutsPerMinute: avgCpm,
+        avgShotSeconds: avgShotSec,
+        zoomOnEmphasis
+      },
+      measuredMeanDb: avgMeanDb
+    },
+    mediumHints: deriveMediumHints({ avgCpm, avgShotSec, colors, avgMeanDb })
+  };
+}
+
 async function main() {
   const { values } = parseArgs({
     options: {
@@ -308,7 +389,10 @@ async function main() {
   const meanLoudnessValues = analyses.map((a) => a.audioLoudness?.meanDb).filter((v) => Number.isFinite(v));
   const avgMeanDb = meanLoudnessValues.length
     ? Math.round((meanLoudnessValues.reduce((s, v) => s + v, 0) / meanLoudnessValues.length) * 10) / 10
-    : -16;
+    : null;
+
+  const colors = derivePaletteRoles(analyses);
+  const extractedAxes = buildExtractedAxes({ primary, avgCpm, avgShotSec, avgMeanDb, colors });
 
   const summary = {
     ok: true,
@@ -322,9 +406,10 @@ async function main() {
       avgCutsPerMinute: avgCpm,
       avgShotSeconds: avgShotSec,
       avgAudioMeanDb: avgMeanDb,
-      colors: derivePaletteRoles(analyses),
+      colors,
       contactSheetPaths: analyses.map((a) => a.contactSheetPath)
-    }
+    },
+    extractedAxes
   };
 
   const reportPath = path.join(outDir, "style_probe.json");

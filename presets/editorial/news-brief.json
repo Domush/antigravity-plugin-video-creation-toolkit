@@ -1,0 +1,50 @@
+{
+  "id": "news-brief",
+  "name": "Fast News Brief & Hook",
+  "description": "Tight, energetic short-form reporting cadence opening on frame 1 with a concrete fact or shift.",
+  "script": {
+    "language": "en",
+    "targetAudience": "general-public",
+    "tone": "energetic",
+    "style": "rapid-hook",
+    "detailLevel": "concise",
+    "targetWpm": 170,
+    "hookStyle": "concrete-problem",
+    "instructions": "Open on frame 1 with a clear, grammatical, concrete hook in natural phrasing, vary rhythm with specific detail, and skip generic filler intros.",
+    "forbiddenPhrases": [
+      "game-changer",
+      "supercharge",
+      "unlock the power",
+      "delve into",
+      "in today's fast-paced",
+      "without further ado",
+      "let's dive in",
+      "let's break it down",
+      "revolutionize",
+      "seamless experience"
+    ]
+  },
+  "voiceover": {
+    "quantization": "auto",
+    "backend": "auto",
+    "voiceName": "shorts-punchy",
+    "referenceAudio": null,
+    "referenceText": null,
+    "speed": 1,
+    "pauseBetweenSegmentsMs": 140,
+    "autoTranscribe": true
+  },
+  "pacing": {
+    "maxShotSeconds": 3.5,
+    "cutOnSilenceMs": 300,
+    "zoomOnEmphasis": false,
+    "beatSync": true
+  },
+  "sfx": {
+    "pack": "news-crisp",
+    "ambienceDb": -30,
+    "transitionDb": -18,
+    "accentDb": -18,
+    "bgmDuckDb": -20
+  }
+}

@@ -1,5 +1,4 @@
 (function () {
-  const HEX_COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
   const GALLERY_PAGE_SIZE = 12;
   let storyboardGalleryExpanded = false;
   let qaGalleryExpanded = false;
@@ -11,12 +10,6 @@
     if (className) node.className = className;
     if (text !== undefined && text !== null) node.textContent = String(text);
     return node;
-  }
-
-  function validateHexColor(value) {
-    if (typeof value !== "string") return null;
-    const trimmed = value.trim();
-    return HEX_COLOR_RE.test(trimmed) ? trimmed : null;
   }
 
   function syncLightboxGallery() {
@@ -132,135 +125,20 @@
   }
 
   function renderBrandSystem(brandSystem, deps = {}) {
-    const el = deps.el || defaultEl;
-    const statusPill = document.getElementById("brand-status-pill");
-    const specsPill = document.getElementById("brand-specs-pill");
-    const sourceLabel = document.getElementById("brand-source-label");
-    const contentEl = document.getElementById("brand-content");
-    if (!statusPill || !contentEl) return;
-
-    const brand = brandSystem?.brand;
-    if (!brandSystem?.configured || !brand) {
-      statusPill.textContent = brandSystem?.error ? "Invalid JSON" : "Unconfigured";
-      statusPill.className = `badge ${brandSystem?.error ? "badge-err" : "badge-muted"}`;
-      specsPill?.classList.add("hidden");
-      if (sourceLabel) sourceLabel.textContent = "";
-      contentEl.replaceChildren(
-        el("div", "empty-note", brandSystem?.error ? `Brand error: ${brandSystem.error}` : "Run vct_brand to initialize your design system.")
-      );
+    if (window.VctStudioBrand?.render) {
+      window.VctStudioBrand.render(brandSystem, deps);
       return;
     }
-
-    statusPill.textContent = brand.name || brand.id || "Active";
-    statusPill.className = "badge badge-ok";
-    if (specsPill) {
-      specsPill.textContent = `${brand.aspectRatio || "--"} · ${brand.resolution || "--"} @ ${brand.fps || "--"}fps`;
-      specsPill.classList.remove("hidden");
-    }
-    if (sourceLabel) sourceLabel.textContent = brandSystem.source || "";
-
-    const nodes = [];
-    const colorEntries = Object.entries(brand.colors || {});
-    if (colorEntries.length > 0) {
-      const strip = el("div", "palette-strip");
-      const legend = el("div", "palette-legend");
-      for (const [role, rawColor] of colorEntries) {
-        const hex = validateHexColor(rawColor) || "#334155";
-        const barSeg = el("button", "palette-bar-seg");
-        barSeg.type = "button";
-        barSeg.style.backgroundColor = hex;
-        barSeg.title = `${role}: ${hex} (click to copy)`;
-        barSeg.addEventListener("click", () => {
-          navigator.clipboard?.writeText?.(hex).catch(() => {});
-          deps.setStatusText?.(`Copied ${role} ${hex}`);
-        });
-        strip.append(barSeg);
-        const chip = el("span", "swatch-chip");
-        const dot = el("span", "swatch-dot");
-        dot.style.backgroundColor = hex;
-        chip.append(dot, el("span", "mono-dim", `${role} ${hex}`));
-        legend.append(chip);
-      }
-      nodes.push(strip, legend);
-    }
-
-    const specimen = el("div", "type-specimen");
-    const hSample = el("div", "spec-heading-sample", `${brand.fonts?.heading || "Inter"} — Heading Specimen`);
-    if (brand.fonts?.heading) hSample.style.fontFamily = `"${brand.fonts.heading}", var(--font-sans)`;
-    const bSample = el("div", "spec-body-sample", `${brand.fonts?.body || "Inter"} · Clean body copy for captions and callouts.`);
-    if (brand.fonts?.body) bSample.style.fontFamily = `"${brand.fonts.body}", var(--font-sans)`;
-    const mSample = el("div", "spec-mono-sample", `${brand.fonts?.mono || "JetBrains Mono"} · 00:54:12 · -14.0 LUFS · 9.3/10`);
-    specimen.append(hSample, bSample, mSample);
-    nodes.push(specimen);
-
-    const safe = brand.safeZones
-      ? `T${brand.safeZones.top} R${brand.safeZones.right} B${brand.safeZones.bottom} L${brand.safeZones.left}`
-      : "Default";
-    const specs = [
-      ["Engine", brand.activeEngine || deps.activeEngine || "hyperframes"],
-      ["Motion", brand.motion?.enterEase ? `${brand.motion.enterEase}${brand.motion.staggerMs ? ` · ${brand.motion.staggerMs}ms` : ""}` : "GSAP"],
-      ["Format", `${brand.aspectRatio || "--"} · ${brand.resolution || "--"}`],
-      ["FPS", `${brand.fps || "--"} fps`],
-      ["Safe Zones", safe],
-      ["Captions", brand.captions?.enabled ? (brand.captions.position || "on") : "off"],
-      ["Audience", brand.script?.targetAudience || "end-users"],
-      ...(brand.script?.language ? [["Language", brand.script.language]] : []),
-      ...(brand.maxDurationSec ? [["Max Duration", `${brand.maxDurationSec}s`]] : []),
-      ["Target WPM", brand.script?.targetWpm ? `${brand.script.targetWpm} wpm` : "--"],
-      ["Loudness", brand.voiceover?.targetLufs !== undefined ? `${brand.voiceover.targetLufs} LUFS` : "--"]
-    ];
-    const grid = el("div", "specs-grid");
-    for (const [k, v] of specs) {
-      const box = el("div", "spec-box");
-      box.append(el("div", "spec-label", k), el("div", "spec-val", v));
-      grid.append(box);
-    }
-    nodes.push(grid);
-
-    const voices = Array.isArray(deps.voices) ? deps.voices : [];
-    if (voices.length > 0) {
-      const activeVoice = brand.voiceover?.voiceProfile || brand.voiceover?.voiceName || "";
-      const voiceWrap = el("div", "stack-xs");
-      voiceWrap.append(el("div", "spec-label", "Voice Library"));
-      const vList = el("div", "rules-list");
-      for (const v of voices) {
-        const isSelected = activeVoice && activeVoice.toLowerCase() === v.id.toLowerCase();
-        const row = el("div", "note-row");
-        const info = el("div", "note-row-main");
-        const meta = el("div", "note-row-meta");
-        meta.append(
-          el("span", "shot-title", v.name),
-          el("span", `badge ${v.ready ? "badge-ok" : "badge-muted"}`, v.ready ? "locked ref" : "preset")
-        );
-        info.append(meta, el("div", "mono-dim", v.tone || v.archetype));
-        const useBtn = el("button", `btn btn-xs ${isSelected ? "btn-ok-soft" : "btn-ghost"}`, isSelected ? "Active" : "Use");
-        useBtn.type = "button";
-        useBtn.disabled = isSelected;
-        useBtn.addEventListener("click", async () => {
-          if (typeof deps.apiFetch !== "function") return;
-          useBtn.disabled = true;
-          try {
-            const res = await deps.apiFetch(deps.buildUrl("/api/voices/select"), {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ voiceId: v.id })
-            });
-            if (res.ok) {
-              deps.setStatusText?.(`Voice set to ${v.name}`);
-              deps.onRefreshRequested?.();
-            }
-          } finally {
-            useBtn.disabled = false;
-          }
-        });
-        row.append(info, useBtn);
-        vList.append(row);
-      }
-      voiceWrap.append(vList);
-      nodes.push(voiceWrap);
-    }
-
-    contentEl.replaceChildren(...nodes);
+    const el = deps.el || defaultEl;
+    const statusPill = document.getElementById("brand-status-pill");
+    const contentEl = document.getElementById("brand-configurator-root");
+    if (!statusPill || !contentEl) return;
+    const p = brandSystem?.profile;
+    statusPill.textContent = p?.name || (brandSystem?.error ? "Invalid profile" : "Unconfigured");
+    statusPill.className = `badge ${p ? "badge-ok" : brandSystem?.error ? "badge-err" : "badge-muted"}`;
+    contentEl.replaceChildren(
+      el("div", "empty-note", p ? `Active v2 profile: ${p.name}` : (brandSystem?.error ? `Profile error: ${brandSystem.error}` : "Brand configurator script not loaded."))
+    );
   }
 
   function renderLearnedRules(learnedRules, deps = {}) {

@@ -1,0 +1,16 @@
+{
+  "id": "cinema-24",
+  "name": "Cinema Scope 2.39:1 (24fps)",
+  "description": "Anamorphic widescreen theatrical canvas at 24 fps for documentary essays, narrative shorts, and trailers.",
+  "aspectRatio": "2.39:1",
+  "resolution": "1920x804",
+  "fps": 24,
+  "maxDurationSec": null,
+  "safeZones": {
+    "top": 48,
+    "right": 96,
+    "bottom": 48,
+    "left": 96
+  },
+  "targetLufs": -16
+}

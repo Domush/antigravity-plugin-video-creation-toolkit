@@ -206,7 +206,9 @@
     }
     if (hasSectionChanged("brandSystem", [state.brandSystem, state.voices])) {
       overview?.renderBrandSystem?.(state.brandSystem, {
-        el, setStatusText, voices: state.voices ?? [], apiFetch, buildUrl, onRefreshRequested
+        el, setStatusText, voices: state.voices ?? [], apiFetch, buildUrl, onRefreshRequested,
+        activeEngine: state.workspace?.activeEngine,
+        workspaceKey: state.workspace?.path || activeWorkspaceUri || "default"
       });
     }
     if (hasSectionChanged("learnedRules", state.learnedRules)) overview?.renderLearnedRules?.(state.learnedRules, { el });
@@ -418,6 +420,7 @@
     window.VctStudioJobs?.closeVideoPreview?.();
     window.VctStudioScript?.resetAudioState?.();
     window.VctStudioMediaReview?.resetReviewState?.();
+    window.VctStudioBrand?.resetForWorkspace?.();
     window.VctStudioLightbox?.close?.();
     mediaLoader?.invalidateCache?.();
     refreshState(false, { queueIfBusy: true });

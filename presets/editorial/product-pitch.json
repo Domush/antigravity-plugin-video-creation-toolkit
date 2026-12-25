@@ -1,0 +1,49 @@
+{
+  "id": "product-pitch",
+  "name": "Product Launch & Pitch",
+  "description": "Tight problem-agitate-solve product narrative with crisp beat-synced cadence and zero buzzwords.",
+  "script": {
+    "language": "en",
+    "targetAudience": "technical",
+    "tone": "confident",
+    "style": "problem-agitate-solve",
+    "detailLevel": "concise",
+    "targetWpm": 160,
+    "hookStyle": "pain-point-contrast",
+    "instructions": "Lead with a concrete bottleneck, show the real workflow outcome without buzzwords, and close with one clear next step.",
+    "forbiddenPhrases": [
+      "game-changer",
+      "supercharge",
+      "unlock the power",
+      "revolutionize",
+      "seamless experience",
+      "elevate your",
+      "next-level",
+      "in today's fast-paced",
+      "without further ado"
+    ]
+  },
+  "voiceover": {
+    "quantization": "auto",
+    "backend": "auto",
+    "voiceName": "shorts-punchy",
+    "referenceAudio": null,
+    "referenceText": null,
+    "speed": 1,
+    "pauseBetweenSegmentsMs": 200,
+    "autoTranscribe": true
+  },
+  "pacing": {
+    "maxShotSeconds": 3.5,
+    "cutOnSilenceMs": 320,
+    "zoomOnEmphasis": false,
+    "beatSync": true
+  },
+  "sfx": {
+    "pack": "modern-launch",
+    "ambienceDb": -28,
+    "transitionDb": -20,
+    "accentDb": -16,
+    "bgmDuckDb": -20
+  }
+}

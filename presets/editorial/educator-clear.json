@@ -1,0 +1,47 @@
+{
+  "id": "educator-clear",
+  "name": "Clear Educator & Tutorial",
+  "description": "Balanced broadcast-neutral walkthrough pacing ideal for documentation, onboarding, and step-by-step explainers.",
+  "script": {
+    "language": "en",
+    "targetAudience": "end-users",
+    "tone": "clear",
+    "style": "direct-tutorial",
+    "detailLevel": "balanced",
+    "targetWpm": 150,
+    "hookStyle": "direct-promise",
+    "instructions": "Be concise, factual, and conversational with clear step-by-step phrasing and zero filler intros.",
+    "forbiddenPhrases": [
+      "game-changer",
+      "supercharge",
+      "delve into",
+      "without further ado",
+      "let's dive in",
+      "in today's fast-paced",
+      "seamless experience"
+    ]
+  },
+  "voiceover": {
+    "quantization": "auto",
+    "backend": "auto",
+    "voiceName": "studio-neutral",
+    "referenceAudio": null,
+    "referenceText": null,
+    "speed": 1,
+    "pauseBetweenSegmentsMs": 250,
+    "autoTranscribe": true
+  },
+  "pacing": {
+    "maxShotSeconds": 5,
+    "cutOnSilenceMs": 450,
+    "zoomOnEmphasis": false,
+    "beatSync": false
+  },
+  "sfx": {
+    "pack": "studio-clean",
+    "ambienceDb": -30,
+    "transitionDb": -18,
+    "accentDb": -18,
+    "bgmDuckDb": -22
+  }
+}

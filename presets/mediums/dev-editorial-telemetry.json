@@ -1,0 +1,31 @@
+{
+  "id": "dev-editorial-telemetry",
+  "name": "Developer Editorial & Telemetry",
+  "description": "Sharp matte developer-tool aesthetic pairing geometric display hierarchy, tabular monospace metrics, and disciplined per-beat semantic accents.",
+  "sourceFamily": "vct-craft",
+  "engine": "hyperframes",
+  "compatibleEngines": ["hyperframes"],
+  "runtime": "gsap-dom",
+  "runtimeRequirements": [],
+  "motionGrammar": {
+    "easing": "outExpo",
+    "enterEase": "outExpo",
+    "exitEase": "inCubic",
+    "staggerMs": 65,
+    "banLinear": true,
+    "cadence": "word-anchored-crisp",
+    "transitions": ["hard-cut", "hairline-wipe"],
+    "textures": ["hairline-grid", "soft-vignette"],
+    "cameraStyle": "Locked orthographic framing with word-anchored card choreography",
+    "lighting": "Flat editorial hierarchy with seeded subtle blueprint or dot-matrix drift",
+    "postFx": ["hairline-grid", "tabular-numerals", "soft-vignette"]
+  },
+  "aestheticTags": ["dev", "developer", "plugin", "changelog", "technical", "shorts", "data-driven", "hyperframes"],
+  "compatibleShots": ["annotated-terminal", "changelog-diff", "kinetic-chart", "score-verdict-dial", "split-versus", "word-screen"],
+  "registryHints": ["terminal-card", "diff-viewer", "metric-counter", "status-badge"],
+  "promptHints": [
+    "Drive visual reveals from resolved Whisper word timestamps (window.__VCT__.cueProgress) rather than arbitrary timers.",
+    "Reserve semantic accent roles strictly by beat intent: info, verified/win, trade-off caution, and alert.",
+    "Animate numeric counters with tabular numerals so columns never jitter horizontally."
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "id": "kinetic-beat-montage",
+  "name": "Kinetic Beat Montage",
+  "description": "Audio-first pacing medium driving frame-accurate cuts, speed ramps, and micro-zooms locked to vct_beat_sync markers.",
+  "sourceFamily": "hyperframes-motion",
+  "engine": "ffmpeg",
+  "compatibleEngines": ["ffmpeg", "hyperframes"],
+  "runtime": "ffmpeg-filter",
+  "runtimeRequirements": ["ffmpeg"],
+  "motionGrammar": {
+    "easing": "outExpo",
+    "enterEase": "outExpo",
+    "exitEase": "inQuad",
+    "staggerMs": 40,
+    "banLinear": true,
+    "cadence": "beat-locked-rapid",
+    "transitions": ["beat-hard-cut", "whip-pan", "punch-zoom"],
+    "textures": ["subtle-motion-blur", "crisp-contrast-grade"],
+    "cameraStyle": "Rhythmic downbeat punch-ins and tight clip trims across B-roll or cards",
+    "lighting": "Consistent exposure and contrast matched across consecutive montage clips",
+    "postFx": ["exposure-match", "onset-zoom-pulse"]
+  },
+  "aestheticTags": ["beat-sync", "montage", "music", "fast", "shorts", "reels", "ffmpeg", "audio-first"],
+  "compatibleShots": ["beat-montage", "word-screen", "score-verdict-dial", "split-versus"],
+  "registryHints": ["beat-synced-cut", "kinetic-flash-card", "rhythmic-title"],
+  "promptHints": [
+    "Run vct_beat_sync first so every visual cut lands precisely on detected beatFrames or strong onsets.",
+    "Prefer crisp hard cuts over white flash frames unless explicitly requested."
+  ]
+}

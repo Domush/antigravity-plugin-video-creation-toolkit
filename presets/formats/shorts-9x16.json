@@ -1,0 +1,16 @@
+{
+  "id": "shorts-9x16",
+  "name": "Vertical Shorts & Reels 9:16",
+  "description": "Full-screen portrait format for YouTube Shorts, TikTok, and Instagram Reels with platform UI safe zones.",
+  "aspectRatio": "9:16",
+  "resolution": "1080x1920",
+  "fps": 30,
+  "maxDurationSec": 60,
+  "safeZones": {
+    "top": 180,
+    "right": 140,
+    "bottom": 520,
+    "left": 60
+  },
+  "targetLufs": -14
+}

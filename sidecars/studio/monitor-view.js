@@ -42,7 +42,7 @@
     const ta = document.createElement("textarea");
     ta.value = text;
     ta.setAttribute("readonly", "");
-    ta.style.cssText = "position:fixed;opacity:0;";
+    ta.className = "sr-only-copy-ta";
     document.body.appendChild(ta);
     ta.select();
     let ok = false;

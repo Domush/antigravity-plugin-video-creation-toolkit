@@ -1,0 +1,30 @@
+{
+  "id": "lottie-vector-character",
+  "name": "Lottie Vector Character",
+  "description": "Crisp flat vector animation, expressive character gestures, and After Effects Lottie exports driven deterministically via window.__hfLottie.",
+  "sourceFamily": "vct-craft",
+  "engine": "hyperframes",
+  "compatibleEngines": ["hyperframes"],
+  "runtime": "lottie",
+  "runtimeRequirements": ["lottie-web"],
+  "motionGrammar": {
+    "easing": "cubic-bezier(0.34, 1.56, 0.64, 1)",
+    "enterEase": "outBack",
+    "exitEase": "inCubic",
+    "staggerMs": 75,
+    "banLinear": true,
+    "cadence": "vector-character-playful",
+    "transitions": ["scale-pop", "morph-wipe", "cut"],
+    "textures": ["flat-vector-crisp"],
+    "cameraStyle": "2D flat stage with anchored character focus and clean caption clearance",
+    "lighting": "Even flat illustration lighting with subtle silhouette separation",
+    "postFx": ["crisp-vector-edges"]
+  },
+  "aestheticTags": ["lottie", "vector", "character", "2d", "explainer", "after-effects"],
+  "compatibleShots": ["word-screen", "lower-third", "quote-card", "split-versus", "talking-head-callout"],
+  "registryHints": ["lottie-stage", "vector-icon-burst", "character-badge"],
+  "promptHints": [
+    "Configure Lottie animations with autoplay: false and finite loops driven by window.__hfLottie frame seeking.",
+    "Map layer fill colors dynamically from active theme CSS variables when exporting Bodymovin JSON."
+  ]
+}

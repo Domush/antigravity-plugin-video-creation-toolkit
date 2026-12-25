@@ -1,0 +1,31 @@
+{
+  "id": "opus-kinetic-editorial",
+  "name": "Opus Kinetic Editorial Motion",
+  "description": "High-contrast Swiss typographic grid with spring-eased word reveals and restrained micro-parallax cards.",
+  "sourceFamily": "opus-video-prompts",
+  "engine": "hyperframes",
+  "compatibleEngines": ["hyperframes"],
+  "runtime": "gsap-dom",
+  "runtimeRequirements": [],
+  "motionGrammar": {
+    "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+    "enterEase": "outQuart",
+    "exitEase": "inCubic",
+    "staggerMs": 60,
+    "banLinear": true,
+    "cadence": "kinetic-typographic",
+    "transitions": ["masked-slide", "hard-cut", "grid-shift"],
+    "textures": ["subtle-shadow-depth"],
+    "cameraStyle": "Crisp 2D editorial grid shifts with restrained translate and opacity entrances",
+    "lighting": "Clean studio flat with subtle directional drop shadows",
+    "postFx": ["crisp-typography", "subtle-shadow-depth"]
+  },
+  "aestheticTags": ["editorial", "typography", "kinetic", "motion", "clean"],
+  "compatibleShots": ["word-screen", "quote-card", "split-versus", "lower-third", "kinetic-chart"],
+  "registryHints": ["kinetic-type", "masked-headline", "editorial-grid", "stat-reveal"],
+  "promptHints": [
+    "Stagger multi-line headlines by 3-4 frames per line for readable rhythm.",
+    "Align key title hits to detected audio downbeats or Whisper word timestamps.",
+    "Avoid stacking simultaneous zoom + bounce + motion blur; move one focal layer at a time."
+  ]
+}

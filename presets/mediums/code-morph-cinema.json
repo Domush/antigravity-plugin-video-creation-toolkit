@@ -1,0 +1,30 @@
+{
+  "id": "code-morph-cinema",
+  "name": "Code Morph Cinema",
+  "description": "Live syntax-highlighted token typing, colored diffs, Magic Move morphing, and 3D particle code reveals via Shiki and WebGL.",
+  "sourceFamily": "vct-craft",
+  "engine": "hyperframes",
+  "compatibleEngines": ["hyperframes"],
+  "runtime": "shiki",
+  "runtimeRequirements": ["canvas-2d"],
+  "motionGrammar": {
+    "easing": "outExpo",
+    "enterEase": "outExpo",
+    "exitEase": "inCubic",
+    "staggerMs": 45,
+    "banLinear": true,
+    "cadence": "token-morph-precision",
+    "transitions": ["magic-move", "diff-wipe", "particle-scatter"],
+    "textures": ["syntax-highlight-layer", "focus-dim-vignette"],
+    "cameraStyle": "Focused line-tracking zoom with gentle 2.5D perspective tilt on hero reveals",
+    "lighting": "High-contrast editor spotlight dimming non-focused lines",
+    "postFx": ["focus-line-spotlight", "tabular-numerals", "subtle-vignette"]
+  },
+  "aestheticTags": ["code", "shiki", "diff", "developer", "tutorial", "changelog", "webgl"],
+  "compatibleShots": ["annotated-terminal", "changelog-diff", "browser-tour", "particle-reveal", "split-versus"],
+  "registryHints": ["code-magic-move", "code-diff-card", "code-typing-reveal", "terminal-spotlight"],
+  "promptHints": [
+    "Reuse HyperFrames Registry code-* blocks and map syntax roles to active theme tokens.",
+    "Dim inactive lines to ~40% opacity and keep visible code blocks under 8 lines on vertical formats."
+  ]
+}

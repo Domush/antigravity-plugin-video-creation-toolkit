@@ -165,6 +165,11 @@ test("lib/tools-pipeline.js - vct_transcribe validates model, booleans, language
     assert.equal(pyCalls[1].script, "beat_sync.py");
     assert.equal(pyCalls[1].args[pyCalls[1].args.indexOf("--fps") + 1], "240");
     assert.equal(pyCalls[1].args[pyCalls[1].args.indexOf("--sensitivity") + 1], "1");
+    await assert.rejects(() => ctx.tools.vct_transcribe({ inputPath: "   " }), TypeError);
+    await assert.rejects(() => ctx.tools.vct_transcribe({ inputPath: "../nonexistent-outside.mp4" }), /Input media file not found/);
+    await assert.rejects(() => ctx.tools.vct_beat_sync({ audioPath: "   " }), TypeError);
+    await assert.rejects(() => ctx.tools.vct_beat_sync({ audioPath: "../nonexistent-outside.wav" }), /Audio file not found/);
+    await assert.rejects(() => ctx.tools.vct_storyboard({ action: "contact_sheet", videoPath: "../nonexistent-outside.mp4" }), /Video file not found/);
   } finally {
     ctx.cleanup();
   }
@@ -328,7 +333,7 @@ test("lib/tools-media.js - vct_storyboard stills vs contact_sheet, cwd forwardin
     assert.equal(capturedCalls[1].args.includes("--out"), true);
     assert.equal(capturedCalls[1].args[capturedCalls[1].args.indexOf("--viewport") + 1], "1920x1080");
 
-    await ctx.tools.vct_brand({ action: "init", templateId: "neutral", config: { resolution: "1080x1920" } });
+    await ctx.tools.vct_brand({ action: "init", bundle: "neutral", config: { format: { resolution: "1080x1920", aspectRatio: "9:16" } } });
     await ctx.tools.vct_storyboard({
       action: "contact_sheet",
       mode: "contact_sheet",

@@ -222,6 +222,9 @@ code { font-family: var(--font-mono); font-size: 11px; }
 .job-progress { width: 100%; height: 3px; border-radius: 99px; background: var(--well); overflow: hidden; }
 .job-progress-fill { height: 100%; background: var(--accent); }
 .job-error-panel { font-family: var(--font-mono); font-size: 10.5px; line-height: 1.4; max-height: 150px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: 6px 8px; border-radius: 6px; background: rgba(248, 113, 113, 0.08); border: 1px solid rgba(248, 113, 113, 0.28); color: #fecaca; }
+.job-log-panel { color: var(--text-dim); background: var(--well); border-color: var(--border); }
+.sr-only-copy-ta { position: fixed; opacity: 0; pointer-events: none; left: -9999px; top: 0; }
+.vo-waveform-svg { width: 100%; height: 34px; display: block; cursor: pointer; background: var(--well); border: 1px solid var(--border); border-radius: 5px; padding: 3px 2px; }
 .media-error-badge { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 8px; border-radius: 6px; background: var(--err-soft); border: 1px solid rgba(248, 113, 113, 0.35); color: #fecaca; font-size: 11px; font-family: var(--font-mono); }
 
 /* Lightbox */

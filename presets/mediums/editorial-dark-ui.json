@@ -1,0 +1,30 @@
+{
+  "id": "editorial-dark-ui",
+  "name": "Editorial Product UI",
+  "description": "Disciplined product showcase built on crisp hairline surface elevation, zoomed real UI captures, and single-accent framing.",
+  "sourceFamily": "vct-craft",
+  "engine": "hyperframes",
+  "compatibleEngines": ["hyperframes"],
+  "runtime": "gsap-dom",
+  "runtimeRequirements": [],
+  "motionGrammar": {
+    "easing": "outExpo",
+    "enterEase": "outExpo",
+    "exitEase": "inCubic",
+    "staggerMs": 55,
+    "banLinear": true,
+    "cadence": "crisp-product-reveal",
+    "transitions": ["hard-cut", "scale-push", "slide-trim"],
+    "textures": ["crisp-hairline-border", "subtle-elevation-shadow"],
+    "cameraStyle": "Flat or subtle (<2 deg) editorial framing with crisp focus-zoom on real controls",
+    "lighting": "Matte surface contrast with hairline 1px borders and zero ambient neon blobs",
+    "postFx": ["crisp-1px-border", "subtle-elevation-shadow"]
+  },
+  "aestheticTags": ["saas", "product-launch", "promo", "ui", "clean", "editorial"],
+  "compatibleShots": ["browser-tour", "split-versus", "kinetic-chart", "word-screen", "lower-third"],
+  "registryHints": ["browser-frame", "spotlight-zoom", "feature-card", "callout-pin"],
+  "promptHints": [
+    "Show real interface crops zoomed >= 1.5x instead of abstract floating shapes or frosted glass blur.",
+    "Use one accent role per scene; keep background matte and high-contrast."
+  ]
+}

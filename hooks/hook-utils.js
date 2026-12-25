@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadConfig, readJsonObjectStrict } from "../lib/config.js";
 import { DOCTOR_CACHE_KEY, DOCTOR_CACHE_TTL_MS, summarizeDoctorReport } from "../lib/doctor.js";
+import { LEGACY_BRAND_FILENAME, PROFILE_FILENAME, validateProfile } from "../lib/profile-schema.js";
 import { VctGlobalStore, VctStore } from "../lib/store.js";
 import { isPluginRootPath, resolveWorkspaceDbPath } from "../lib/store-schema.js";
 
@@ -11,6 +12,10 @@ export { DOCTOR_CACHE_KEY, DOCTOR_CACHE_TTL_MS, summarizeDoctorReport };
 export const SNAPSHOT_META_PREFIX = "vct_session_snapshot:";
 const PLUGIN_ROOT = path.resolve(import.meta.dirname, "..");
 export const ACTIVE_WORKSPACE_FILE = path.join(PLUGIN_ROOT, ".vct-active-workspace.json");
+
+function logHookDiagnostic(message) {
+  process.stderr.write(`[video-creation-toolkit hook] ${message}\n`);
+}
 
 /**
  * Resolve active workspace pointer file path (respects VCT_ACTIVE_WORKSPACE_FILE for test isolation).
@@ -36,7 +41,8 @@ function extractWorkspaceEntryPath(entry) {
   if (/^file:\/\//i.test(raw)) {
     try {
       return path.resolve(fileURLToPath(raw));
-    } catch {
+    } catch (err) {
+      logHookDiagnostic(`Invalid file URI "${raw}": ${err?.message || String(err)}`);
       return null;
     }
   }
@@ -48,14 +54,7 @@ function extractWorkspaceEntryPath(entry) {
  */
 export function extractHookCwd(payload = {}, env = process.env) {
   const folderFirst = Array.isArray(payload?.workspaceFolders) ? payload.workspaceFolders[0] : null;
-  const candidates = [
-    payload?.cwd,
-    payload?.workspaceRoot,
-    folderFirst,
-    env?.ANTIGRAVITY_PROJECT_ROOT,
-    env?.VCT_WORKSPACE_DIR,
-    process.cwd()
-  ];
+  const candidates = [payload?.cwd, payload?.workspaceRoot, folderFirst, env?.ANTIGRAVITY_PROJECT_ROOT, env?.VCT_WORKSPACE_DIR, process.cwd()];
   for (const candidate of candidates) {
     const resolved = extractWorkspaceEntryPath(candidate);
     if (resolved) return resolved;
@@ -70,9 +69,7 @@ export function readStdin(timeoutMs = 1500) {
   return new Promise((resolve) => {
     let data = "";
     let settled = false;
-    const onData = (chunk) => {
-      data += chunk;
-    };
+    const onData = (chunk) => { data += chunk; };
     const finish = () => {
       if (settled) return;
       settled = true;
@@ -80,17 +77,12 @@ export function readStdin(timeoutMs = 1500) {
       process.stdin.off("data", onData);
       process.stdin.off("end", finish);
       process.stdin.off("error", finish);
-      if (typeof process.stdin.pause === "function") {
-        process.stdin.pause();
-      }
-      if (typeof process.stdin.unref === "function") {
-        process.stdin.unref();
-      }
+      if (typeof process.stdin.pause === "function") process.stdin.pause();
+      if (typeof process.stdin.unref === "function") process.stdin.unref();
       resolve(data);
     };
     const timer = setTimeout(finish, timeoutMs);
     if (typeof timer.unref === "function") timer.unref();
-
     process.stdin.setEncoding("utf8");
     process.stdin.on("data", onData);
     process.stdin.on("end", finish);
@@ -99,7 +91,7 @@ export function readStdin(timeoutMs = 1500) {
 }
 
 /**
- * Parse stdin hook JSON payload safely.
+ * Parse stdin hook JSON payload safely while logging malformed JSON to stderr.
  */
 export function parseHookPayload(rawInput) {
   if (typeof rawInput !== "string" || !rawInput.trim()) {
@@ -108,7 +100,8 @@ export function parseHookPayload(rawInput) {
   try {
     const parsed = JSON.parse(rawInput);
     return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
-  } catch {
+  } catch (err) {
+    logHookDiagnostic(`Malformed hook stdin JSON: ${err?.message || String(err)}`);
     return {};
   }
 }
@@ -118,33 +111,25 @@ export function parseHookPayload(rawInput) {
  */
 export function resolveSharedSessionId(payload = {}, env = process.env) {
   const explicit =
-    payload.rootConversationId ||
-    payload.root_conversation_id ||
-    payload.parentConversationId ||
-    payload.parent_conversation_id ||
-    env.ANTIGRAVITY_ROOT_CONVERSATION_ID ||
-    env.ANTIGRAVITY_PARENT_CONVERSATION_ID ||
-    env.ANTIGRAVITY_CONVERSATION_ID ||
-    payload.conversationId ||
-    payload.conversation_id ||
-    payload.sessionId ||
-    payload.session_id;
+    payload.rootConversationId || payload.root_conversation_id || payload.parentConversationId || payload.parent_conversation_id ||
+    env.ANTIGRAVITY_ROOT_CONVERSATION_ID || env.ANTIGRAVITY_PARENT_CONVERSATION_ID || env.ANTIGRAVITY_CONVERSATION_ID ||
+    payload.conversationId || payload.conversation_id || payload.sessionId || payload.session_id;
 
   if (explicit && String(explicit).trim().length > 0) {
     return String(explicit).trim();
   }
-
   const wt = extractHookCwd(payload, env);
   const hash = crypto.createHash("sha1").update(wt).digest("hex").slice(0, 12);
   return `unscoped:${hash}`;
 }
 
 function readExistingPointer(pointerFile) {
+  if (!fs.existsSync(pointerFile)) return null;
   try {
-    if (!fs.existsSync(pointerFile)) return null;
     const parsed = JSON.parse(fs.readFileSync(pointerFile, "utf8"));
     return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
-  } catch {
+  } catch (err) {
+    logHookDiagnostic(`Failed to parse active workspace pointer "${pointerFile}": ${err?.message || String(err)}`);
     return null;
   }
 }
@@ -155,7 +140,10 @@ function validateWorkspaceDir(rawPath) {
     const resolved = path.resolve(rawPath.trim());
     if (isPluginRootPath(resolved) || !fs.existsSync(resolved)) return null;
     return fs.statSync(resolved).isDirectory() ? resolved : null;
-  } catch {
+  } catch (err) {
+    if (err?.code !== "ENOENT" && err?.code !== "ENOTDIR" && err?.code !== "EACCES" && err?.code !== "EPERM") {
+      logHookDiagnostic(`Failed to inspect workspace dir "${rawPath}": ${err?.message || String(err)}`);
+    }
     return null;
   }
 }
@@ -166,8 +154,8 @@ function validateWorkspaceDir(rawPath) {
 export function recordActiveWorkspace(cwd, sessionId = null, env = process.env) {
   const resolved = validateWorkspaceDir(cwd);
   if (!resolved) return;
+  const pointerFile = resolveActiveWorkspaceFile(env);
   try {
-    const pointerFile = resolveActiveWorkspaceFile(env);
     fs.mkdirSync(path.dirname(pointerFile), { recursive: true });
     const existing = readExistingPointer(pointerFile);
     const prevSessions =
@@ -184,20 +172,11 @@ export function recordActiveWorkspace(cwd, sessionId = null, env = process.env) 
 
     fs.writeFileSync(
       pointerFile,
-      JSON.stringify(
-        {
-          workspaceRoot: resolved,
-          sessionId: preservedSessionId,
-          updatedAt: now,
-          sessions: prevSessions
-        },
-        null,
-        2
-      ) + "\n",
+      JSON.stringify({ workspaceRoot: resolved, sessionId: preservedSessionId, updatedAt: now, sessions: prevSessions }, null, 2) + "\n",
       "utf8"
     );
-  } catch {
-    // Non-fatal if pointer directory is read-only
+  } catch (err) {
+    logHookDiagnostic(`Failed to record active workspace pointer "${pointerFile}": ${err?.message || String(err)}`);
   }
 }
 
@@ -209,50 +188,60 @@ export function readActiveWorkspace(env = process.env, sessionId = null) {
   const parsed = readExistingPointer(pointerFile);
   if (!parsed) return null;
 
-  const envSessionId =
-    env?.ANTIGRAVITY_ROOT_CONVERSATION_ID ||
-    env?.ANTIGRAVITY_PARENT_CONVERSATION_ID ||
-    env?.ANTIGRAVITY_CONVERSATION_ID ||
-    env?.CONVERSATION_ID ||
-    null;
-  const targetSessionId =
-    typeof sessionId === "string" && sessionId.trim()
-      ? sessionId.trim()
-      : typeof envSessionId === "string" && envSessionId.trim()
-        ? envSessionId.trim()
-        : null;
+  const envSessionId = env?.ANTIGRAVITY_ROOT_CONVERSATION_ID || env?.ANTIGRAVITY_PARENT_CONVERSATION_ID || env?.ANTIGRAVITY_CONVERSATION_ID || env?.CONVERSATION_ID || null;
+  const targetSessionId = typeof sessionId === "string" && sessionId.trim() ? sessionId.trim() : typeof envSessionId === "string" && envSessionId.trim() ? envSessionId.trim() : null;
 
   if (targetSessionId && parsed.sessions && typeof parsed.sessions === "object") {
     const sessionWs = validateWorkspaceDir(parsed.sessions[targetSessionId]?.workspaceRoot);
     if (sessionWs) return sessionWs;
   }
-
   return validateWorkspaceDir(parsed.workspaceRoot);
 }
 
 /**
- * Open VctStore safely for hook contexts ONLY when workspace vct.db already exists
- * (never creating `.vct/` or `vct.db` implicitly in non-VCT workspaces).
+ * Open VctStore when workspace vct.db exists, returning { store, error } so callers can fail closed on corruption/migration errors.
+ */
+export function openHookStoreWithStatus(cwd, env = process.env) {
+  const dbPath = resolveWorkspaceDbPath(cwd, env);
+  if (!dbPath || !fs.existsSync(dbPath)) {
+    return { store: null, error: null };
+  }
+  try {
+    return { store: new VctStore({ cwd, dbPath, env }), error: null };
+  } catch (err) {
+    const message = err?.message || String(err);
+    logHookDiagnostic(`Failed to open workspace store "${dbPath}": ${message}`);
+    return { store: null, error: message };
+  }
+}
+
+/**
+ * Open VctStore safely for hook contexts ONLY when workspace vct.db already exists.
+ * Logs DB/migration failures explicitly to stderr instead of masking them silently.
  */
 export function openHookStore(cwd, env = process.env) {
+  return openHookStoreWithStatus(cwd, env).store;
+}
+
+/**
+ * Open VctGlobalStore safely for hook contexts, returning { store, error } so failures are visible.
+ */
+export function openGlobalHookStoreWithStatus(env = process.env) {
   try {
-    const dbPath = resolveWorkspaceDbPath(cwd, env);
-    if (!dbPath || !fs.existsSync(dbPath)) return null;
-    return new VctStore({ cwd, dbPath, env });
-  } catch {
-    return null;
+    return { store: new VctGlobalStore({ env }), error: null };
+  } catch (err) {
+    const message = err?.message || String(err);
+    logHookDiagnostic(`Failed to open global store: ${message}`);
+    return { store: null, error: message };
   }
 }
 
 /**
  * Open VctGlobalStore safely for hook contexts when no project workspace is active yet.
+ * Logs DB failures explicitly to stderr instead of masking them silently.
  */
 export function openGlobalHookStore(env = process.env) {
-  try {
-    return new VctGlobalStore({ env });
-  } catch {
-    return null;
-  }
+  return openGlobalHookStoreWithStatus(env).store;
 }
 
 /**
@@ -277,7 +266,7 @@ export function formatRuntimeLine(summary) {
 export function readWorkspaceStoryboard(cwd) {
   const storyboardPath = path.join(path.resolve(cwd), ".vct", "storyboard.json");
   if (!fs.existsSync(storyboardPath)) {
-    return { exists: false, shotCount: 0, updatedAt: null, path: storyboardPath };
+    return { exists: false, shotCount: 0, updatedAt: null, path: storyboardPath, error: null };
   }
   try {
     const parsed = readJsonObjectStrict(storyboardPath, "storyboard");
@@ -286,30 +275,41 @@ export function readWorkspaceStoryboard(cwd) {
       exists: true,
       shotCount: shots.length,
       updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : null,
-      path: storyboardPath
+      path: storyboardPath,
+      error: null
     };
-  } catch {
-    return { exists: true, shotCount: 0, updatedAt: null, path: storyboardPath };
+  } catch (err) {
+    return {
+      exists: true,
+      shotCount: 0,
+      updatedAt: null,
+      path: storyboardPath,
+      error: err?.message || String(err)
+    };
   }
 }
 
-function readBrandFallbackFromDisk(cwd) {
-  const brandPath = path.join(path.resolve(cwd), ".vct", "brand-design-system.json");
-  if (!fs.existsSync(brandPath)) return null;
-  try {
-    const brand = readJsonObjectStrict(brandPath, "brand design system");
-    return {
-      source: "workspace-file",
-      brand,
-      updatedAt: fs.statSync(brandPath).mtime.toISOString()
-    };
-  } catch {
-    return null;
+function readProfileFallbackFromDisk(cwd) {
+  const vctDir = path.join(path.resolve(cwd), ".vct");
+  const profilePath = path.join(vctDir, PROFILE_FILENAME);
+  if (fs.existsSync(profilePath)) {
+    try {
+      const raw = readJsonObjectStrict(profilePath, "profile");
+      return { source: "workspace-file", profile: validateProfile(raw, profilePath), profilePath, needsMigration: false, error: null, updatedAt: fs.statSync(profilePath).mtime.toISOString() };
+    } catch (err) {
+      return { source: "invalid", profile: null, profilePath, needsMigration: false, error: err?.message || String(err), updatedAt: null };
+    }
   }
+  const legacyBrandPath = path.join(vctDir, LEGACY_BRAND_FILENAME);
+  if (fs.existsSync(legacyBrandPath)) {
+    return { source: "legacy-v1-pending-migration", profile: null, profilePath: null, legacyBrandPath, needsMigration: true, error: null, updatedAt: fs.statSync(legacyBrandPath).mtime.toISOString() };
+  }
+  return null;
 }
 
 /**
- * Collect fast, spawn-free workspace state across config, brand, storyboard, learned rules, and cached runtimes.
+ * Collect fast, side-effect-free workspace state across config, profile, storyboard, learned rules, and cached runtimes.
+ * Never triggers disk migrations or mutates SQLite during hook snapshots.
  */
 export function collectWorkspaceSnapshot({
   cwd = process.cwd(),
@@ -325,70 +325,101 @@ export function collectWorkspaceSnapshot({
     createGlobalIfMissing: false
   });
 
-  const brandEntry = inPluginRoot
-    ? null
-    : store
-      ? store.getBrandSystem(resolvedCwd)
-      : readBrandFallbackFromDisk(resolvedCwd);
+  let profileEntry = null;
+  if (!inPluginRoot) {
+    if (store) {
+      try {
+        profileEntry = typeof store.peekProfile === "function"
+          ? store.peekProfile(resolvedCwd)
+          : readProfileFallbackFromDisk(resolvedCwd);
+      } catch (err) {
+        profileEntry = {
+          source: "invalid",
+          profile: null,
+          profilePath: path.join(resolvedCwd, ".vct", PROFILE_FILENAME),
+          needsMigration: false,
+          error: err?.message || String(err),
+          updatedAt: null
+        };
+      }
+    } else {
+      profileEntry = readProfileFallbackFromDisk(resolvedCwd);
+    }
+  }
   const project = !inPluginRoot && store ? store.getProject(resolvedCwd) : null;
   const storyboard = inPluginRoot
-    ? { exists: false, shotCount: 0, updatedAt: null, path: null }
+    ? { exists: false, shotCount: 0, updatedAt: null, path: null, error: null }
     : readWorkspaceStoryboard(resolvedCwd);
-  const rulesCount = store
-    ? store.getStats(resolvedCwd).totalRules
-    : globalStore
-      ? globalStore.countGlobalRules()
-      : 0;
+
+  let rulesCount = 0;
+  let rulesError = null;
+  try {
+    rulesCount = store
+      ? typeof store.countRules === "function"
+        ? store.countRules(resolvedCwd)
+        : 0
+      : globalStore
+        ? globalStore.countGlobalRules()
+        : 0;
+  } catch (err) {
+    rulesError = err?.message || String(err);
+    logHookDiagnostic(`Failed to count learned rules: ${rulesError}`);
+  }
 
   let runtimeSummary = null;
+  let runtimeError = null;
   const cacheSource = store || globalStore;
   if (cacheSource) {
     try {
       runtimeSummary = cacheSource.getRuntimeCache(DOCTOR_CACHE_KEY);
-    } catch {
-      runtimeSummary = null;
+    } catch (err) {
+      runtimeError = err?.message || String(err);
+      logHookDiagnostic(`Failed to read doctor runtime cache: ${runtimeError}`);
     }
   }
 
-  const brand = brandEntry?.brand || null;
-  const brandConfigured = Boolean(brand);
-  const brandName = brand?.name || brand?.id || "Custom Brand";
-  const brandRes = brand?.resolution || config.defaultResolution;
-  const brandFps = brand?.fps || config.defaultFps;
-  const brandAspect = brand?.aspectRatio || "16:9";
-  const brandLabel = brandConfigured
-    ? `${brandName} (${brandRes} @ ${brandFps}fps, ${brandAspect})`
-    : "Not configured (run brand-griller / vct_brand before styling)";
+  const profile = profileEntry?.profile || null;
+  const profileConfigured = Boolean(profile);
+  const profileNeedsMigration = Boolean(profileEntry?.needsMigration);
+  const profileError = profileEntry?.error || null;
+  const profileName = profile?.name || profile?.activeBundle || "Custom Profile";
+  const profileRes = profile?.format?.resolution || config.defaultResolution;
+  const profileFps = profile?.format?.fps || config.defaultFps;
+  const profileAspect = profile?.format?.aspectRatio || "16:9";
+  const profileLabel = profileError
+    ? `Invalid .vct/${PROFILE_FILENAME}: ${profileError}`
+    : profileNeedsMigration
+      ? `Legacy .vct/${LEGACY_BRAND_FILENAME} detected (pending one-way migration to .vct/${PROFILE_FILENAME})`
+      : profileConfigured
+        ? `${profileName} (${profileRes} @ ${profileFps}fps, ${profileAspect})`
+        : "Not configured (run brand-griller / vct_brand before styling)";
 
-  const brandSig = brandConfigured
-    ? crypto
-        .createHash("sha1")
-        .update(JSON.stringify({ updatedAt: brandEntry?.updatedAt || "", brand }))
-        .digest("hex")
-        .slice(0, 12)
-    : "none";
+  const profileSig = profileError
+    ? `error:${crypto.createHash("sha1").update(profileError).digest("hex").slice(0, 8)}`
+    : profileNeedsMigration
+      ? `legacy-pending:${profileEntry?.updatedAt || ""}`
+      : profileConfigured
+        ? crypto
+            .createHash("sha1")
+            .update(JSON.stringify({ updatedAt: profileEntry?.updatedAt || "", profile }))
+            .digest("hex")
+            .slice(0, 12)
+        : "none";
 
-  const runtimeLabel = formatRuntimeLine(runtimeSummary);
-  const runtimeSig = runtimeSummary
-    ? `${(runtimeSummary.available || []).join(",")}|${(runtimeSummary.missing || []).join(",")}`
-    : "uncached";
+  const runtimeLabel = runtimeError ? `cache error (${runtimeError})` : formatRuntimeLine(runtimeSummary);
+  const runtimeSig = runtimeError
+    ? `error:${crypto.createHash("sha1").update(runtimeError).digest("hex").slice(0, 8)}`
+    : runtimeSummary
+      ? `${(runtimeSummary.available || []).join(",")}|${(runtimeSummary.missing || []).join(",")}`
+      : "uncached";
 
   const activeEngine = project?.active_engine || config.defaultEngine;
   const hasStoryboard = Boolean(storyboard.exists && storyboard.shotCount > 0);
 
   return {
-    cwd: resolvedCwd,
-    config,
-    brandConfigured,
-    brandLabel,
-    brandSig,
-    activeEngine,
-    hasStoryboard,
-    storyboardShotCount: storyboard.shotCount,
-    rulesCount,
-    runtimeSummary,
-    runtimeLabel,
-    runtimeSig
+    cwd: resolvedCwd, config, profileConfigured, profileNeedsMigration, profileError, profileLabel, profileSig,
+    activeEngine, hasStoryboard, storyboardShotCount: storyboard.shotCount, rulesCount, rulesError,
+    runtimeSummary, runtimeError, runtimeLabel, runtimeSig
   };
 }
 
@@ -396,26 +427,12 @@ export function collectWorkspaceSnapshot({
  * Extract the comparable delta signature tracked across PreInvocation checks.
  */
 export function buildSessionDeltaState(snapshot) {
-  return {
-    brandSig: snapshot.brandSig,
-    brandLabel: snapshot.brandLabel,
-    rulesCount: snapshot.rulesCount,
-    runtimeSig: snapshot.runtimeSig,
-    runtimeLabel: snapshot.runtimeLabel
-  };
+  return { profileSig: snapshot.profileSig, profileLabel: snapshot.profileLabel, rulesCount: snapshot.rulesCount, runtimeSig: snapshot.runtimeSig, runtimeLabel: snapshot.runtimeLabel };
 }
 
 /**
  * Wrap a systemMessage string into the Antigravity hook injectSteps envelope.
  */
 export function formatSystemMessageResponse(message) {
-  return {
-    injectSteps: [
-      {
-        systemMessage: {
-          systemMessage: message
-        }
-      }
-    ]
-  };
+  return { injectSteps: [{ systemMessage: { systemMessage: message } }] };
 }

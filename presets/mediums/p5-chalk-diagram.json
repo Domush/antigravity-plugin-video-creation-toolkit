@@ -1,0 +1,30 @@
+{
+  "id": "p5-chalk-diagram",
+  "name": "Chalkboard Diagram",
+  "description": "Expressive chalk and pastel diagrams drawn stroke-by-stroke on a matte board texture via p5.",
+  "sourceFamily": "ClaudeAnimationBase",
+  "engine": "hyperframes",
+  "compatibleEngines": ["hyperframes"],
+  "runtime": "p5",
+  "runtimeRequirements": ["canvas-2d"],
+  "motionGrammar": {
+    "easing": "outCubic",
+    "enterEase": "outQuad",
+    "exitEase": "inCubic",
+    "staggerMs": 95,
+    "banLinear": false,
+    "cadence": "whiteboard-draw-on",
+    "transitions": ["board-pan", "chalk-wipe", "fade"],
+    "textures": ["chalk-dust-texture", "hand-drawn-wobble"],
+    "cameraStyle": "2D whiteboard pan across connected concept nodes",
+    "lighting": "Matte board vignette with soft overhead wash",
+    "postFx": ["chalk-dust-texture", "hand-drawn-wobble"]
+  },
+  "aestheticTags": ["p5", "chalk", "sketch", "diagram", "explainer", "hand-painted"],
+  "compatibleShots": ["hand-drawn-diagram", "split-versus", "kinetic-chart", "word-screen"],
+  "registryHints": ["p5-chalk-board", "stroke-draw-node", "connector-arrow"],
+  "promptHints": [
+    "Animate path progress from 0 to 1 using deterministic arc-length interpolation.",
+    "Hold completed diagrams for at least 1.5s so viewers can read labels."
+  ]
+}

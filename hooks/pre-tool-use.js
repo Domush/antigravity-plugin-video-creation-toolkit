@@ -3,15 +3,24 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadConfig } from "../lib/config.js";
+import { LEGACY_BRAND_FILENAME, PROFILE_FILENAME, validateProfile } from "../lib/profile-schema.js";
 import {
   extractHookCwd,
-  openHookStore,
+  openHookStoreWithStatus,
   parseHookPayload,
   readStdin,
   readWorkspaceStoryboard,
   recordActiveWorkspace,
   resolveSharedSessionId
 } from "./hook-utils.js";
+import {
+  extractLeadingCommand,
+  normalizeCmdName,
+  partitionRedirections,
+  resolveCdTarget,
+  splitShellSegments,
+  tokenizeArgs
+} from "./shell-parse.js";
 
 const BINARY_MEDIA_EXTENSIONS = new Set([
   ".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v",
@@ -19,148 +28,23 @@ const BINARY_MEDIA_EXTENSIONS = new Set([
   ".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp",
   ".blend"
 ]);
-
 const SPECIAL_OUTPUT_SINKS = new Set(["-", "nul", "/dev/null"]);
-
-function normalizeComparablePath(targetPath, cwd) {
-  const cleaned = String(targetPath || "").trim();
-  if (!cleaned) return "";
-  const resolved = path.isAbsolute(cleaned) ? path.normalize(cleaned) : path.resolve(cwd, cleaned);
-  return process.platform === "win32" ? resolved.toLowerCase() : resolved;
-}
-
-function isBrandDesignSystemTarget(absPath) {
-  const slashNorm = String(absPath || "").replace(/\\/g, "/").toLowerCase();
-  return slashNorm.endsWith("/.vct/brand-design-system.json");
-}
-
-function splitShellSegments(commandLine) {
-  const segments = [];
-  let current = "";
-  let quote = null;
-
-  for (let i = 0; i < commandLine.length; i += 1) {
-    const ch = commandLine[i];
-    if (quote) {
-      current += ch;
-      if (ch === quote && commandLine[i - 1] !== "\\") {
-        quote = null;
-      }
-      continue;
-    }
-    if (ch === "'" || ch === '"') {
-      quote = ch;
-      current += ch;
-      continue;
-    }
-    if (ch === ";" || ch === "\n" || ch === "\r") {
-      if (current.trim()) segments.push(current.trim());
-      current = "";
-      continue;
-    }
-    if ((ch === "&" || ch === "|") && commandLine[i + 1] === ch) {
-      if (current.trim()) segments.push(current.trim());
-      current = "";
-      i += 1;
-      continue;
-    }
-    if (ch === "|") {
-      if (current.trim()) segments.push(current.trim());
-      current = "";
-      continue;
-    }
-    current += ch;
-  }
-
-  if (current.trim()) segments.push(current.trim());
-  return segments;
-}
-
-function tokenizeArgs(segment) {
-  const tokens = [];
-  let current = "";
-  let quote = null;
-  let inToken = false;
-
-  const flush = () => {
-    if (inToken) {
-      tokens.push({ value: current, quoted: false });
-      current = "";
-      inToken = false;
-    }
-  };
-
-  for (let i = 0; i < segment.length; i += 1) {
-    const ch = segment[i];
-    if (quote) {
-      if (ch === quote && segment[i - 1] !== "\\") {
-        quote = null;
-      } else {
-        current += ch;
-      }
-      continue;
-    }
-    if (ch === "'" || ch === '"') {
-      quote = ch;
-      inToken = true;
-      continue;
-    }
-    if (/\s/.test(ch)) {
-      flush();
-      continue;
-    }
-
-    // Separate unquoted shell redirection operators so attached redirects (e.g. clip.mp4>log, 2>&1, 2>err.log)
-    // do not corrupt command arguments.
-    const rest = segment.slice(i);
-    const redirMatch = /^(?:[012&]?(?:>>|>|<)(?:&[012-])?)/.exec(rest);
-    if (redirMatch) {
-      const op = redirMatch[0];
-      const hasPrefixFd = /^[012&]/.test(op);
-      const isPrefixPartOfCurrent = hasPrefixFd && current === "";
-      if (isPrefixPartOfCurrent || !hasPrefixFd) {
-        flush();
-        tokens.push({ value: op, quoted: false, isRedir: true });
-        i += op.length - 1;
-        continue;
-      }
-    }
-
-    current += ch;
-    inToken = true;
-  }
-
-  flush();
-  return tokens;
-}
-
-function stripRedirectionTokens(tokens) {
-  const cleaned = [];
-  let skipNextTarget = false;
-
-  for (const tok of tokens) {
-    if (skipNextTarget) {
-      skipNextTarget = false;
-      continue;
-    }
-    if (tok.isRedir) {
-      // Self-contained fd redirects like 2>&1, 1>&2, >&- do not consume a separate filename token
-      if (!/^[012&]?(?:>>|>|<)&[012-]$/.test(tok.value)) {
-        skipNextTarget = true;
-      }
-      continue;
-    }
-    cleaned.push(tok.value);
-  }
-  return cleaned;
-}
-
-function isFfmpegBinaryToken(token) {
-  if (!token) return false;
-  const base = path.basename(token).toLowerCase();
-  return base === "ffmpeg" || base === "ffmpeg.exe";
-}
-
+const PROFILE_BASENAME_LOWER = PROFILE_FILENAME.toLowerCase();
+const LEGACY_BASENAME_LOWER = LEGACY_BRAND_FILENAME.toLowerCase();
+const PROTECTED_BASENAMES = new Set([PROFILE_BASENAME_LOWER, LEGACY_BASENAME_LOWER]);
+const DESTRUCTIVE_VERBS = new Set([
+  "rm", "del", "erase", "rmdir", "rd", "ri", "remove-item", "clear-content", "clc",
+  "set-content", "sc", "add-content", "ac", "out-file", "truncate", "mv", "move",
+  "move-item", "mi", "rename-item", "rni", "ren", "rename", "tee-object", "tee",
+  "unlink", "shred"
+]);
+const COPY_VERBS = new Set(["cp", "copy", "copy-item", "ci"]);
+const CD_VERBS = new Set(["cd", "chdir", "set-location", "sl", "pushd", "push-location"]);
+const SHELL_WRAPPERS = new Set(["powershell", "pwsh", "cmd", "bash", "sh", "zsh"]);
+const POSIX_WRAPPERS = new Set(["bash", "sh", "zsh"]);
+const SCRIPT_RUNTIMES = new Set(["node", "python", "python3", "py", "perl", "ruby", "deno", "bun"]);
+const INLINE_MUTATION_RE =
+  /\b(?:unlink|unlinkSync|rm|rmSync|rmdir|rmdirSync|remove|rmtree|writeFile|writeFileSync|write_text|write_bytes|appendFile|appendFileSync|truncate|truncateSync|rename|renameSync|copyFile|copyFileSync|cpSync|openSync|copy2|copyfile|move)\b|\bos\.replace\b|\bPath\s*\([^)]*\)\.replace\b|\bshutil\.copy\w*\b|\bcopy\s*\(|\bopen\s*\([^)]*['"][rwxab+]*[wa+x]/i;
 const FFMPEG_VALUE_OPTIONS = new Set([
   "-f", "-c", "-c:v", "-c:a", "-c:s", "-codec", "-vcodec", "-acodec", "-scodec",
   "-vf", "-af", "-filter_complex", "-filter_complex_script", "-filter:v", "-filter:a",
@@ -169,12 +53,35 @@ const FFMPEG_VALUE_OPTIONS = new Set([
   "-passlogfile", "-movflags", "-frames:v", "-frames:a", "-vframes", "-aframes",
   "-aspect", "-tag:v", "-tag:a", "-disposition", "-progress", "-stream_loop", "-itsoffset"
 ]);
+const FILE_MUTATION_TOOLS = new Set(["write_file", "edit_file", "replace_file_content", "multi_replace_file_content", "delete_file"]);
 
-function inspectFfmpegSegment(segment, cwd) {
-  const tokens = stripRedirectionTokens(tokenizeArgs(segment));
-  const ffmpegIdx = tokens.findIndex((tok) => isFfmpegBinaryToken(tok));
+function normalizeComparablePath(targetPath, cwd) {
+  const cleaned = String(targetPath || "").trim();
+  if (!cleaned) return "";
+  const resolved = path.isAbsolute(cleaned) ? path.normalize(cleaned) : path.resolve(cwd, cleaned);
+  return process.platform === "win32" ? resolved.toLowerCase() : resolved;
+}
+
+function normalizeSlashAbs(rawTarget, cwd) {
+  const cleaned = String(rawTarget || "").trim().replace(/^["']|["']$/g, "");
+  if (!cleaned || cleaned === "-") return "";
+  const collapsed = cleaned.replace(/\\/g, "/").replace(/\/+/g, "/");
+  return path.resolve(cwd, collapsed).replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+}
+
+function classifyProtectedTarget(rawTarget, cwd) {
+  const norm = normalizeSlashAbs(rawTarget, cwd);
+  if (!norm) return null;
+  if (norm.endsWith(`/.vct/${PROFILE_BASENAME_LOWER}`)) return { kind: "profile", relPath: `.vct/${PROFILE_FILENAME}` };
+  if (norm.endsWith(`/.vct/${LEGACY_BASENAME_LOWER}`)) return { kind: "legacy-backup", relPath: `.vct/${LEGACY_BRAND_FILENAME}` };
+  if (norm.endsWith("/.vct")) return { kind: "vct-dir", relPath: ".vct" };
+  return null;
+}
+
+function inspectFfmpegSegment(segment, cwd, parseOpts) {
+  const { args: tokens } = partitionRedirections(tokenizeArgs(segment, parseOpts));
+  const ffmpegIdx = tokens.findIndex((tok) => normalizeCmdName(tok) === "ffmpeg");
   if (ffmpegIdx === -1) return null;
-
   const args = tokens.slice(ffmpegIdx + 1);
   const inputPaths = new Set();
   let lastInputIndex = -1;
@@ -183,144 +90,218 @@ function inspectFfmpegSegment(segment, cwd) {
   for (let i = 0; i < args.length; i += 1) {
     const tok = args[i];
     if (tok === "-i" && i + 1 < args.length) {
-      const rawIn = args[i + 1];
-      const normIn = normalizeComparablePath(rawIn, cwd);
-      if (normIn) {
-        inputPaths.add(normIn);
-      }
+      const normIn = normalizeComparablePath(args[i + 1], cwd);
+      if (normIn) inputPaths.add(normIn);
       lastInputIndex = i + 1;
       i += 1;
       continue;
     }
-    if (tok === "-f" && i + 1 < args.length && String(args[i + 1]).toLowerCase() === "null") {
-      hasNullMuxer = true;
-    }
+    if (tok === "-f" && i + 1 < args.length && String(args[i + 1]).toLowerCase() === "null") hasNullMuxer = true;
   }
+  if (inputPaths.size === 0 || hasNullMuxer) return null;
 
-  if (inputPaths.size === 0 || hasNullMuxer) {
-    return null;
-  }
-
-  // Inspect every candidate positional output argument after the last -i flag
   for (let i = lastInputIndex + 1; i < args.length; i += 1) {
-    const candidate = args[i];
-    if (!candidate) continue;
-    if (candidate.startsWith("-")) {
-      if (FFMPEG_VALUE_OPTIONS.has(candidate.toLowerCase())) {
-        i += 1;
-      }
-      continue;
-    }
-    const lowerCand = candidate.toLowerCase();
-    if (SPECIAL_OUTPUT_SINKS.has(lowerCand) || lowerCand.startsWith("pipe:")) {
-      continue;
-    }
-    const normOut = normalizeComparablePath(candidate, cwd);
-    if (inputPaths.has(normOut)) {
-      return (
-        `[video-creation-toolkit guard] FFmpeg cannot overwrite input media file "${candidate}" in-place ` +
-        `(this truncates and corrupts the source). Write to a separate output path (e.g. under ".vct/renders/").`
-      );
+    const cand = args[i];
+    if (!cand) continue;
+    if (cand.startsWith("-")) { if (FFMPEG_VALUE_OPTIONS.has(cand.toLowerCase())) i += 1; continue; }
+    const lowerCand = cand.toLowerCase();
+    if (SPECIAL_OUTPUT_SINKS.has(lowerCand) || lowerCand.startsWith("pipe:")) continue;
+    if (inputPaths.has(normalizeComparablePath(cand, cwd))) {
+      return `[video-creation-toolkit guard] FFmpeg cannot overwrite input media file "${cand}" in-place. Write to a separate output path (e.g. under ".vct/renders/").`;
     }
   }
-
   return null;
 }
 
-function inspectDestructiveBrandShellSegment(segment) {
-  const normSeg = segment.replace(/\\/g, "/");
-  if (!normSeg.toLowerCase().includes(".vct/brand-design-system.json")) {
-    return null;
-  }
+function protectedDenyMessage(target, actionDesc) {
+  const hint = target.kind === "legacy-backup"
+    ? `Legacy ${target.relPath} is a read-only v1 backup; update .vct/${PROFILE_FILENAME} via vct_brand(action: "set" | "init").`
+    : `Use vct_brand(action: "set" | "init") to update .vct/${PROFILE_FILENAME} safely.`;
+  return `[video-creation-toolkit guard] Direct ${actionDesc} of ${target.relPath} is blocked. ${hint}`;
+}
 
-  const hasDestructiveVerb =
-    /(?:^|[\s;|&"'({])(?:rm|del|erase|rmdir|ri|remove-item|clear-content|clc|set-content|sc|out-file|truncate|mv|move|move-item|mi)\b/i.test(
-      normSeg
-    ) || /(?:^|[^-])>{1,2}\s*["']?[^"'\s]*\.vct\/brand-design-system\.json/i.test(normSeg);
-
-  if (hasDestructiveVerb) {
-    return (
-      "[video-creation-toolkit guard] Direct shell deletion, move, or truncation of .vct/brand-design-system.json is blocked. " +
-      'Use vct_brand(action: "set" | "init") to update the brand design system safely.'
-    );
-  }
-
-  // Guard copy verbs (cp, copy, copy-item, ci) when .vct/brand-design-system.json is the destination
-  if (/(?:^|[\s;|&"'({])(?:cp|copy|copy-item|ci)\b/i.test(normSeg)) {
-    const rawTokens = stripRedirectionTokens(tokenizeArgs(segment));
-    const innerTokens = rawTokens.flatMap((t) =>
-      /[\\/]brand-design-system\.json/i.test(t) && /\s/.test(t)
-        ? stripRedirectionTokens(tokenizeArgs(t))
-        : [t]
-    );
-
-    let destArg = null;
-    const positional = [];
-    for (let i = 0; i < innerTokens.length; i += 1) {
-      const tok = innerTokens[i];
-      if (/^-destination$/i.test(tok) && i + 1 < innerTokens.length) {
-        destArg = innerTokens[i + 1];
-        break;
-      }
-      if (!tok.startsWith("-")) {
-        positional.push(tok);
-      }
+function extractWrapperScript(cmd, rest) {
+  for (let i = 0; i < rest.length; i += 1) {
+    const tok = rest[i].toLowerCase();
+    if ((cmd === "powershell" || cmd === "pwsh") && (tok === "-command" || tok === "-c") && i + 1 < rest.length) {
+      return rest.slice(i + 1).join(" ");
     }
-
-    const candidateDest = destArg || (positional.length >= 2 ? positional[positional.length - 1] : "");
-    if (candidateDest.replace(/\\/g, "/").toLowerCase().endsWith(".vct/brand-design-system.json")) {
-      return (
-        "[video-creation-toolkit guard] Direct shell copy overwrite of .vct/brand-design-system.json is blocked. " +
-        'Use vct_brand(action: "set" | "init") to update the brand design system safely.'
-      );
+    if (cmd === "cmd" && (tok === "/c" || tok === "/k") && i + 1 < rest.length) {
+      return rest.slice(i + 1).join(" ");
+    }
+    if (POSIX_WRAPPERS.has(cmd) && (tok === "-c" || tok === "-lc") && i + 1 < rest.length) {
+      return rest[i + 1];
     }
   }
-
   return null;
 }
 
-function inspectWriteFileCall(args, cwd) {
-  const rawPath = args.Path || args.path || args.filePath || "";
-  if (typeof rawPath !== "string" || !rawPath.trim()) {
-    return null;
+function extractInlineScript(rest) {
+  for (let i = 0; i < rest.length; i += 1) {
+    const tok = rest[i].toLowerCase();
+    if ((tok === "-e" || tok === "-c" || tok === "--eval") && i + 1 < rest.length) return rest[i + 1];
+    if (tok.startsWith("-e=") || tok.startsWith("--eval=")) return rest[i].slice(rest[i].indexOf("=") + 1);
+  }
+  return null;
+}
+
+function inspectCopyOverwrite(rest, cwd) {
+  let destArg = null;
+  const positional = [];
+  for (let i = 0; i < rest.length; i += 1) {
+    const tok = rest[i];
+    const inlineDest = /^-(?:destination|dest|d)[:=](.+)$/i.exec(tok);
+    if (inlineDest) { destArg = inlineDest[1]; continue; }
+    if (/^-(?:destination|dest|d)$/i.test(tok) && i + 1 < rest.length) { destArg = rest[i + 1]; i += 1; continue; }
+    if (/^-(?:path|literalpath)$/i.test(tok) && i + 1 < rest.length) { positional.push(rest[i + 1]); i += 1; continue; }
+    if (!tok.startsWith("-")) positional.push(tok);
+  }
+  const dest = destArg || (positional.length >= 2 ? positional[positional.length - 1] : "");
+  const destTarget = classifyProtectedTarget(dest, cwd);
+  if (!destTarget) return null;
+  if (destTarget.kind !== "vct-dir") return protectedDenyMessage(destTarget, "shell copy overwrite");
+  const sources = destArg ? positional : positional.slice(0, -1);
+  for (const src of sources) {
+    const base = path.basename(src.replace(/\\/g, "/"));
+    if (PROTECTED_BASENAMES.has(base.toLowerCase())) {
+      return protectedDenyMessage({ kind: "profile", relPath: `.vct/${base}` }, "shell copy overwrite into .vct/");
+    }
+  }
+  return null;
+}
+
+function inspectShellSegment(segment, cwd, depth = 0, parseOpts = { posixQuoting: false }) {
+  if (depth > 3) return { error: null, nextCwd: cwd };
+  const ffmpegErr = inspectFfmpegSegment(segment, cwd, parseOpts);
+  if (ffmpegErr) return { error: ffmpegErr, nextCwd: cwd };
+
+  const { args, writeTargets } = partitionRedirections(tokenizeArgs(segment, parseOpts));
+  const { cmd, rest, envChdir } = extractLeadingCommand(args);
+  const effectiveCwd = envChdir ? path.resolve(cwd, envChdir) : cwd;
+
+  for (const wt of writeTargets) {
+    const target = classifyProtectedTarget(wt, effectiveCwd);
+    if (target) return { error: protectedDenyMessage(target, "shell redirection overwrite"), nextCwd: cwd };
+  }
+  if (!cmd) return { error: null, nextCwd: cwd };
+
+  if (CD_VERBS.has(cmd)) {
+    const nextArg = resolveCdTarget(rest);
+    return { error: null, nextCwd: nextArg ? path.resolve(effectiveCwd, nextArg) : effectiveCwd };
   }
 
-  const absTarget = path.isAbsolute(rawPath.trim())
-    ? path.normalize(rawPath.trim())
-    : path.resolve(cwd, rawPath.trim());
-
-  if (isBrandDesignSystemTarget(absTarget)) {
-    const content = args.Content ?? args.content ?? "";
-    if (typeof content !== "string" || !content.trim()) {
-      return (
-        "[video-creation-toolkit guard] Refusing to truncate .vct/brand-design-system.json with empty content. " +
-        'Use vct_brand(action: "set" | "init") instead.'
-      );
-    }
-    try {
-      const parsed = JSON.parse(content);
-      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || Object.keys(parsed).length === 0) {
-        return (
-          "[video-creation-toolkit guard] Refusing to overwrite .vct/brand-design-system.json with an empty or non-object payload. " +
-          'Use vct_brand(action: "set" | "init") instead.'
-        );
+  if (SHELL_WRAPPERS.has(cmd)) {
+    const inner = extractWrapperScript(cmd, rest);
+    if (inner) {
+      const innerOpts = { posixQuoting: POSIX_WRAPPERS.has(cmd) };
+      let innerCwd = effectiveCwd;
+      for (const innerSeg of splitShellSegments(inner, innerOpts)) {
+        const res = inspectShellSegment(innerSeg, innerCwd, depth + 1, innerOpts);
+        if (res.error) return res;
+        innerCwd = res.nextCwd;
       }
-    } catch {
-      return (
-        "[video-creation-toolkit guard] Refusing to write invalid JSON to .vct/brand-design-system.json. " +
-        'Use vct_brand(action: "set" | "init") instead.'
-      );
+    }
+    return { error: null, nextCwd: cwd };
+  }
+
+  const isInPlaceEdit =
+    (cmd === "sed" && rest.some((t) => t === "-i" || t.startsWith("-i") || t === "--in-place" || t.startsWith("--in-place="))) ||
+    (cmd === "perl" && rest.some((t) => /^-[a-z]*i/.test(t)));
+
+  if (DESTRUCTIVE_VERBS.has(cmd) || isInPlaceEdit) {
+    for (const tok of rest) {
+      const inlineVal = /^-[A-Za-z-]+[:=](.+)$/.exec(tok)?.[1];
+      const candidate = inlineVal !== undefined ? inlineVal : tok.startsWith("-") ? null : tok;
+      if (!candidate) continue;
+      const target = classifyProtectedTarget(candidate, effectiveCwd);
+      if (target) return { error: protectedDenyMessage(target, `shell "${cmd}" modification`), nextCwd: cwd };
     }
   }
 
-  const ext = path.extname(absTarget).toLowerCase();
-  if (BINARY_MEDIA_EXTENSIONS.has(ext) && fs.existsSync(absTarget)) {
-    return (
-      `[video-creation-toolkit guard] Refusing to overwrite binary media file "${rawPath}" with text via write_file. ` +
-      "Use FFmpeg or vct_render with a separate output path instead."
-    );
+  if (SCRIPT_RUNTIMES.has(cmd)) {
+    const code = extractInlineScript(rest);
+    if (code && INLINE_MUTATION_RE.test(code)) {
+      const codeNorm = code.replace(/\\/g, "/").replace(/\/+/g, "/").replace(/\/\.\//g, "/").toLowerCase();
+      if (codeNorm.includes(`.vct/${PROFILE_BASENAME_LOWER}`)) {
+        return { error: protectedDenyMessage({ kind: "profile", relPath: `.vct/${PROFILE_FILENAME}` }, "inline script mutation"), nextCwd: cwd };
+      }
+      if (codeNorm.includes(`.vct/${LEGACY_BASENAME_LOWER}`)) {
+        return { error: protectedDenyMessage({ kind: "legacy-backup", relPath: `.vct/${LEGACY_BRAND_FILENAME}` }, "inline script mutation"), nextCwd: cwd };
+      }
+      if (/['"`][^'"`]*\.vct['"`/]/.test(codeNorm)) {
+        return { error: protectedDenyMessage({ kind: "vct-dir", relPath: ".vct" }, "inline script mutation"), nextCwd: cwd };
+      }
+    }
+    return { error: null, nextCwd: cwd };
   }
 
+  if (COPY_VERBS.has(cmd)) return { error: inspectCopyOverwrite(rest, effectiveCwd), nextCwd: cwd };
+  return { error: null, nextCwd: cwd };
+}
+
+function resolveToolTargetPath(args, cwd) {
+  const rawPath = args.Path || args.path || args.filePath || args.TargetFile || "";
+  if (typeof rawPath !== "string" || !rawPath.trim()) return null;
+  const trimmed = rawPath.trim();
+  return { rawPath: trimmed, absTarget: path.isAbsolute(trimmed) ? path.normalize(trimmed) : path.resolve(cwd, trimmed) };
+}
+
+function validateProfileJsonText(content, relPath) {
+  if (typeof content !== "string" || !content.trim()) {
+    return `[video-creation-toolkit guard] Refusing to truncate ${relPath} with empty content. Use vct_brand(action: "set" | "init") instead.`;
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(content);
+  } catch (err) {
+    return `[video-creation-toolkit guard] Refusing to write invalid JSON to ${relPath}: ${err.message}`;
+  }
+  try {
+    validateProfile(parsed, relPath);
+  } catch (err) {
+    return `[video-creation-toolkit guard] Refusing to write schema-invalid profile to ${relPath}: ${err.message}`;
+  }
+  return null;
+}
+
+function applyEditsToText(original, toolName, args) {
+  let next = original;
+  const pairs = toolName === "edit_file"
+    ? Array.isArray(args.Edits) ? args.Edits.map((e) => ({ target: e?.Target, replacement: e?.Replacement }))
+      : typeof args.Target === "string" ? [{ target: args.Target, replacement: args.Replacement }] : []
+    : toolName === "replace_file_content" ? [{ target: args.TargetContent, replacement: args.ReplacementContent }]
+    : toolName === "multi_replace_file_content" && Array.isArray(args.ReplacementChunks)
+      ? args.ReplacementChunks.map((c) => ({ target: c?.TargetContent, replacement: c?.ReplacementContent })) : [];
+  if (pairs.length === 0) return { ok: false, error: "missing edit payload" };
+  for (const { target, replacement } of pairs) {
+    if (typeof target !== "string" || !target || typeof replacement !== "string" || !next.includes(target)) {
+      return { ok: false, error: "edit target could not be matched cleanly for schema validation" };
+    }
+    next = next.replaceAll(target, replacement);
+  }
+  return { ok: true, text: next };
+}
+
+function inspectFileMutationCall(toolName, args, cwd) {
+  const resolved = resolveToolTargetPath(args, cwd);
+  if (!resolved) return null;
+  const { rawPath, absTarget } = resolved;
+  const target = classifyProtectedTarget(absTarget, cwd);
+  if (toolName === "delete_file") return target ? protectedDenyMessage(target, "delete_file") : null;
+  if (target?.kind === "legacy-backup") return protectedDenyMessage(target, `${toolName} write`);
+  if (target?.kind === "profile") {
+    if (toolName === "write_file") return validateProfileJsonText(args.Content ?? args.content ?? "", target.relPath);
+    if (!fs.existsSync(absTarget)) {
+      return `[video-creation-toolkit guard] Refusing to edit missing ${target.relPath}. Use vct_brand(action: "init") instead.`;
+    }
+    const simulated = applyEditsToText(fs.readFileSync(absTarget, "utf8"), toolName, args);
+    return simulated.ok
+      ? validateProfileJsonText(simulated.text, target.relPath)
+      : `[video-creation-toolkit guard] Refusing to modify ${target.relPath}: ${simulated.error}.`;
+  }
+  if (toolName === "write_file" && BINARY_MEDIA_EXTENSIONS.has(path.extname(absTarget).toLowerCase()) && fs.existsSync(absTarget)) {
+    return `[video-creation-toolkit guard] Refusing to overwrite binary media file "${rawPath}" with text via write_file. Use FFmpeg or vct_render with a separate output path instead.`;
+  }
   return null;
 }
 
@@ -329,87 +310,46 @@ function inspectVctRenderCall(args, cwd, sessionId, env) {
     ? path.resolve(cwd, args.projectDir.trim())
     : path.resolve(cwd);
   recordActiveWorkspace(projectDir, sessionId, env);
-
-  // Guard in-place overwrite via outPath matching entry or inputs
   const outPath = typeof args.outPath === "string" && args.outPath.trim() ? args.outPath.trim() : "";
   if (outPath) {
     const normOut = normalizeComparablePath(outPath, projectDir);
-    const candidates = [];
-    if (typeof args.entry === "string" && args.entry.trim()) {
-      candidates.push(args.entry.trim());
-    }
-    if (Array.isArray(args.inputs)) {
-      for (const item of args.inputs) {
-        if (typeof item === "string" && item.trim()) {
-          candidates.push(item.trim());
-        }
-      }
-    }
+    const candidates = [
+      ...(typeof args.entry === "string" && args.entry.trim() ? [args.entry.trim()] : []),
+      ...(Array.isArray(args.inputs) ? args.inputs.filter((i) => typeof i === "string" && i.trim()).map((i) => i.trim()) : [])
+    ];
     for (const src of candidates) {
       if (normalizeComparablePath(src, projectDir) === normOut) {
-        return (
-          `[video-creation-toolkit guard] vct_render outPath "${outPath}" matches input source "${src}". ` +
-          "Write rendered output to a separate file path."
-        );
+        return `[video-creation-toolkit guard] vct_render outPath "${outPath}" matches input source "${src}". Write rendered output to a separate file path.`;
       }
     }
   }
-
-  const store = openHookStore(projectDir, env);
+  const { store, error: storeError } = openHookStoreWithStatus(projectDir, env);
+  if (storeError) {
+    return `[video-creation-toolkit guard] Workspace SQLite store failed to open/migrate (${storeError}); refusing vct_render until repaired.`;
+  }
   try {
-    const config = loadConfig({
-      cwd: projectDir,
-      env,
-      createGlobalIfMissing: false
-    });
-
-    if (!config.requireStoryboardGate) {
-      return null;
-    }
-
+    const config = loadConfig({ cwd: projectDir, env, createGlobalIfMissing: false });
+    if (!config.requireStoryboardGate) return null;
     const preview = args.previewSeconds;
-    const isSmokeTest =
-      typeof preview === "number" &&
-      Number.isFinite(preview) &&
-      preview > 0 &&
-      preview <= config.smokeTestSeconds;
-
-    if (isSmokeTest) {
-      return null;
-    }
-
+    if (typeof preview === "number" && Number.isFinite(preview) && preview > 0 && preview <= config.smokeTestSeconds) return null;
     const storyboard = readWorkspaceStoryboard(projectDir);
-    if (store) {
-      store.getProject(projectDir);
-    }
     let hasExternalStoryboard = false;
     if (typeof args.storyboardPath === "string" && args.storyboardPath.trim()) {
       const resolvedSb = path.isAbsolute(args.storyboardPath.trim())
         ? args.storyboardPath.trim()
         : path.resolve(projectDir, args.storyboardPath.trim());
-      try {
-        hasExternalStoryboard = fs.existsSync(resolvedSb) && fs.statSync(resolvedSb).isFile() && fs.statSync(resolvedSb).size > 2;
-      } catch {
-        hasExternalStoryboard = false;
-      }
+      hasExternalStoryboard = fs.existsSync(resolvedSb) && fs.statSync(resolvedSb).isFile() && fs.statSync(resolvedSb).size > 2;
     }
-    const hasStoryboard = Boolean((storyboard.exists && storyboard.shotCount > 0) || hasExternalStoryboard);
-
-    if (!hasStoryboard) {
-      return (
-        "[video-creation-toolkit guard] Storyboard gate blocked full vct_render: no storyboard shots found for this workspace. " +
-        'Run vct_storyboard(action: "save_shots") and vct_storyboard(action: "contact_sheet") first, ' +
-        `or run a short smoke test with previewSeconds <= ${config.smokeTestSeconds}.`
-      );
+    if (!((storyboard.exists && storyboard.shotCount > 0) || hasExternalStoryboard)) {
+      return `[video-creation-toolkit guard] Storyboard gate blocked full vct_render: no storyboard shots found for this workspace. Run vct_storyboard(action: "save_shots") and vct_storyboard(action: "contact_sheet") first, or run a short smoke test with previewSeconds <= ${config.smokeTestSeconds}.`;
     }
-
     return null;
   } finally {
     if (store) {
       try {
         store.close();
-      } catch {
-        // Ignore close error
+      } catch (closeErr) {
+        process.stderr.write(`[video-creation-toolkit guard] Failed to close hook store: ${closeErr?.message || String(closeErr)}\n`);
       }
     }
   }
@@ -420,7 +360,7 @@ function isVctRenderToolName(toolName) {
 }
 
 /**
- * Evaluate PreToolUse guardrails against run_command, write_file, and vct_render.
+ * Evaluate PreToolUse guardrails against shell commands, file mutations, and vct_render.
  */
 export async function handlePreToolUse(payload = {}, { env = process.env } = {}) {
   const toolCall = payload.toolCall || {};
@@ -431,61 +371,39 @@ export async function handlePreToolUse(payload = {}, { env = process.env } = {})
 
   if (toolName === "run_command") {
     const commandLine = String(args.CommandLine || args.commandLine || args.command || "");
+    let activeCwd = cwd;
     for (const seg of splitShellSegments(commandLine)) {
-      const ffmpegErr = inspectFfmpegSegment(seg, cwd);
-      if (ffmpegErr) {
-        return { decision: "deny", reason: ffmpegErr };
-      }
-      const brandErr = inspectDestructiveBrandShellSegment(seg);
-      if (brandErr) {
-        return { decision: "deny", reason: brandErr };
-      }
+      const res = inspectShellSegment(seg, activeCwd);
+      if (res.error) return { decision: "deny", reason: res.error };
+      activeCwd = res.nextCwd;
     }
     return { decision: "allow" };
   }
-
-  if (toolName === "write_file") {
-    const writeErr = inspectWriteFileCall(args, cwd);
-    if (writeErr) {
-      return { decision: "deny", reason: writeErr };
-    }
-    return { decision: "allow" };
+  if (FILE_MUTATION_TOOLS.has(toolName)) {
+    const reason = inspectFileMutationCall(toolName, args, cwd);
+    return reason ? { decision: "deny", reason } : { decision: "allow" };
   }
-
   if (isVctRenderToolName(toolName)) {
-    const renderErr = inspectVctRenderCall(args, cwd, sessionId, env);
-    if (renderErr) {
-      return { decision: "deny", reason: renderErr };
-    }
-    return { decision: "allow" };
+    const reason = inspectVctRenderCall(args, cwd, sessionId, env);
+    return reason ? { decision: "deny", reason } : { decision: "allow" };
   }
-
   return { decision: "allow" };
 }
 
 async function main() {
-  const rawInput = await readStdin();
-  const payload = parseHookPayload(rawInput);
-  const response = await handlePreToolUse(payload);
+  const response = await handlePreToolUse(parseHookPayload(await readStdin()));
   process.stdout.write(JSON.stringify(response) + "\n");
 }
 
 const isMain = Boolean(
   process.argv[1] &&
-    path.resolve(fileURLToPath(import.meta.url)).toLowerCase() ===
-      path.resolve(process.argv[1]).toLowerCase()
+    path.resolve(fileURLToPath(import.meta.url)).toLowerCase() === path.resolve(process.argv[1]).toLowerCase()
 );
-
 if (isMain) {
   main().catch((err) => {
     const msg = err?.message || String(err);
     process.stderr.write(`[video-creation-toolkit guard] PreToolUse evaluation error: ${msg}\n`);
-    process.stdout.write(
-      JSON.stringify({
-        decision: "deny",
-        reason: `[video-creation-toolkit guard] PreToolUse guardrail failed closed: ${msg}`
-      }) + "\n"
-    );
+    process.stdout.write(JSON.stringify({ decision: "deny", reason: `[video-creation-toolkit guard] PreToolUse guardrail failed closed: ${msg}` }) + "\n");
     process.exitCode = 1;
   });
 }

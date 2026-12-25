@@ -1,0 +1,30 @@
+{
+  "id": "print-paper-essay",
+  "name": "Print Paper Editorial Essay",
+  "description": "Archival print-stock layout grammar with crisp hairline rules, generous open margins, and restrained editorial underline accents.",
+  "sourceFamily": "vct-craft",
+  "engine": "hyperframes",
+  "compatibleEngines": ["hyperframes"],
+  "runtime": "gsap-dom",
+  "runtimeRequirements": [],
+  "motionGrammar": {
+    "easing": "outCubic",
+    "enterEase": "outCubic",
+    "exitEase": "inCubic",
+    "staggerMs": 70,
+    "banLinear": true,
+    "cadence": "measured-print-essay",
+    "transitions": ["rule-wipe", "page-shift", "cut"],
+    "textures": ["fine-paper-grain", "hairline-rules"],
+    "cameraStyle": "Locked editorial page grid with crisp horizontal rule reveals",
+    "lighting": "Natural print-stock feel with subtle paper grain and sharp ink contrast",
+    "postFx": ["fine-paper-grain", "hairline-rules", "ink-underline"]
+  },
+  "aestheticTags": ["print", "paper", "editorial", "essay", "explainer", "documentary", "clean"],
+  "compatibleShots": ["quote-card", "word-screen", "kinetic-chart", "lower-third", "split-versus"],
+  "registryHints": ["editorial-rule", "margin-note", "footnote-bar", "paper-texture"],
+  "promptHints": [
+    "Use generous whitespace (at least 30% open canvas) and crisp 1px rules instead of heavy drop-shadowed cards.",
+    "Limit contrast accents to primary ink plus one theme accent role per beat."
+  ]
+}

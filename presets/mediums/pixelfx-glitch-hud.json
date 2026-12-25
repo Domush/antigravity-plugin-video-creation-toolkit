@@ -1,0 +1,30 @@
+{
+  "id": "pixelfx-glitch-hud",
+  "name": "PixelFX Glitch & RGB Split",
+  "description": "Procedural RGB channel separation, block-slice tears, and pixel-dissolve transition bursts.",
+  "sourceFamily": "pixelfx",
+  "engine": "hyperframes",
+  "compatibleEngines": ["hyperframes", "ffmpeg"],
+  "runtime": "pixelfx",
+  "runtimeRequirements": ["canvas-2d"],
+  "motionGrammar": {
+    "easing": "outExpo",
+    "enterEase": "outExpo",
+    "exitEase": "steps(4, end)",
+    "staggerMs": 40,
+    "banLinear": true,
+    "cadence": "percussive-glitch-burst",
+    "transitions": ["block-slice-glitch", "rgb-split-cut", "pixel-dissolve"],
+    "textures": ["rgb-chromatic-split", "block-slice-glitch"],
+    "cameraStyle": "Snap micro-jitter during 4-frame transition windows",
+    "lighting": "High-contrast luminous edge accents during brief transition spikes",
+    "postFx": ["rgb-chromatic-split", "block-slice-glitch", "pixel-dissolve"]
+  },
+  "aestheticTags": ["pixel", "pixelfx", "glitch", "cyber", "vfx", "transition"],
+  "compatibleShots": ["beat-montage", "annotated-terminal", "word-screen", "particle-reveal"],
+  "registryHints": ["glitch-transition", "rgb-split-wipe", "pixel-dissolve"],
+  "promptHints": [
+    "Restrict glitch bursts to 120-220ms scene transitions only; never leave RGB split active on readable text or data cards.",
+    "Snap glitch peaks to librosa onset markers."
+  ]
+}

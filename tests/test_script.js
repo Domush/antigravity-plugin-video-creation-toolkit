@@ -1,12 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
-import { VctStore } from "../lib/store.js";
 import { normalizeWorktree } from "../lib/store-schema.js";
-import { createTools } from "../lib/tools.js";
 import { analyzeScript } from "../lib/research.js";
+import { createScriptEnv } from "./helpers/group-b-helpers.js";
 import {
   DEFAULT_TARGET_AUDIENCE,
   TARGET_AUDIENCES,
@@ -21,112 +19,101 @@ import {
   scriptToStoryboardShots
 } from "../lib/script.js";
 
-function createScriptEnv(prefix = "vct-script-") {
-  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-  const worktree = path.join(tmpRoot, "project");
-  const dbPath = path.join(tmpRoot, "vct.db");
-  const globalDbPath = path.join(tmpRoot, "global.db");
-  const env = {
-    VCT_GLOBAL_DB_PATH: globalDbPath,
-    VCT_CONFIG_PATH: path.join(tmpRoot, "vct.json"),
-    VCT_ACTIVE_WORKSPACE_FILE: path.join(tmpRoot, "active-workspace.json")
-  };
-  fs.mkdirSync(worktree, { recursive: true });
-  const store = new VctStore({ dbPath, globalDbPath, env, cwd: worktree });
-  const tools = createTools({ store, getCwd: () => worktree, getSessionId: () => "script-test-session", env });
-  return {
-    tmpRoot,
-    worktree,
-    store,
-    tools,
-    cleanup() {
-      store.close();
-      fs.rmSync(tmpRoot, { recursive: true, force: true });
-    }
-  };
-}
-
-test("vct_brand - sets script and voiceover sections, persists BRAND.md, and rejects invalid bounds", async () => {
+test("vct_brand - sets v2 editorial script/voiceover and format targetLufs, persists profile.json & BRAND.md, and rejects invalid bounds", async () => {
   const ctx = createScriptEnv("vct-brand-script-");
   try {
     const initRes = await ctx.tools.vct_brand({
       action: "init",
-      templateId: "creator",
+      bundle: "creator",
       config: {
-        script: { targetWpm: 165, detailLevel: "deep-dive", forbiddenPhrases: ["synergy", "magic bullet"] },
-        voiceover: {
-          quantization: "bf16",
-          backend: "vulkan",
-          speed: 1.15,
-          pauseBetweenSegmentsMs: 350,
-          targetLufs: -14,
-          autoTranscribe: true,
-          referenceAudio: "voice/ref.wav",
-          referenceText: "Sample reference transcript."
+        format: { targetLufs: -14 },
+        editorial: {
+          script: { targetWpm: 165, detailLevel: "deep-dive", forbiddenPhrases: ["synergy", "magic bullet"] },
+          voiceover: {
+            quantization: "bf16",
+            backend: "vulkan",
+            speed: 1.15,
+            pauseBetweenSegmentsMs: 350,
+            autoTranscribe: true,
+            referenceAudio: "voice/ref.wav",
+            referenceText: "Sample reference transcript."
+          }
         }
       }
     });
 
     assert.equal(initRes.action, "init");
-    assert.equal(initRes.brand.script.targetWpm, 165);
-    assert.equal(initRes.brand.script.detailLevel, "deep-dive");
-    assert.deepEqual(initRes.brand.script.forbiddenPhrases, ["synergy", "magic bullet"]);
-    assert.equal(initRes.brand.voiceover.quantization, "bf16");
-    assert.equal(initRes.brand.voiceover.backend, "vulkan");
-    assert.equal(initRes.brand.voiceover.speed, 1.15);
-    assert.equal(initRes.brand.voiceover.pauseBetweenSegmentsMs, 350);
-    assert.equal(initRes.brand.voiceover.targetLufs, -14);
-    assert.equal(initRes.brand.voiceover.referenceAudio, "voice/ref.wav");
-    assert.equal(initRes.brand.voiceover.referenceText, "Sample reference transcript.");
+    assert.equal(initRes.profile.schemaVersion, 2);
+    assert.equal(initRes.profile.format.targetLufs, -14);
+    assert.equal(initRes.profile.editorial.script.targetWpm, 165);
+    assert.equal(initRes.profile.editorial.script.detailLevel, "deep-dive");
+    assert.deepEqual(initRes.profile.editorial.script.forbiddenPhrases, ["synergy", "magic bullet"]);
+    assert.equal(initRes.profile.editorial.voiceover.quantization, "bf16");
+    assert.equal(initRes.profile.editorial.voiceover.backend, "vulkan");
+    assert.equal(initRes.profile.editorial.voiceover.speed, 1.15);
+    assert.equal(initRes.profile.editorial.voiceover.pauseBetweenSegmentsMs, 350);
+    assert.equal(initRes.profile.editorial.voiceover.referenceAudio, "voice/ref.wav");
+    assert.equal(initRes.profile.editorial.voiceover.referenceText, "Sample reference transcript.");
+
+    const profileJson = JSON.parse(fs.readFileSync(path.join(ctx.worktree, ".vct", "profile.json"), "utf8"));
+    assert.equal(profileJson.schemaVersion, 2);
+    assert.equal(profileJson.format.targetLufs, -14);
+    assert.equal(profileJson.editorial.script.targetWpm, 165);
 
     const brandMd = fs.readFileSync(path.join(ctx.worktree, ".vct", "BRAND.md"), "utf8");
-    assert.match(brandMd, /## Script/);
-    assert.match(brandMd, /- \*\*script\.targetWpm:\*\* 165/);
-    assert.match(brandMd, /- \*\*script\.forbiddenPhrases:\*\* synergy, magic bullet/);
-    assert.match(brandMd, /## Voiceover/);
-    assert.match(brandMd, /- \*\*voiceover\.speed:\*\* 1\.15/);
-    assert.match(brandMd, /- \*\*voiceover\.targetLufs:\*\* -14/);
+    assert.match(brandMd, /## 1\. Format/);
+    assert.match(brandMd, /- \*\*Target Loudness:\*\* -14 LUFS/);
+    assert.match(brandMd, /## 4\. Voice & Editorial/);
+    assert.match(brandMd, /165 WPM/);
+    assert.match(brandMd, /speed 1\.15/);
 
     const setRes = await ctx.tools.vct_brand({
       action: "set",
-      config: { script: { targetWpm: 180 }, voiceover: { speed: 2.0, targetLufs: 0 } }
+      config: {
+        format: { targetLufs: 0 },
+        editorial: {
+          script: { targetWpm: 180 },
+          voiceover: { speed: 2.0 }
+        }
+      }
     });
-    assert.equal(setRes.brand.script.targetWpm, 180);
-    assert.equal(setRes.brand.script.detailLevel, "deep-dive");
-    assert.equal(setRes.brand.voiceover.speed, 2.0);
-    assert.equal(setRes.brand.voiceover.targetLufs, 0);
+    assert.equal(setRes.profile.editorial.script.targetWpm, 180);
+    assert.equal(setRes.profile.editorial.script.detailLevel, "deep-dive");
+    assert.equal(setRes.profile.editorial.voiceover.speed, 2.0);
+    assert.equal(setRes.profile.format.targetLufs, 0);
 
     const invalidCases = [
-      [{ voiceover: { referenceAudio: "only-audio.wav", referenceText: null } }, /referenceText is required/],
-      [{ voiceover: { referenceAudio: null, referenceText: "only text" } }, /referenceAudio is required/],
-      [{ script: { targetWpm: 59 } }, /targetWpm must be a finite number between 60 and 300/],
-      [{ script: { targetWpm: 301 } }, /targetWpm must be a finite number between 60 and 300/],
-      [{ voiceover: { speed: 0.49 } }, /speed must be a finite number between 0\.5 and 2\.0/],
-      [{ voiceover: { speed: 2.01 } }, /speed must be a finite number between 0\.5 and 2\.0/],
-      [{ voiceover: { targetLufs: -60.1 } }, /targetLufs must be a finite number between -60 and 0/],
-      [{ voiceover: { targetLufs: 0.1 } }, /targetLufs must be a finite number between -60 and 0/],
-      [{ script: { detailLevel: "ultra" } }, /detailLevel must be one of/],
-      [{ voiceover: { pauseBetweenSegmentsMs: -1 } }, /pauseBetweenSegmentsMs must be an integer between 0 and 10000/],
-      [{ voiceover: { quantization: "fp32" } }, /quantization must be one of: auto, q8_0, bf16/],
-      [{ voiceover: { backend: "cuda" } }, /backend must be one of: auto, vulkan, cpu, metal/]
+      [{ editorial: { voiceover: { targetLufs: -14 } } }, /targetLufs belongs to axis "format"/],
+      [{ editorial: { script: { targetWpm: 59 } } }, /script\.targetWpm/],
+      [{ editorial: { script: { targetWpm: 321 } } }, /script\.targetWpm/],
+      [{ editorial: { voiceover: { speed: 0.49 } } }, /voiceover\.speed/],
+      [{ editorial: { voiceover: { speed: 2.01 } } }, /voiceover\.speed/],
+      [{ format: { targetLufs: -70.1 } }, /targetLufs/],
+      [{ format: { targetLufs: 0.1 } }, /targetLufs/],
+      [{ editorial: { voiceover: { pauseBetweenSegmentsMs: -1 } } }, /pauseBetweenSegmentsMs/],
+      [{ editorial: { voiceover: { pauseBetweenSegmentsMs: 5001 } } }, /pauseBetweenSegmentsMs/],
+      [{ editorial: { voiceover: { quantization: "fp32" } } }, /voiceover\.quantization/],
+      [{ editorial: { voiceover: { backend: "cuda" } } }, /voiceover\.backend/]
     ];
     for (const [config, pattern] of invalidCases) {
-      await assert.rejects(() => ctx.tools.vct_brand({ action: "set", config }), { name: "TypeError", message: pattern });
+      await assert.rejects(() => ctx.tools.vct_brand({ action: "set", config }), { name: "ProfileValidationError", message: pattern });
     }
   } finally {
     ctx.cleanup();
   }
 });
 
-test("vct_script get - returns null script with brand instructions and filtered learned rules", async () => {
+test("vct_script get - returns null script with v2 editorial instructions and filtered learned rules", async () => {
   const ctx = createScriptEnv("vct-script-get-");
   try {
     await ctx.tools.vct_brand({
       action: "init",
-      templateId: "creator",
+      bundle: "creator",
       config: {
-        script: { targetWpm: 145, detailLevel: "concise", forbiddenPhrases: ["buzzword"] },
-        voiceover: { quantization: "q8_0", backend: "cpu", speed: 1.05 }
+        editorial: {
+          script: { targetWpm: 145, detailLevel: "concise", forbiddenPhrases: ["buzzword"] },
+          voiceover: { quantization: "q8_0", backend: "cpu", speed: 1.05 }
+        }
       }
     });
     await ctx.tools.vct_learn({ action: "add", scope: "project", category: "script", rule: "Open directly with a concrete metric." });
@@ -138,10 +125,10 @@ test("vct_script get - returns null script with brand instructions and filtered 
     assert.equal(res.source, null);
     assert.equal(res.script, null);
     assert.equal(res.updatedAt, null);
-    assert.equal(res.brandScript.targetWpm, 145);
-    assert.deepEqual(res.brandScript.forbiddenPhrases, ["buzzword"]);
-    assert.equal(res.brandVoiceover.quantization, "q8_0");
-    assert.equal(res.brandVoiceover.backend, "cpu");
+    assert.equal(res.editorialScript.targetWpm, 145);
+    assert.deepEqual(res.editorialScript.forbiddenPhrases, ["buzzword"]);
+    assert.equal(res.editorialVoiceover.quantization, "q8_0");
+    assert.equal(res.editorialVoiceover.backend, "cpu");
     assert.equal(res.learnedRules.length, 2);
     assert.equal(res.scriptRules.length, 1);
     assert.equal(res.scriptRules[0].category, "script");
@@ -156,10 +143,12 @@ test("vct_script save - validates segments, computes WPM timing, flags forbidden
   try {
     await ctx.tools.vct_brand({
       action: "init",
-      templateId: "creator",
+      bundle: "creator",
       config: {
-        script: { targetWpm: 120, forbiddenPhrases: ["magic bullet", "C++ hack?"] },
-        voiceover: { pauseBetweenSegmentsMs: 500 }
+        editorial: {
+          script: { targetWpm: 120, forbiddenPhrases: ["magic bullet", "C++ hack?"] },
+          voiceover: { pauseBetweenSegmentsMs: 500 }
+        }
       }
     });
 
@@ -212,7 +201,7 @@ test("vct_script save - validates segments, computes WPM timing, flags forbidden
     assert.deepEqual(seg2.pronunciationHints, { "C++": "see plus plus" });
 
     assert.deepEqual(saved.analysis.forbiddenPhrasesFound, ["magic bullet", "c++ hack?"]);
-    assert.equal(saved.analysis.warnings.some((w) => w.includes("brand forbidden phrase(s): magic bullet, c++ hack?")), true);
+    assert.equal(saved.analysis.warnings.some((w) => w.includes("profile forbidden phrase(s): magic bullet, c++ hack?")), true);
 
     const diskJson = JSON.parse(fs.readFileSync(path.join(ctx.worktree, ".vct", "script.json"), "utf8"));
     assert.equal(diskJson.totalDurationSec, 9);
@@ -453,7 +442,7 @@ test("targetAudience normalization, custom audiences, multilingual timing, and g
   const ctx = createScriptEnv("vct-script-audience-");
   return (async () => {
     try {
-      await ctx.tools.vct_brand({ action: "init", templateId: "creator", targetAudience: "general-public", language: "en" });
+      await ctx.tools.vct_brand({ action: "init", bundle: "creator", targetAudience: "general-public", language: "en" });
       const gotBefore = await ctx.tools.vct_script({ action: "get" });
       assert.equal(gotBefore.targetAudience, "general-public");
       assert.equal(gotBefore.language, "en");
@@ -469,8 +458,8 @@ test("targetAudience normalization, custom audiences, multilingual timing, and g
 
       await ctx.tools.vct_brand({ action: "set", targetAudience: "High School Students", language: "es" });
       const brandAfter = await ctx.tools.vct_brand({ action: "get" });
-      assert.equal(brandAfter.brand.script.targetAudience, "High School Students");
-      assert.equal(brandAfter.brand.script.language, "es");
+      assert.equal(brandAfter.profile.editorial.script.targetAudience, "High School Students");
+      assert.equal(brandAfter.profile.editorial.script.language, "es");
       assert.throws(() => normalizeTargetAudience(123), TypeError);
 
       // Placeholder text detection works across languages

@@ -1,0 +1,30 @@
+{
+  "id": "p5-brush-watercolor",
+  "name": "p5.brush Watercolor",
+  "description": "Organic hand-painted ink outlines and watercolor washes over textured paper stock via deterministic p5.brush strokes.",
+  "sourceFamily": "ClaudeAnimationBase",
+  "engine": "hyperframes",
+  "compatibleEngines": ["hyperframes"],
+  "runtime": "p5",
+  "runtimeRequirements": ["canvas-2d"],
+  "motionGrammar": {
+    "easing": "inOutSine",
+    "enterEase": "outQuad",
+    "exitEase": "inSine",
+    "staggerMs": 110,
+    "banLinear": false,
+    "cadence": "storybook-hand-painted",
+    "transitions": ["wash-dissolve", "ink-reveal", "page-turn"],
+    "textures": ["paper-grain-overlay", "ink-jitter", "watercolor-bleed"],
+    "cameraStyle": "2D storybook pan and character emotion framing",
+    "lighting": "Soft paper texture illumination with organic pigment bleed",
+    "postFx": ["paper-grain-overlay", "ink-jitter", "watercolor-bleed"]
+  },
+  "aestheticTags": ["p5", "hand-painted", "2d", "watercolor", "character", "explainer"],
+  "compatibleShots": ["hand-drawn-diagram", "quote-card", "word-screen", "lower-third"],
+  "registryHints": ["p5-canvas-stage", "paper-grain-overlay", "hand-drawn-arrow"],
+  "promptHints": [
+    "Use fixed randomSeed and noiseSeed per frame or shot for deterministic rendering.",
+    "Expose window.__VCT_RENDER_FRAME(frame, timeSec, fps) for frame-accurate capture."
+  ]
+}

@@ -278,7 +278,7 @@ test("vct_voiceover - setup/status/stop, segment-0 voice-ref chaining, cache inv
     assert.equal(setupRes.backend, "vulkan");
     assert.ok(formatToolResultMarkdown("vct_voiceover", setupRes).includes("vct_voiceover (Setup)"));
 
-    await ctx.tools.vct_brand({ action: "init", templateId: "creator", config: { voiceover: { quantization: "bf16", backend: "vulkan", speed: 1.1 } } });
+    await ctx.tools.vct_brand({ action: "init", bundle: "creator", config: { editorial: { voiceover: { quantization: "bf16", backend: "vulkan", speed: 1.1 } } } });
     await ctx.tools.vct_script({
       action: "save",
       title: "Demo Script",
@@ -415,7 +415,7 @@ test("vct_voiceover - setup/status/stop, segment-0 voice-ref chaining, cache inv
 test("lib/render-voiceover.js & vct_render - auto-attach, non-FFmpeg post-mux, TTS teardown, and hook allow", async () => {
   const ctx = createVoiceoverEnv("vct-vo-render-");
   try {
-    await ctx.tools.vct_brand({ action: "init", templateId: "creator" });
+    await ctx.tools.vct_brand({ action: "init", bundle: "creator" });
     await ctx.tools.vct_storyboard({ action: "save_shots", shots: [{ title: "Main", durationSec: 4 }] });
 
     const hfDir = path.join(ctx.worktree, "hf_scene");

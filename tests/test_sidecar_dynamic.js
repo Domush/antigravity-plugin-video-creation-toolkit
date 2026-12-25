@@ -4,37 +4,13 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import vm from "node:vm";
 import { VctStore, normalizeWorktree } from "../lib/store.js";
+import { computeWorkspaceMtimeSignature } from "../lib/studio-actions.js";
 import { MediaSecurityError } from "../lib/studio-state.js";
 import { parseWorkspaceParam } from "../sidecars/studio/handlers.mjs";
 import { startStudioServer } from "../sidecars/studio/server.mjs";
-
-const REPO_ROOT = path.resolve(import.meta.dirname, "..");
-
-function makeIsolatedEnv(tmpRoot) {
-  return {
-    VCT_ACTIVE_WORKSPACE_FILE: path.join(tmpRoot, "active-workspace.json"),
-    VCT_GLOBAL_DB_PATH: path.join(tmpRoot, "global.db"),
-    VCT_CONFIG_PATH: path.join(tmpRoot, "vct.json"),
-    VCT_AUDIOCPP_DIR: path.join(tmpRoot, "engines", "audio.cpp"),
-    VCT_TTS_CACHE_DIR: path.join(tmpRoot, "models", "higgs-audio-v3")
-  };
-}
-
-function makeDeferred() {
-  let resolve;
-  let reject;
-  const promise = new Promise((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
-
-function flushAsync() {
-  return new Promise((resolve) => setImmediate(resolve));
-}
+import { REPO_ROOT, createStubDoctorReport, flushAsync, makeDeferred, makeIsolatedEnv } from "./helpers/studio_test_helpers.js";
+import { createStudioHarness } from "./helpers/studio_dom_harness.js";
 
 function startStandalone(opts = {}) {
   return startStudioServer({
@@ -43,25 +19,6 @@ function startStandalone(opts = {}) {
     doctorRunner: async () => createStubDoctorReport(),
     ...opts
   });
-}
-
-function createStubDoctorReport({ ffmpegOk = true, blenderOk = false } = {}) {
-  return {
-    platform: process.platform,
-    arch: process.arch,
-    runtimes: {
-      node: { ok: true, version: process.version },
-      ffmpeg: ffmpegOk ? { ok: true, output: "ffmpeg version 7.0" } : { ok: false, error: "not found in PATH" },
-      ffprobe: ffmpegOk ? { ok: true, output: "ffprobe version 7.0" } : { ok: false, error: "not found in PATH" },
-      python: { ok: true, command: "python", output: "Python 3.12.1", modules: { faster_whisper: true, whisper: false, librosa: true, yt_dlp: true, cv2: true, PIL: true } },
-      hyperframes: { ok: true, output: "0.9.0" },
-      remotion: { ok: false, error: "not found" },
-      browser: { ok: true, path: "/usr/bin/chromium" },
-      blender: blenderOk ? { ok: true, output: "Blender 4.2", path: "blender" } : { ok: false, error: "not found in PATH", path: null }
-    },
-    capabilities: {},
-    recommendations: []
-  };
 }
 
 test("startStudioServer - dynamic fallback workspace resolution, workspaceMissing: true, and plugin-root isolation", async () => {
@@ -80,17 +37,10 @@ test("startStudioServer - dynamic fallback workspace resolution, workspaceMissin
 
     let doctorCalls = 0;
     serverHandle = await startStudioServer({
-      cwd: null,
-      port: 0,
-      forceStandalone: true,
-      env: isoEnv,
-      doctorRunner: async () => {
-        doctorCalls += 1;
-        return createStubDoctorReport({ ffmpegOk: true, blenderOk: false });
-      }
+      cwd: null, port: 0, forceStandalone: true, env: isoEnv,
+      doctorRunner: async () => { doctorCalls += 1; return createStubDoctorReport({ ffmpegOk: true, blenderOk: false }); }
     });
 
-    // 1. With cwd inside sidecars/studio and no active workspace, returns waiting state without creating sidecars/studio/.vct/
     const waitingRes = await fetch(`${serverHandle.url}/api/state`);
     assert.equal(waitingRes.status, 200);
     const waitingJson = await waitingRes.json();
@@ -99,7 +49,6 @@ test("startStudioServer - dynamic fallback workspace resolution, workspaceMissin
     assert.equal(waitingJson.workspace.hasVctDir, false);
     assert.equal(fs.existsSync(studioVctDir), false);
 
-    // 2. Doctor refresh works in waiting state using VctGlobalStore
     const waitDocRes = await fetch(`${serverHandle.url}/api/doctor/refresh`, { method: "POST", body: "{}" });
     assert.equal(waitDocRes.status, 200);
     const waitDocJson = await waitDocRes.json();
@@ -108,17 +57,13 @@ test("startStudioServer - dynamic fallback workspace resolution, workspaceMissin
     assert.equal(waitDocJson.runtimeHealth.items.find((i) => i.id === "ffmpeg")?.ok, true);
     assert.equal(doctorCalls, 1);
 
-    // 3. Media request while no workspace is active returns 400
-    const noMediaRes = await fetch(`${serverHandle.url}/api/media?path=${encodeURIComponent("renders/clip.mp4")}`);
-    assert.equal(noMediaRes.status, 400);
+    assert.equal((await fetch(`${serverHandle.url}/api/media?path=${encodeURIComponent("renders/clip.mp4")}`)).status, 400);
 
-    // 4. Querying ?workspace=<PLUGIN_ROOT>/sidecars/studio returns waiting state rather than creating .vct/ inside plugin
     const pluginWsRes = await fetch(`${serverHandle.url}/api/state?workspace=${encodeURIComponent(studioDir)}`);
     assert.equal(pluginWsRes.status, 200);
     assert.equal((await pluginWsRes.json()).workspaceMissing, true);
     assert.equal(fs.existsSync(studioVctDir), false);
 
-    // 5. Updating VCT_ACTIVE_WORKSPACE_FILE dynamically switches fallback workspace without creating .vct/vct.db implicitly
     fs.writeFileSync(pointerFile, JSON.stringify({ workspaceRoot: workspaceB }), "utf8");
     const activeRes = await fetch(`${serverHandle.url}/api/state`);
     assert.equal(activeRes.status, 200);
@@ -149,12 +94,8 @@ test("startStudioServer - malformed global and project vct.json resilience acros
 
     let doctorCalls = 0;
     serverHandle = await startStandalone({
-      cwd: ws,
-      env: isoEnv,
-      doctorRunner: async () => {
-        doctorCalls += 1;
-        return createStubDoctorReport();
-      }
+      cwd: ws, env: isoEnv,
+      doctorRunner: async () => { doctorCalls += 1; return createStubDoctorReport(); }
     });
 
     const assertConfigWarnings = (recs) => {
@@ -163,27 +104,18 @@ test("startStudioServer - malformed global and project vct.json resilience acros
       assert.equal(recs.some((r) => r.includes("Malformed JSON in config file") && r.includes(projectConfigPath)), true);
     };
 
-    const stateRes = await fetch(`${serverHandle.url}/api/state`);
-    assert.equal(stateRes.status, 200);
-    const stateJson = await stateRes.json();
+    const stateJson = await (await fetch(`${serverHandle.url}/api/state`)).json();
     assert.equal(stateJson.workspaceMissing, false);
     assert.equal(stateJson.workspace.activeEngine, "hyperframes");
     assertConfigWarnings(stateJson.runtimeHealth.recommendations);
     assert.equal(doctorCalls, 1);
 
-    const refreshRes = await fetch(`${serverHandle.url}/api/state?refresh=1`);
-    assert.equal(refreshRes.status, 200);
-    const refreshJson = await refreshRes.json();
-    assertConfigWarnings(refreshJson.runtimeHealth.recommendations);
+    assertConfigWarnings((await (await fetch(`${serverHandle.url}/api/state?refresh=1`)).json()).runtimeHealth.recommendations);
     assert.equal(doctorCalls, 2);
 
-    const docRes = await fetch(`${serverHandle.url}/api/doctor/refresh`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: "{}"
-    });
-    assert.equal(docRes.status, 200);
-    const docJson = await docRes.json();
+    const docJson = await (await fetch(`${serverHandle.url}/api/doctor/refresh`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: "{}"
+    })).json();
     assert.equal(docJson.ok, true);
     assertConfigWarnings(docJson.runtimeHealth.recommendations);
     assert.equal(doctorCalls, 3);
@@ -193,28 +125,25 @@ test("startStudioServer - malformed global and project vct.json resilience acros
   }
 });
 
-test("startStudioServer - injected VctStore serves read-only workspace without .vct and returns globalRules (DEF-01)", async () => {
+test("startStudioServer - injected VctStore serves read-only workspace without .vct and returns globalRules", async () => {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-sidecar-def01-"));
   const isoEnv = makeIsolatedEnv(tmpRoot);
   const wsInit = path.join(tmpRoot, "ws-init");
   const newEmptyDir = path.join(tmpRoot, "ws-empty");
-  fs.mkdirSync(wsInit, { recursive: true });
-  fs.mkdirSync(newEmptyDir, { recursive: true });
-
-  const injectedStore = new VctStore({
-    dbPath: path.join(wsInit, ".vct", "vct.db"),
-    globalDbPath: isoEnv.VCT_GLOBAL_DB_PATH,
-    env: isoEnv,
-    cwd: wsInit
-  });
+  let injectedStore = null;
   let serverHandle = null;
 
   try {
+    fs.mkdirSync(wsInit, { recursive: true });
+    fs.mkdirSync(newEmptyDir, { recursive: true });
+    injectedStore = new VctStore({
+      dbPath: path.join(wsInit, ".vct", "vct.db"),
+      globalDbPath: isoEnv.VCT_GLOBAL_DB_PATH,
+      env: isoEnv,
+      cwd: wsInit
+    });
     injectedStore.addLearnedRule({
-      scope: "global",
-      worktree: wsInit,
-      category: "audio",
-      ruleText: "Keep narration at -16 LUFS."
+      scope: "global", worktree: wsInit, category: "audio", ruleText: "Keep narration at -16 LUFS."
     });
 
     serverHandle = await startStandalone({ cwd: wsInit, store: injectedStore, lockWorkspace: false, env: isoEnv });
@@ -232,7 +161,7 @@ test("startStudioServer - injected VctStore serves read-only workspace without .
     assert.equal(fs.existsSync(path.join(newEmptyDir, ".vct")), false);
   } finally {
     if (serverHandle) await serverHandle.close();
-    injectedStore.close();
+    if (injectedStore) injectedStore.close();
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
 });
@@ -242,18 +171,17 @@ test("startStudioServer - concurrent workspace switching during async doctorRunn
   const isoEnv = makeIsolatedEnv(tmpRoot);
   const wsA = path.join(tmpRoot, "ws-alpha");
   const wsB = path.join(tmpRoot, "ws-beta");
-  fs.mkdirSync(path.join(wsA, ".vct"), { recursive: true });
-  fs.mkdirSync(path.join(wsB, ".vct"), { recursive: true });
-
   const pendingDoctors = [];
   const bothEntered = makeDeferred();
   let serverHandle = null;
+  let allRequests = null;
 
   try {
+    fs.mkdirSync(path.join(wsA, ".vct"), { recursive: true });
+    fs.mkdirSync(path.join(wsB, ".vct"), { recursive: true });
+
     serverHandle = await startStandalone({
-      cwd: wsA,
-      lockWorkspace: false,
-      env: isoEnv,
+      cwd: wsA, lockWorkspace: false, env: isoEnv,
       doctorRunner: async ({ cwd }) => {
         const d = makeDeferred();
         pendingDoctors.push({ cwd, resolve: d.resolve });
@@ -262,7 +190,7 @@ test("startStudioServer - concurrent workspace switching during async doctorRunn
       }
     });
 
-    const allRequests = Promise.all([
+    allRequests = Promise.all([
       fetch(`${serverHandle.url}/api/state?workspace=${encodeURIComponent(wsA)}`),
       fetch(`${serverHandle.url}/api/state?workspace=${encodeURIComponent(wsB)}`)
     ]);
@@ -270,7 +198,6 @@ test("startStudioServer - concurrent workspace switching during async doctorRunn
     await bothEntered.promise;
     assert.equal(pendingDoctors.length, 2);
 
-    // Resolve the second workspace's doctor probe before the first to maximize cross-close pressure
     pendingDoctors[1].resolve(createStubDoctorReport());
     pendingDoctors[0].resolve(createStubDoctorReport());
 
@@ -286,6 +213,7 @@ test("startStudioServer - concurrent workspace switching during async doctorRunn
     while (pendingDoctors.length > 0) {
       pendingDoctors.pop().resolve(createStubDoctorReport());
     }
+    if (allRequests) await Promise.allSettled([allRequests]);
     if (serverHandle) await serverHandle.close();
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
@@ -297,30 +225,24 @@ test("parseWorkspaceParam & /api/state - file URI, Windows leading slash, and mi
   const wsDir = path.join(tmpRoot, "valid-ws");
   const missingDir = path.join(tmpRoot, "missing-ws");
   const regularFile = path.join(tmpRoot, "not-a-dir.txt");
-  fs.mkdirSync(path.join(wsDir, ".vct"), { recursive: true });
-  fs.writeFileSync(regularFile, "plain file", "utf8");
-
   let serverHandle = null;
+
   try {
+    fs.mkdirSync(path.join(wsDir, ".vct"), { recursive: true });
+    fs.writeFileSync(regularFile, "plain file", "utf8");
+
     const fileUri = pathToFileURL(wsDir).href;
     assert.equal(parseWorkspaceParam(fileUri, null, false), path.resolve(wsDir));
     if (process.platform === "win32") {
-      const leadingSlashWin = `/${path.resolve(wsDir).replace(/\\/g, "/")}`;
-      assert.equal(parseWorkspaceParam(leadingSlashWin, null, false), path.resolve(wsDir));
+      assert.equal(parseWorkspaceParam(`/${path.resolve(wsDir).replace(/\\/g, "/")}`, null, false), path.resolve(wsDir));
     }
 
-    assert.throws(
-      () => parseWorkspaceParam("file://invalid%ZZ", null, false),
-      (err) => err instanceof MediaSecurityError && err.statusCode === 400 && err.message === "Invalid workspace file URI"
-    );
-    assert.throws(
-      () => parseWorkspaceParam(missingDir, null, false),
-      (err) => err instanceof MediaSecurityError && err.statusCode === 400 && err.message === "Requested workspace directory does not exist"
-    );
-    assert.throws(
-      () => parseWorkspaceParam(regularFile, null, false),
-      (err) => err instanceof MediaSecurityError && err.statusCode === 400 && err.message === "Requested workspace directory does not exist"
-    );
+    assert.throws(() => parseWorkspaceParam("file://invalid%ZZ", null, false),
+      (err) => err instanceof MediaSecurityError && err.statusCode === 400 && err.message === "Invalid workspace file URI");
+    for (const bad of [missingDir, regularFile]) {
+      assert.throws(() => parseWorkspaceParam(bad, null, false),
+        (err) => err instanceof MediaSecurityError && err.statusCode === 400 && err.message === "Requested workspace directory does not exist");
+    }
 
     serverHandle = await startStandalone({ cwd: null, lockWorkspace: false, env: isoEnv });
 
@@ -329,8 +251,7 @@ test("parseWorkspaceParam & /api/state - file URI, Windows leading slash, and mi
     assert.equal((await uriRes.json()).workspace.path, path.resolve(wsDir));
 
     if (process.platform === "win32") {
-      const leadingSlashWin = `/${path.resolve(wsDir).replace(/\\/g, "/")}`;
-      const winRes = await fetch(`${serverHandle.url}/api/state?workspace=${encodeURIComponent(leadingSlashWin)}`);
+      const winRes = await fetch(`${serverHandle.url}/api/state?workspace=${encodeURIComponent(`/${path.resolve(wsDir).replace(/\\/g, "/")}`)}`);
       assert.equal(winRes.status, 200);
       assert.equal((await winRes.json()).workspace.path, path.resolve(wsDir));
     }
@@ -346,98 +267,87 @@ test("parseWorkspaceParam & /api/state - file URI, Windows leading slash, and mi
   }
 });
 
-test("startStudioServer - malformed SQLite brand_systems.config_json returns HTTP 200 with brandSystem.error", async () => {
+test("startStudioServer - malformed SQLite profiles.profile_json and corrupt .vct/profile.json return HTTP 200 with brandSystem.error", async () => {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-sidecar-badbrand-"));
   const isoEnv = makeIsolatedEnv(tmpRoot);
-  const ws = path.join(tmpRoot, "ws-brand");
-  fs.mkdirSync(ws, { recursive: true });
-
-  const seedStore = new VctStore({
-    dbPath: path.join(ws, ".vct", "vct.db"),
-    globalDbPath: isoEnv.VCT_GLOBAL_DB_PATH,
-    env: isoEnv,
-    cwd: ws
-  });
-  seedStore.db
-    .prepare("INSERT INTO brand_systems(worktree, config_json, source_videos_json, updated_at) VALUES (?, ?, ?, ?)")
-    .run(normalizeWorktree(ws), "{invalid-sqlite-json", "[]", new Date().toISOString());
-  seedStore.close();
-
+  const wsSql = path.join(tmpRoot, "ws-sql");
+  const wsFile = path.join(tmpRoot, "ws-file");
+  let seedStore = null;
   let serverHandle = null;
-  try {
-    serverHandle = await startStandalone({ cwd: ws, env: isoEnv });
 
-    const res = await fetch(`${serverHandle.url}/api/state`);
-    assert.equal(res.status, 200);
-    const body = await res.json();
-    assert.equal(body.brandSystem.configured, false);
-    assert.equal(body.brandSystem.brand, null);
-    assert.equal(typeof body.brandSystem.error, "string");
-    assert.match(body.brandSystem.error, /JSON|Expected property name/i);
+  try {
+    fs.mkdirSync(wsSql, { recursive: true });
+    fs.mkdirSync(path.join(wsFile, ".vct"), { recursive: true });
+    fs.writeFileSync(path.join(wsFile, ".vct", "profile.json"), "{corrupt-profile-file", "utf8");
+
+    seedStore = new VctStore({
+      dbPath: path.join(wsSql, ".vct", "vct.db"),
+      globalDbPath: isoEnv.VCT_GLOBAL_DB_PATH,
+      env: isoEnv,
+      cwd: wsSql
+    });
+    seedStore.db
+      .prepare("INSERT INTO profiles(worktree, schema_version, active_bundle, profile_json, source_videos_json, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .run(normalizeWorktree(wsSql), 2, null, "{invalid-sqlite-json", "[]", new Date().toISOString());
+    seedStore.close();
+    seedStore = null;
+
+    serverHandle = await startStandalone({ cwd: wsSql, lockWorkspace: false, env: isoEnv });
+
+    for (const ws of [wsSql, wsFile]) {
+      const res = await fetch(`${serverHandle.url}/api/state?workspace=${encodeURIComponent(ws)}`);
+      assert.equal(res.status, 200);
+      const body = await res.json();
+      assert.equal(body.brandSystem.configured, false);
+      assert.equal(body.brandSystem.schemaVersion, 2);
+      assert.equal(body.brandSystem.profile, null);
+      assert.equal(body.brandSystem.brand, null);
+      assert.equal(typeof body.brandSystem.error, "string");
+      assert.match(body.brandSystem.error, /JSON|Expected property name|profile/i);
+    }
   } finally {
+    if (seedStore) seedStore.close();
     if (serverHandle) await serverHandle.close();
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
 });
 
-function createClientDomHarness() {
-  const elements = new Map();
-  const makeNode = (tag, id = "", cls = "") => {
-    const classes = new Set(String(cls).split(/\s+/).filter(Boolean));
-    const listeners = new Map();
-    const attrs = new Map();
-    let text = "";
-    const node = {
-      tagName: tag.toUpperCase(), id, children: [], parentNode: null, style: {}, disabled: false,
-      classList: {
-        add: (...t) => t.forEach((x) => x && classes.add(x)),
-        remove: (...t) => t.forEach((x) => classes.delete(x)),
-        contains: (t) => classes.has(t),
-        toggle: (t, f) => { const n = f === undefined ? !classes.has(t) : Boolean(f); n ? classes.add(t) : classes.delete(t); return n; }
-      },
-      get className() { return Array.from(classes).join(" "); },
-      set className(v) { classes.clear(); String(v || "").split(/\s+/).filter(Boolean).forEach((c) => classes.add(c)); },
-      get textContent() { return node.children.length ? node.children.map((c) => c.textContent).join("") : text; },
-      set textContent(v) { node.children = []; text = v == null ? "" : String(v); },
-      setAttribute: (k, v) => attrs.set(k, String(v)),
-      getAttribute: (k) => attrs.get(k) ?? null,
-      append(...nodes) { for (const c of nodes) { if (c) { c.parentNode = node; node.children.push(c); } } },
-      replaceChildren(...nodes) { node.children = []; text = ""; node.append(...nodes); },
-      addEventListener: (t, fn) => { if (!listeners.has(t)) listeners.set(t, new Set()); listeners.get(t).add(fn); },
-      removeEventListener: (t, fn) => listeners.get(t)?.delete(fn),
-      click() { for (const fn of Array.from(listeners.get("click") || [])) fn.call(node, { type: "click", target: node }); }
-    };
-    if (id) elements.set(id, node);
-    return node;
-  };
-  const doc = { readyState: "complete", createElement: (t) => makeNode(t), getElementById: (id) => elements.get(id) || null, addEventListener() {}, removeEventListener() {} };
-  for (const id of ["studio-version", "workspace-label", "engine-badge", "status-message", "refresh-btn", "doctor-btn", "toggle-hints-btn", "runtime-pills", "health-summary-pill", "brand-status-pill", "brand-source-label", "brand-content", "rules-count-pill", "learned-rules-list"]) makeNode("div", id);
-  makeNode("div", "runtime-hints", "hidden");
+test("computeWorkspaceMtimeSignature - tracks .vct/profile.json, .vct/themes/, and assets/fonts/ changes", () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-mtime-sig-"));
+  try {
+    assert.equal(computeWorkspaceMtimeSignature(null), "waiting");
+    assert.equal(computeWorkspaceMtimeSignature(tmpRoot), "empty");
 
-  const pendingFetches = [];
-  const intervals = [];
-  let workspaceListener = null;
-  let nextTimerId = 1;
-  const sandbox = {
-    window: null, document: doc, location: { origin: "http://127.0.0.1:8787", search: "" },
-    URL, URLSearchParams, Headers, Date, Promise, Map, Set, Array, Object, String, Number, Boolean,
-    fetch: (url) => { const d = makeDeferred(); pendingFetches.push({ url, ...d }); return d.promise; },
-    VctStudioLightbox: { init() {}, destroy() {}, close() {} },
-    sidecar: { onWorkspaceChange(cb) { workspaceListener = cb; return () => { if (workspaceListener === cb) workspaceListener = null; }; } },
-    setInterval(fn, ms) { const id = nextTimerId++; intervals.push({ id, fn, ms, cleared: false }); return id; },
-    clearInterval(id) { const e = intervals.find((x) => x.id === id); if (e) e.cleared = true; },
-    setTimeout(fn, ms) { const id = nextTimerId++; intervals.push({ id, fn, ms, cleared: false }); return id; },
-    clearTimeout(id) { const e = intervals.find((x) => x.id === id); if (e) e.cleared = true; }
-  };
-  sandbox.window = sandbox;
-  const ctx = vm.createContext(sandbox);
-  vm.runInContext(fs.readFileSync(path.join(REPO_ROOT, "sidecars", "studio", "overview-view.js"), "utf8"), ctx, { filename: "overview-view.js" });
-  vm.runInContext(fs.readFileSync(path.join(REPO_ROOT, "sidecars", "studio", "app.js"), "utf8"), ctx, { filename: "app.js" });
-  return { doc, sandbox, pendingFetches, intervals, triggerWorkspaceChange: (u) => workspaceListener?.(u) };
-}
+    const vctDir = path.join(tmpRoot, ".vct");
+    const themesDir = path.join(vctDir, "themes");
+    const fontsDir = path.join(tmpRoot, "assets", "fonts");
+    fs.mkdirSync(themesDir, { recursive: true });
+    fs.mkdirSync(fontsDir, { recursive: true });
+
+    const sigInitial = computeWorkspaceMtimeSignature(tmpRoot);
+    assert.ok(sigInitial.includes("profile.json:0"));
+
+    fs.writeFileSync(path.join(vctDir, "profile.json"), JSON.stringify({ schemaVersion: 2, name: "A" }), "utf8");
+    const sigAfterProfile = computeWorkspaceMtimeSignature(tmpRoot);
+    assert.notEqual(sigAfterProfile, sigInitial);
+    assert.ok(sigAfterProfile.includes("profile.json:"));
+
+    fs.writeFileSync(path.join(themesDir, "acme.json"), JSON.stringify({ slug: "acme" }), "utf8");
+    const sigAfterTheme = computeWorkspaceMtimeSignature(tmpRoot);
+    assert.notEqual(sigAfterTheme, sigAfterProfile);
+    assert.ok(sigAfterTheme.includes("acme.json:"));
+
+    fs.writeFileSync(path.join(fontsDir, "Inter-400.woff2"), Buffer.from("wOF2test"), "utf8");
+    const sigAfterFont = computeWorkspaceMtimeSignature(tmpRoot);
+    assert.notEqual(sigAfterFont, sigAfterTheme);
+    assert.ok(sigAfterFont.includes("Inter-400.woff2:"));
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
 
 test("VctStudioApp - handleWorkspaceChange([]) clears activeWorkspaceUri and HTTP 500 surfaces detail body", async () => {
-  const { doc, sandbox, pendingFetches, intervals, triggerWorkspaceChange } = createClientDomHarness();
+  const { doc, sandbox, pendingFetches, intervals, triggerWorkspaceChange } = createStudioHarness();
   const statusEl = doc.getElementById("status-message");
   const refreshBtn = doc.getElementById("refresh-btn");
   const doctorBtn = doc.getElementById("doctor-btn");
@@ -453,7 +363,6 @@ test("VctStudioApp - handleWorkspaceChange([]) clears activeWorkspaceUri and HTT
     await flushAsync();
     assert.equal(doc.getElementById("workspace-label").textContent, "alpha");
 
-    // Empty array clears non-null activeWorkspaceUri back to null and resets UI to waiting state
     triggerWorkspaceChange([]);
     assert.equal(pendingFetches.length, 1);
     assert.equal(pendingFetches[0].url.includes("workspace="), false);
@@ -463,11 +372,9 @@ test("VctStudioApp - handleWorkspaceChange([]) clears activeWorkspaceUri and HTT
     assert.equal(doc.getElementById("engine-badge").textContent, "Engine: --");
     assert.equal(statusEl.textContent, "Idle");
 
-    // Repeated [] while activeWorkspaceUri is already null is a no-op
     triggerWorkspaceChange([]);
     assert.equal(pendingFetches.length, 0);
 
-    // HTTP 500 JSON { error: "detail" } surfaces full detail message
     refreshBtn.click();
     pendingFetches.shift().resolve({ ok: false, status: 500, async json() { return { error: "detail" }; } });
     await flushAsync();

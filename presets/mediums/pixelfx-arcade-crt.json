@@ -1,0 +1,30 @@
+{
+  "id": "pixelfx-arcade-crt",
+  "name": "PixelFX Arcade CRT",
+  "description": "Crisp nearest-neighbor 16-bit pixel sprites, ordered dithering, and phosphor CRT scanline treatment.",
+  "sourceFamily": "pixelfx",
+  "engine": "hyperframes",
+  "compatibleEngines": ["hyperframes", "ffmpeg"],
+  "runtime": "pixelfx",
+  "runtimeRequirements": ["canvas-2d"],
+  "motionGrammar": {
+    "easing": "steps(4, end)",
+    "enterEase": "outBack",
+    "exitEase": "steps(3, end)",
+    "staggerMs": 50,
+    "banLinear": false,
+    "cadence": "arcade-snap-stepped",
+    "transitions": ["pixel-dissolve", "crt-collapse", "hard-cut"],
+    "textures": ["crt-scanlines", "ordered-dither", "nearest-neighbor-scale"],
+    "cameraStyle": "Integer pixel snap scaling with screen-shake impulses on hits",
+    "lighting": "Phosphor bloom around bright pixel sprites",
+    "postFx": ["nearest-neighbor-scale", "crt-scanlines", "ordered-dither"]
+  },
+  "aestheticTags": ["pixel", "pixelfx", "retro", "arcade", "crt", "8-bit", "vfx"],
+  "compatibleShots": ["beat-montage", "score-verdict-dial", "word-screen", "particle-reveal"],
+  "registryHints": ["crt-scanlines", "pixel-dissolve", "arcade-badge", "screen-shake"],
+  "promptHints": [
+    "Set imageSmoothingEnabled = false and CSS image-rendering: pixelated.",
+    "Pair burst particles with crisp accent pop or hit SFX."
+  ]
+}

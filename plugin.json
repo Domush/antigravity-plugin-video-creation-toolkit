@@ -1,8 +1,8 @@
 {
   "name": "video-creation-toolkit",
   "displayName": "Video Creation Toolkit",
-  "description": "End-to-end AI video creation and editing toolkit for Antigravity: YouTube research, customizable brand design systems for any audience and language, natural script authoring, local neural voiceovers, local Whisper rough cuts, HyperFrames motion graphics with 400+ ready-made blocks and components, Blender 3D, FFmpeg rough cuts and mastering, librosa beat sync, and visual QA.",
-  "version": "2.1.0",
+  "description": "End-to-end AI video creation and editing toolkit for Antigravity: 5-axis creative profiles (Format, Theme, Medium & Motion, Voice & Editorial, and Shot Recipes) with an interactive Studio visual configurator, native FRAME.md and DESIGN.md theme auto-install with font auditing, per-axis YouTube research and style cloning, natural multilingual script authoring, local neural voiceovers, Whisper rough cuts, HyperFrames motion graphics with 400+ ready-made blocks and components, Blender 3D, FFmpeg mastering, librosa beat sync, and visual QA.",
+  "version": "3.0.0",
   "author": "Phillip Webber <github@webbsense.com>",
   "repository": {
     "type": "git",
@@ -11,8 +11,8 @@
   "homepage": "https://github.com/Domush/antigravity-plugin-video-creation-toolkit#readme",
   "logo": "assets/icon.svg",
   "suggestedPrompts": [
-    "Interview me to build my video brand design system and project workspace",
-    "Research this YouTube video and extract hooks, pacing, and shot structure",
-    "Rough-cut my talking-head video, sync motion graphics to the beat, and preview storyboard frames"
+    "Set up my 5-axis video creative profile using a starter bundle and open Studio to customize it",
+    "Research this YouTube video and extract format, theme, medium hints, and editorial pacing",
+    "Rough-cut my talking-head video, pick a motion medium and shot recipes, sync to the beat, and preview storyboard frames"
   ]
 }

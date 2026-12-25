@@ -1,0 +1,48 @@
+{
+  "id": "creator-casual",
+  "name": "Creator Casual Storytelling",
+  "description": "Conversational YouTube creator voice with warm pacing, natural contractions, and concrete examples.",
+  "script": {
+    "language": "en",
+    "targetAudience": "end-users",
+    "tone": "conversational",
+    "style": "storytelling",
+    "detailLevel": "balanced",
+    "targetWpm": 150,
+    "hookStyle": "contrarian-claim",
+    "instructions": "Open with immediate stakes, use natural contractions, vary sentence length, and ground technical terms in concrete examples.",
+    "forbiddenPhrases": [
+      "game-changer",
+      "supercharge",
+      "unlock the power",
+      "delve into",
+      "without further ado",
+      "let's dive in",
+      "let's break it down",
+      "next-level"
+    ]
+  },
+  "voiceover": {
+    "quantization": "auto",
+    "backend": "auto",
+    "voiceName": "creator-warm",
+    "referenceAudio": null,
+    "referenceText": null,
+    "speed": 1,
+    "pauseBetweenSegmentsMs": 250,
+    "autoTranscribe": true
+  },
+  "pacing": {
+    "maxShotSeconds": 6,
+    "cutOnSilenceMs": 450,
+    "zoomOnEmphasis": true,
+    "beatSync": false
+  },
+  "sfx": {
+    "pack": "soft-editorial",
+    "ambienceDb": -28,
+    "transitionDb": -16,
+    "accentDb": -18,
+    "bgmDuckDb": -24
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "id": "stop-motion-tactile",
+  "name": "Stop-Motion Tactile",
+  "description": "Posterized 12-15 fps stepped motion with seeded organic wobble, film grain, and handcrafted analog charm for any theme.",
+  "sourceFamily": "vct-craft",
+  "engine": "hyperframes",
+  "compatibleEngines": ["hyperframes"],
+  "runtime": "gsap-dom",
+  "runtimeRequirements": [],
+  "motionGrammar": {
+    "easing": "steps(6, end)",
+    "enterEase": "steps(4, end)",
+    "exitEase": "steps(3, end)",
+    "staggerMs": 95,
+    "banLinear": false,
+    "cadence": "stepped-12fps",
+    "transitions": ["jump-cut", "paper-flip", "shutter-flash"],
+    "textures": ["fine-film-grain", "seeded-wobble", "matte-dust"],
+    "cameraStyle": "Locked macro tripod with subtle stepped micro-jitter on holds",
+    "lighting": "Soft practical tabletop illumination with gentle edge falloff",
+    "postFx": ["posterized-time", "film-grain-overlay", "soft-vignette"]
+  },
+  "aestheticTags": ["stop-motion", "tactile", "handcrafted", "retro", "analog", "explainer"],
+  "compatibleShots": ["word-screen", "quote-card", "beat-montage", "hand-drawn-diagram", "lower-third"],
+  "registryHints": ["film-grain-overlay", "stepped-title-card", "sticker-pop"],
+  "promptHints": [
+    "Quantize animation progress to Math.floor(timeSec * 12) / 12 for authentic 12 fps stop-motion cadence.",
+    "Seed wobble amplitudes deterministically from element ID and frame bucket index."
+  ]
+}

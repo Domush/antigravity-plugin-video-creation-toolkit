@@ -22,9 +22,9 @@
       try { await navigator.clipboard.writeText(text); return true; } catch { /* fallback */ }
     }
     const ta = document.createElement("textarea");
+    ta.className = "sr-only-copy-ta";
     ta.value = text;
     ta.setAttribute("readonly", "");
-    ta.style.cssText = "position:fixed;opacity:0;";
     document.body.appendChild(ta);
     ta.select();
     let ok = false;
@@ -182,28 +182,36 @@
           logBtn.textContent = "...";
           try {
             const res = await deps.apiFetch(deps.buildUrl("/api/jobs/logs", { logPath: job.logPath }));
-            const data = await res.json();
-            logPanel = el("div", "job-error-panel", res.ok ? (data.content || "(empty log)") : (data.error || "Failed to load log"));
-            logPanel.style.cssText = "color:var(--text-dim);background:var(--well);border-color:var(--border);";
+            let data = null;
+            try { data = await res.json(); } catch { data = null; }
+            const text = res.ok ? (data?.content || "(empty log)") : (data?.error || `Failed to load log (HTTP ${res.status})`);
+            logPanel = el("div", `job-error-panel${res.ok ? " job-log-panel" : ""}`, text);
             card.append(logPanel);
             logBtn.textContent = "Hide log";
+          } catch (err) {
+            logPanel = el("div", "job-error-panel", `Failed to load log: ${err?.message || err}`);
+            card.append(logPanel);
+            logBtn.textContent = "Log";
           } finally { logBtn.disabled = false; }
         });
         actions.append(logBtn);
       }
-      if ((job.status === "running" || job.status === "queued") && (job.pid || job.id)) {
+      if ((job.status === "running" || job.status === "queued") && job.id) {
         const cancelBtn = el("button", "btn btn-danger-soft btn-xs", "Cancel");
         cancelBtn.type = "button";
         cancelBtn.addEventListener("click", async () => {
           cancelBtn.disabled = true;
           try {
-            await deps.apiFetch?.(deps.buildUrl("/api/jobs/cancel"), {
+            const res = await deps.apiFetch?.(deps.buildUrl("/api/jobs/cancel"), {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ jobId: job.id, pid: job.pid })
+              body: JSON.stringify({ jobId: job.id })
             });
+            if (res && !res.ok) throw new Error(`HTTP ${res.status}`);
             deps.setStatusText?.(`Cancel signal sent to ${job.tool}`);
             deps.onRefreshRequested?.();
+          } catch (err) {
+            deps.setStatusText?.(`Cancel failed: ${err.message}`);
           } finally { cancelBtn.disabled = false; }
         });
         actions.append(cancelBtn);

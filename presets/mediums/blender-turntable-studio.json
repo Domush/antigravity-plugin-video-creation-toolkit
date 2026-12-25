@@ -1,0 +1,30 @@
+{
+  "id": "blender-turntable-studio",
+  "name": "Blender Turntable Studio",
+  "description": "Lightweight PBR product turntable with softbox and rim lighting cyclorama and smooth orbital camera sweeps.",
+  "sourceFamily": "blender",
+  "engine": "blender",
+  "compatibleEngines": ["blender", "hyperframes"],
+  "runtime": "blender-cycles",
+  "runtimeRequirements": ["blender-cli"],
+  "motionGrammar": {
+    "easing": "inOutSine",
+    "enterEase": "outCubic",
+    "exitEase": "inOutSine",
+    "staggerMs": 80,
+    "banLinear": false,
+    "cadence": "smooth-turntable-orbit",
+    "transitions": ["angle-match-cut", "cross-dissolve", "hard-cut"],
+    "textures": ["studio-cyclorama", "matte-pbr-finish"],
+    "cameraStyle": "50mm-85mm smooth 180-360 deg turntable orbit with locked horizon",
+    "lighting": "Three-point softbox key with crisp rim strip lights on seamless cyclorama",
+    "postFx": ["cycles-denoiser", "agx-color-management"]
+  },
+  "aestheticTags": ["blender", "3d", "turntable", "product", "studio", "cgi", "cycles"],
+  "compatibleShots": ["lower-third", "word-screen", "split-versus", "exploded-callout"],
+  "registryHints": ["cycles-turntable-rig", "softbox-cyclorama", "product-hero-frame"],
+  "promptHints": [
+    "Render a fast previewSeconds low-sample pass to verify silhouette and rim highlights before full export.",
+    "Use linear angular velocity only when looping a seamless 360 deg turntable; ease hero stops."
+  ]
+}

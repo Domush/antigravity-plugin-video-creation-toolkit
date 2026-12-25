@@ -33,19 +33,19 @@ function printUsage() {
     [
       "VCT Headless Pipeline CLI",
       "Commands:",
-      "  lint-script      --script <json> [--brand <json>]",
+      "  lint-script      --script <json> [--profile <json>]",
       "  resolve-timeline --storyboard <json> [--manifest <json>] [--words <json>] --out <json> [--fps 30]",
       "  master-audio     --voice <wav> --out <wav> [--music <audio>] [--cues <json>] [--lufs -14] [--bgm-db -14] [--fade-start <sec>]",
       "  render           --entry <path> --out <mp4> [--engine hyperframes|ffmpeg|blender] [--resolution 1080x1920] [--fps 30] [--duration <sec>]",
       "  qa               --video <mp4> [--resolution 1080x1920] [--min-duration 10] [--max-duration 59] [--lufs -14] [--tolerance 1.5] [--max-tp -1.0]",
       "  generate-sfx     --out-dir <dir>",
       "  voices           list | save --id <id> --ref <wav> --text <transcript> | audition --id <id> [--lock] [--text <sample>]",
-      "  preflight        [--entry <html>] [--storyboard <json>] [--audio <wav>] [--max-duration 59]",
+      "  preflight        [--entry <html>] [--profile <json>] [--storyboard <json>] [--audio <wav>] [--max-duration 59]",
       "  waveform         --input <wav> [--bars 96]",
       "  thumbnail        --video <mp4> --out <cover.png> [--samples 8]",
       "  registry-search  [--query <text>] [--type block|component] [--tag <tag>] [--on-device] [--limit 25] [--cwd <dir>] [--json]",
       "  registry-add     --names <a,b> [--vars <json>] [--force] [--cwd <dir>] [--json]",
-      "  export-hyperframes --brand <json> [--out <index.html>] [--title <text>] [--composition-id <id>] [--duration <sec>] [--cwd <dir>] [--json]"
+      "  export-hyperframes (--profile <json> | --theme <json>) [--out <index.html>] [--title <text>] [--composition-id <id>] [--duration <sec>] [--cwd <dir>] [--json]"
     ].join("\n") + "\n"
   );
 }
@@ -108,12 +108,18 @@ async function main() {
   }
 
   if (cmd === "lint-script") {
-    const { values } = parseArgs({ args: rest, options: { script: { type: "string" }, brand: { type: "string" } }, strict: true });
+    const { values } = parseArgs({ args: rest, options: { script: { type: "string" }, profile: { type: "string" } }, strict: true });
     const script = readJson(values.script);
-    const brand = values.brand ? readJson(values.brand) : null;
+    const profile = values.profile ? readJson(values.profile) : null;
+    const editorialScript = profile?.editorial?.script || null;
+    const forbidden = editorialScript?.forbiddenPhrases;
     const res = lintScriptQuality(script, {
-      ...(Array.isArray(brand?.script?.forbiddenPhrases) && brand.script.forbiddenPhrases.length > 0
-        ? { forbiddenPhrases: brand.script.forbiddenPhrases }
+      ...(Array.isArray(forbidden) && forbidden.length > 0 ? { forbiddenPhrases: forbidden } : {}),
+      ...(typeof editorialScript?.targetAudience === "string" && editorialScript.targetAudience.trim()
+        ? { targetAudience: editorialScript.targetAudience }
+        : {}),
+      ...(typeof editorialScript?.language === "string" && editorialScript.language.trim()
+        ? { language: editorialScript.language }
         : {})
     });
     process.stdout.write(JSON.stringify(res, null, 2) + "\n");
@@ -253,7 +259,7 @@ async function main() {
       args: rest,
       options: {
         entry: { type: "string" },
-        brand: { type: "string" },
+        profile: { type: "string" },
         script: { type: "string" },
         storyboard: { type: "string" },
         audio: { type: "string" },
@@ -263,7 +269,7 @@ async function main() {
     });
     const report = runPreflight({
       entry: values.entry || null,
-      brandPath: values.brand || null,
+      profilePath: values.profile || null,
       scriptPath: values.script || null,
       storyboardPath: values.storyboard || null,
       audioPath: values.audio || null,
@@ -369,7 +375,8 @@ async function main() {
     const { values } = parseArgs({
       args: rest,
       options: {
-        brand: { type: "string" },
+        profile: { type: "string" },
+        theme: { type: "string" },
         out: { type: "string" },
         title: { type: "string", default: "VCT Composition" },
         "composition-id": { type: "string", default: "main" },
@@ -379,12 +386,15 @@ async function main() {
       },
       strict: true
     });
-    if (!values.brand) {
-      throw new TypeError("export-hyperframes requires --brand <json>");
+    if (!values.profile && !values.theme) {
+      throw new TypeError("export-hyperframes requires --profile <json> or --theme <json>");
     }
-    const brand = readJson(values.brand);
+    if (values.profile && values.theme) {
+      throw new TypeError("export-hyperframes accepts either --profile or --theme, not both");
+    }
+    const target = values.profile ? { profile: readJson(values.profile) } : { theme: readJson(values.theme) };
     const res = exportHyperframesBrandTemplate({
-      brand,
+      ...target,
       cwd: values.cwd !== undefined ? values.cwd : process.cwd(),
       outPath: values.out ?? null,
       title: values.title,

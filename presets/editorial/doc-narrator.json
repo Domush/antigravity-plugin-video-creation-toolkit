@@ -1,0 +1,47 @@
+{
+  "id": "doc-narrator",
+  "name": "Documentary Narrator",
+  "description": "Measured, authoritative essay narration with deliberate pauses and subtle atmospheric bed mixing.",
+  "script": {
+    "language": "en",
+    "targetAudience": "general-public",
+    "tone": "authoritative",
+    "style": "narrative-essay",
+    "detailLevel": "deep-dive",
+    "targetWpm": 135,
+    "hookStyle": "visual-question",
+    "instructions": "Use measured, evocative prose with clear scene transitions and concrete historical or technical evidence.",
+    "forbiddenPhrases": [
+      "game-changer",
+      "delve into",
+      "in today's fast-paced",
+      "without further ado",
+      "let's dive in",
+      "revolutionize",
+      "tapestry of"
+    ]
+  },
+  "voiceover": {
+    "quantization": "auto",
+    "backend": "auto",
+    "voiceName": "documentary-calm",
+    "referenceAudio": null,
+    "referenceText": null,
+    "speed": 1,
+    "pauseBetweenSegmentsMs": 400,
+    "autoTranscribe": true
+  },
+  "pacing": {
+    "maxShotSeconds": 9,
+    "cutOnSilenceMs": 650,
+    "zoomOnEmphasis": false,
+    "beatSync": false
+  },
+  "sfx": {
+    "pack": "cinema-subtle",
+    "ambienceDb": -26,
+    "transitionDb": -20,
+    "accentDb": -22,
+    "bgmDuckDb": -22
+  }
+}

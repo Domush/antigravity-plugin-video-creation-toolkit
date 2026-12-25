@@ -1,0 +1,30 @@
+{
+  "id": "blender-exploded-hardware",
+  "name": "Blender Studio Exploded CGI",
+  "description": "Photoreal studio cyclorama lighting with anodized metal and glass PBR shaders, exploded assemblies, and macro fly-throughs.",
+  "sourceFamily": "blender",
+  "engine": "blender",
+  "compatibleEngines": ["blender", "hyperframes"],
+  "runtime": "blender-cycles",
+  "runtimeRequirements": ["blender-cli"],
+  "motionGrammar": {
+    "easing": "easeInOutCubic",
+    "enterEase": "outQuart",
+    "exitEase": "inOutCubic",
+    "staggerMs": 80,
+    "banLinear": true,
+    "cadence": "macro-cgi-orchestrated",
+    "transitions": ["camera-match-cut", "dip-to-surface", "hard-cut"],
+    "textures": ["anodized-metal-pbr", "studio-cyclorama"],
+    "cameraStyle": "85mm macro prime orbital arc with smooth ease-in-out keyframes",
+    "lighting": "Area strip rim lights + soft overhead key on seamless studio cyclorama",
+    "postFx": ["cycles-denoiser", "agx-color-management", "subtle-glare"]
+  },
+  "aestheticTags": ["blender", "cgi", "3d", "hardware", "exploded", "cycles"],
+  "compatibleShots": ["exploded-callout", "word-screen", "lower-third", "split-versus"],
+  "registryHints": ["cycles-cyclorama", "leader-line-callout", "exploded-assembly"],
+  "promptHints": [
+    "Run short previewSeconds smoke renders at lower sample count before final Cycles output.",
+    "Animate exploded component offsets along local normal axes with staggered easing."
+  ]
+}
