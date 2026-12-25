@@ -1,55 +1,76 @@
 import React from 'react';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, BookOpen } from 'lucide-react';
 
-export default function Footer({ latestVersion, navigateTo }) {
+export default function Footer({ latestVersion = '3.1.0', navigateTo, onOpenChangelog }) {
+  const openChangelog = () => {
+    if (typeof onOpenChangelog === 'function') {
+      onOpenChangelog();
+    } else if (typeof navigateTo === 'function') {
+      navigateTo('changelog');
+    }
+  };
+
   return (
-    <footer className="border-t border-slate-900 bg-black/60 py-12 text-xs text-slate-400">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-6">
+    <footer className="border-t border-slate-800/80 bg-[#05080c]/95 py-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
         <div className="flex items-center gap-3">
-          <img src="./favicon.svg" alt="VCT logo" className="w-7 h-7 rounded-md" />
+          <img
+            src="./favicon.svg"
+            alt="Video Creation Toolkit"
+            className="w-8 h-8 rounded-lg"
+          />
           <div>
-            <div className="font-semibold text-slate-200">
-              Antigravity Video Creation Toolkit <span className="font-mono text-emerald-400">v{latestVersion}</span>
+            <div className="flex items-center gap-2">
+              <span className="font-display font-bold text-white text-sm">
+                Video Creation Toolkit
+              </span>
+              <span className="px-2 py-0.5 rounded-full bg-teal-500/15 border border-teal-500/35 font-mono text-[10px] text-teal-300 tabular-nums">
+                v{latestVersion}
+              </span>
             </div>
-            <div className="text-slate-500">
-              MIT License © Phillip Webber • Native plugin for Google Antigravity App
-            </div>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Local-first 5-axis video production toolkit for Google Antigravity App.
+            </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-5 font-mono">
+        <nav aria-label="Footer navigation" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-mono text-slate-400">
           <button
             type="button"
-            onClick={() => navigateTo('changelog')}
-            className="hover:text-emerald-400 transition-colors"
+            onClick={openChangelog}
+            className="inline-flex items-center gap-1.5 hover:text-teal-300 transition-colors"
           >
+            <BookOpen className="w-3.5 h-3.5" />
             Changelog
           </button>
           <a
-            href="https://www.npmjs.com/package/antigravity-plugin-video-creation-toolkit"
-            target="_blank"
-            rel="noreferrer"
-            className="hover:text-emerald-400 transition-colors inline-flex items-center gap-1"
-          >
-            npm <ExternalLink className="w-3 h-3" />
-          </a>
-          <a
             href="https://github.com/Domush/antigravity-plugin-video-creation-toolkit"
             target="_blank"
-            rel="noreferrer"
-            className="hover:text-emerald-400 transition-colors inline-flex items-center gap-1"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 hover:text-white transition-colors"
           >
-            GitHub <ExternalLink className="w-3 h-3" />
+            GitHub
+            <ExternalLink className="w-3 h-3" />
           </a>
           <a
-            href="https://github.com/Domush/antigravity-plugin-video-creation-toolkit/issues"
+            href="https://www.npmjs.com/package/antigravity-plugin-video-creation-toolkit"
             target="_blank"
-            rel="noreferrer"
-            className="hover:text-emerald-400 transition-colors inline-flex items-center gap-1"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 hover:text-white transition-colors"
           >
-            Issues <ExternalLink className="w-3 h-3" />
+            npm
+            <ExternalLink className="w-3 h-3" />
           </a>
-        </div>
+          <a
+            href="https://github.com/Domush/antigravity-plugin-video-creation-toolkit#readme"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 hover:text-white transition-colors"
+          >
+            Docs
+            <ExternalLink className="w-3 h-3" />
+          </a>
+        </nav>
       </div>
     </footer>
   );

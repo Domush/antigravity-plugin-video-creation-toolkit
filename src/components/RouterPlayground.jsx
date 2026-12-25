@@ -1,230 +1,332 @@
-import React, { useState, useMemo } from 'react';
-import { Sliders, Cpu, AlertTriangle, CheckCircle2, Layers, ArrowRight } from 'lucide-react';
-import { simulateRoute } from '../data/engines.js';
+import React, { useMemo, useState } from 'react';
+import {
+  Cpu,
+  AlertTriangle,
+  ArrowRight,
+  Layers,
+  Film,
+  Sparkles,
+  CheckCircle2,
+  XCircle,
+  Package,
+} from 'lucide-react';
+import { FORMATS } from '../data/axes.js';
+import { ENGINES, ROUTER_SCENARIOS, simulateRoute } from '../data/engines.js';
 
-const CONTENT_PRESETS = [
-  { id: 'saas-promo', label: 'SaaS Product Launch', aesthetic: 'glassmorphism' },
-  { id: 'talking-head', label: 'Talking-Head YouTube', aesthetic: 'editorial' },
-  { id: 'documentary', label: 'Mini Documentary', aesthetic: 'neo-noir' },
-  { id: 'hand-painted-2d', label: '2D Brush Explainer', aesthetic: 'watercolor' },
-  { id: 'pixel-vfx', label: 'Retro Arcade / Glitch', aesthetic: 'retro-crt' },
-  { id: '3d-physics', label: '3D Physics Drop', aesthetic: 'rapier hologram' },
-  { id: 'cgi-hardware', label: 'Exploded Hardware CGI', aesthetic: 'cycles blender' },
-  { id: 'montage', label: 'Beat-Synced Montage', aesthetic: 'fast beat' },
-];
+const ENGINE_BADGE = {
+  hyperframes: 'bg-teal-500/15 text-teal-300 border-teal-500/35',
+  ffmpeg: 'bg-sky-500/15 text-sky-300 border-sky-500/35',
+  blender: 'bg-amber-500/15 text-amber-300 border-amber-500/35',
+};
 
 export default function RouterPlayground() {
-  const [selectedIdx, setSelectedIdx] = useState(0);
+  const [selectedScenarioId, setSelectedScenarioId] = useState('liquid-glass');
+  const [prompt, setPrompt] = useState(ROUTER_SCENARIOS.find((s) => s.id === 'liquid-glass').aesthetic);
+  const [contentType, setContentType] = useState(ROUTER_SCENARIOS.find((s) => s.id === 'liquid-glass').contentType);
+  const [preferredMediumId, setPreferredMediumId] = useState('liquid-glass-ui');
   const [aspectRatio, setAspectRatio] = useState('16:9');
+  const [engineConstraint, setEngineConstraint] = useState('auto');
   const [runtimes, setRuntimes] = useState({
-    ffmpeg: true,
     hyperframes: true,
-    browser: true,
+    ffmpeg: true,
     blender: false,
+    webgpu: false,
   });
 
-  const activePreset = CONTENT_PRESETS[selectedIdx];
-  const result = useMemo(
-    () =>
-      simulateRoute({
-        contentType: activePreset.id,
-        aesthetic: activePreset.aesthetic,
-        aspectRatio,
-        runtimes,
-      }),
-    [activePreset, aspectRatio, runtimes]
-  );
+  const handleSelectScenario = (scenario) => {
+    setSelectedScenarioId(scenario.id);
+    setPrompt(scenario.aesthetic);
+    setContentType(scenario.contentType);
+    setPreferredMediumId(scenario.preferredMediumId);
+    setAspectRatio(scenario.aspectRatio);
+  };
 
   const toggleRuntime = (key) => {
     setRuntimes((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
+  const result = useMemo(() => {
+    const effectiveRuntimes = {
+      ...runtimes,
+      webgl: true,
+      wasm: true,
+      lottie: true,
+    };
+    const base = simulateRoute({
+      contentType,
+      aesthetic: prompt,
+      mediumId: engineConstraint === 'auto' ? preferredMediumId : '',
+      aspectRatio,
+      runtimes: effectiveRuntimes,
+    });
+    if (engineConstraint !== 'auto' && base.primaryEngine.id !== engineConstraint) {
+      return {
+        ...base,
+        constraintNotice: `Constraint "${ENGINES[engineConstraint].label}" overrides auto-picked "${base.primaryEngine.label}". Re-run vct_route with engine: "${engineConstraint}" to lock compatible presets.`,
+      };
+    }
+    return { ...base, constraintNotice: '' };
+  }, [aspectRatio, contentType, engineConstraint, preferredMediumId, prompt, runtimes]);
+
+  const hasWebGpuWarning =
+    result.medium.id === 'liquid-glass-ui' && !runtimes.webgpu;
+
   return (
-    <section id="router" className="py-16 sm:py-24 border-t border-slate-900 bg-slate-950">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center max-w-3xl mx-auto mb-12">
-          <div className="inline-flex items-center gap-2 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-3 py-1 rounded-full text-xs font-mono mb-3">
-            <Sliders className="w-3.5 h-3.5" />
-            Interactive vct_route Simulator
+    <section id="router" className="py-16 sm:py-24 border-t border-slate-800/70">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="max-w-3xl mb-10 space-y-3">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-sky-500/30 bg-sky-500/10 text-sky-300 font-mono text-xs">
+            <Cpu className="w-3.5 h-3.5" />
+            v3.1.0 · 5-Axis + 25-Medium Smart Router
           </div>
-          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-            Smart Engine &amp; 29-Preset Router
+          <h2 className="text-3xl sm:text-4xl font-display font-bold tracking-tight text-white">
+            Deterministic Engine &amp; Medium Router
           </h2>
-          <p className="text-slate-400 text-sm sm:text-base mt-2">
-            Pick a video style and toggle which local runtimes are installed on your machine to preview deterministic engine selection, fallback chains, and matched presets.
+          <p className="text-slate-400 text-sm sm:text-base leading-relaxed">
+            Test how <code className="text-teal-300">vct_route</code> matches a prompt and aspect ratio across 3 local engines and 25 mediums—complete with automatic runtime checks, <strong className="text-amber-300">WebGPU Required</strong> fallback guards, compatible Shot Recipes, and Starter Bundle recommendations.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Controls Column */}
-          <div className="lg:col-span-5 bg-slate-900/70 border border-slate-800 rounded-2xl p-6 space-y-6">
-            <div>
-              <div className="text-xs font-mono uppercase tracking-wider text-slate-400 mb-3">
-                1. Video Format &amp; Aesthetic
+        {/* Scenario Chips */}
+        <div role="group" aria-label="Preset routing scenarios" className="flex flex-wrap gap-2 mb-6">
+          {ROUTER_SCENARIOS.map((sc) => {
+            const active = selectedScenarioId === sc.id;
+            return (
+              <button
+                key={sc.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => handleSelectScenario(sc)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-mono border transition-colors ${
+                  active
+                    ? 'border-teal-400/50 bg-teal-500/15 text-teal-200'
+                    : 'border-slate-800 bg-slate-900/70 text-slate-300 hover:border-slate-600'
+                }`}
+              >
+                {sc.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Controls */}
+          <div className="lg:col-span-5 glass-panel rounded-2xl p-5 space-y-5">
+            <div className="space-y-1.5">
+              <label htmlFor="router-prompt" className="block text-xs font-mono uppercase tracking-wider text-slate-400">
+                Visual &amp; Aesthetic Prompt
+              </label>
+              <input
+                id="router-prompt"
+                type="text"
+                value={prompt}
+                onChange={(e) => {
+                  setPrompt(e.target.value);
+                  setPreferredMediumId('');
+                  setSelectedScenarioId('');
+                }}
+                placeholder="e.g., shiki syntax diff magic move terminal"
+                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-teal-400"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <label htmlFor="router-format" className="block text-xs font-mono uppercase tracking-wider text-slate-400">
+                  Canvas Format
+                </label>
+                <select
+                  id="router-format"
+                  value={aspectRatio}
+                  onChange={(e) => setAspectRatio(e.target.value)}
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-mono text-slate-100"
+                >
+                  {FORMATS.map((f) => (
+                    <option key={f.id} value={f.aspectRatio}>
+                      {f.aspectRatio} · {f.resolution}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="router-engine" className="block text-xs font-mono uppercase tracking-wider text-slate-400">
+                  Engine Constraint
+                </label>
+                <select
+                  id="router-engine"
+                  value={engineConstraint}
+                  onChange={(e) => setEngineConstraint(e.target.value)}
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-mono text-slate-100"
+                >
+                  <option value="auto">Auto (All 3 Engines)</option>
+                  <option value="hyperframes">HyperFrames Only</option>
+                  <option value="ffmpeg">FFmpeg Only</option>
+                  <option value="blender">Blender Only</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Runtime Availability Toggles */}
+            <div className="space-y-2.5 pt-2 border-t border-slate-800">
+              <div className="text-xs font-mono uppercase tracking-wider text-slate-400">
+                Simulated Local Runtimes
               </div>
               <div className="grid grid-cols-2 gap-2">
-                {CONTENT_PRESETS.map((item, idx) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setSelectedIdx(idx)}
-                    className={`text-left px-3 py-2 rounded-xl border text-xs font-medium transition-all ${
-                      selectedIdx === idx
-                        ? 'bg-emerald-500/15 border-emerald-500 text-emerald-300 font-semibold'
-                        : 'bg-slate-950/70 border-slate-800 text-slate-400 hover:border-slate-700 hover:text-slate-200'
-                    }`}
-                  >
-                    <div>{item.label}</div>
-                    <div className="text-[10px] font-mono text-slate-500 mt-0.5">{item.aesthetic}</div>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <div className="text-xs font-mono uppercase tracking-wider text-slate-400 mb-2.5">
-                2. Aspect Ratio
-              </div>
-              <div className="grid grid-cols-4 gap-2">
-                {['16:9', '9:16', '1:1', '4:5'].map((ar) => (
-                  <button
-                    key={ar}
-                    type="button"
-                    onClick={() => setAspectRatio(ar)}
-                    className={`py-2 rounded-lg font-mono text-xs border transition-colors ${
-                      aspectRatio === ar
-                        ? 'bg-cyan-500 text-slate-950 font-bold border-cyan-400'
-                        : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    {ar}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <div className="text-xs font-mono uppercase tracking-wider text-slate-400 mb-2.5">
-                3. Simulated Local Runtimes (vct_doctor)
-              </div>
-              <div className="flex flex-wrap gap-2">
                 {[
-                  ['ffmpeg', 'FFmpeg'],
                   ['hyperframes', 'HyperFrames'],
-                  ['browser', 'Chrome/Edge'],
-                  ['blender', 'Blender'],
-                ].map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => toggleRuntime(key)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-mono border transition-all ${
-                      runtimes[key]
-                        ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300'
-                        : 'bg-slate-950 border-slate-800 text-slate-500 line-through'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
+                  ['ffmpeg', 'FFmpeg'],
+                  ['blender', 'Blender CLI'],
+                  ['webgpu', 'WebGPU Browser'],
+                ].map(([key, label]) => {
+                  const enabled = Boolean(runtimes[key]);
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => toggleRuntime(key)}
+                      aria-pressed={enabled}
+                      className={`px-3 py-2 rounded-xl border text-xs font-mono flex items-center justify-between gap-2 transition-colors ${
+                        enabled
+                          ? 'border-teal-500/40 bg-teal-500/10 text-teal-200'
+                          : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700'
+                      }`}
+                    >
+                      <span className="truncate">{label}</span>
+                      {enabled ? (
+                        <CheckCircle2 className="w-3.5 h-3.5 text-teal-400 shrink-0" />
+                      ) : (
+                        <XCircle className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                      )}
+                    </button>
+                  );
+                })}
               </div>
+              <p className="text-[11px] text-slate-400 leading-snug">
+                Try toggling <strong className="text-amber-300">WebGPU Browser</strong> off on Liquid Glass UI to inspect the automatic safe fallback to <code className="text-slate-200">editorial-dark-ui</code>.
+              </p>
             </div>
           </div>
 
-          {/* Output Column */}
-          <div className="lg:col-span-7 bg-slate-900/70 border border-slate-800 rounded-2xl p-6 space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
-                <div>
-                  <div className="text-xs font-mono text-slate-400">Primary Engine Recommendation</div>
-                  <div className="flex flex-wrap items-center gap-2.5 mt-1">
-                    <Cpu className="w-5 h-5 text-emerald-400" />
-                    <span className="text-2xl font-extrabold text-white font-mono">{result.primaryEngine}</span>
-                    <span className="px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 text-xs font-mono">
-                      brand: {result.brandTemplate} ({result.brandMeta.resolution} @ {result.brandMeta.fps}fps)
-                    </span>
-                    <div className="flex items-center gap-1" title={`${result.brandMeta.name} palette`}>
-                      {Object.values(result.brandMeta.colors).map((hex, i) => (
-                        <span
-                          key={`${result.brandMeta.id}-${i}`}
-                          className="w-3.5 h-3.5 rounded-full border border-slate-700"
-                          style={{ backgroundColor: hex }}
-                        />
-                      ))}
-                    </div>
+          {/* Decision Output */}
+          <div className="lg:col-span-7 glass-panel-elevated rounded-2xl p-5 space-y-5">
+            {(hasWebGpuWarning || !result.runtimeAvailable) && (
+              <div
+                role="alert"
+                className="rounded-xl border border-amber-500/45 bg-amber-500/10 p-3.5 flex items-start gap-2.5"
+              >
+                <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <div className="space-y-1 text-xs">
+                  <div className="font-mono font-semibold text-amber-300">
+                    {hasWebGpuWarning ? 'WebGPU Required' : `Missing Runtime: ${result.missingRuntimes.join(', ')}`}
                   </div>
+                  <p className="text-amber-100/85 leading-relaxed">
+                    {result.warnings[0] || result.reason}
+                  </p>
                 </div>
-              {result.runtimeAvailable ? (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-xs font-mono">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Ready Locally
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 text-xs font-mono">
-                  <AlertTriangle className="w-3.5 h-3.5" /> Missing: {result.missingRuntimes.join(', ')}
-                </span>
-              )}
-            </div>
-
-            <p className="text-xs sm:text-sm text-slate-300">{result.reason}</p>
-
-            {!result.runtimeAvailable && (
-              <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3.5 text-xs font-mono space-y-1.5">
-                <div className="text-amber-300 font-semibold">
-                  Automatic Fallback Engine: {result.fallbackEngine || 'None (install required runtime)'}
-                </div>
-                <div className="text-amber-200/80">Install hint: {result.installHint}</div>
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-4">
-                <div className="text-xs font-mono text-cyan-400 uppercase mb-2.5 flex items-center gap-1.5">
-                  <Layers className="w-3.5 h-3.5" /> Top Style Presets
+            {result.constraintNotice && (
+              <div className="rounded-xl border border-violet-500/35 bg-violet-500/10 px-3.5 py-2.5 text-xs text-violet-200">
+                {result.constraintNotice}
+              </div>
+            )}
+
+            {/* Primary Medium + Fallback Chain */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch">
+              <div className="md:col-span-7 rounded-xl border border-slate-700/80 bg-slate-950/80 p-4 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                    <Layers className="w-3 h-3 text-teal-400" />
+                    Matched Primary Medium
+                  </span>
+                  <span className={`px-2 py-0.5 rounded border font-mono text-[10px] ${ENGINE_BADGE[result.primaryEngine.id] || ENGINE_BADGE.hyperframes}`}>
+                    {result.primaryEngine.label}
+                  </span>
                 </div>
-                <ul className="space-y-2">
-                  {result.stylePresets.map((sp) => (
-                    <li key={sp.id} className="text-xs">
-                      <div className="font-mono text-white font-semibold">{sp.id}</div>
-                      <div className="text-slate-400 text-[11px]">{sp.name}</div>
-                    </li>
+                <div className="text-lg font-display font-bold text-white">
+                  {result.medium.name}
+                </div>
+                <div className="text-[11px] font-mono text-teal-300">
+                  {result.medium.id} · runtime: {result.medium.runtime}
+                </div>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  {result.medium.summary}
+                </p>
+                <div className="flex flex-wrap gap-1 pt-1">
+                  {result.medium.aestheticTags.slice(0, 5).map((tag) => (
+                    <span key={tag} className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 font-mono text-[10px] text-slate-300">
+                      #{tag}
+                    </span>
                   ))}
-                </ul>
+                </div>
               </div>
 
-              <div className="bg-slate-950/80 border border-slate-800 rounded-xl p-4">
-                <div className="text-xs font-mono text-emerald-400 uppercase mb-2.5 flex items-center gap-1.5">
-                  <Layers className="w-3.5 h-3.5" /> Recommended Shots
+              <div className="md:col-span-5 rounded-xl border border-slate-800 bg-[#080c12] p-4 flex flex-col justify-between gap-3">
+                <div className="space-y-1.5">
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                    Fallback Chain
+                  </div>
+                  <div className="flex items-center gap-1.5 text-xs font-mono text-slate-200 flex-wrap">
+                    <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 truncate">
+                      {result.medium.id}
+                    </span>
+                    <ArrowRight className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                    <span className={`px-2 py-0.5 rounded border truncate ${!result.runtimeAvailable ? 'bg-amber-500/15 border-amber-500/40 text-amber-300' : 'bg-slate-900 border-slate-700 text-teal-300'}`}>
+                      {result.fallbackMedium?.id || (result.fallbackEngine ? result.fallbackEngine.id : 'editorial-dark-ui')}
+                    </span>
+                  </div>
                 </div>
-                <ul className="space-y-2">
-                  {result.shotPresets.map((sh) => (
-                    <li key={sh.id} className="text-xs">
-                      <div className="font-mono text-white font-semibold">{sh.id}</div>
-                      <div className="text-slate-400 text-[11px]">{sh.name}</div>
-                    </li>
-                  ))}
-                </ul>
+
+                <div className="pt-2.5 border-t border-slate-800/80 space-y-1">
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                    <Package className="w-3 h-3 text-sky-400" />
+                    Suggested Starter Bundle
+                  </div>
+                  <div className="text-sm font-semibold text-white">
+                    {result.suggestedBundle.name}
+                  </div>
+                  <div className="text-[10px] font-mono text-slate-400">
+                    {result.suggestedBundle.id} · {result.suggestedBundle.editorial} · {result.suggestedBundle.targetWpm} WPM
+                  </div>
+                </div>
               </div>
             </div>
 
-            <div className="bg-black/60 border border-slate-800 rounded-xl p-4">
-              <div className="text-[11px] font-mono uppercase text-slate-400 mb-2.5">
-                Recommended Execution Pipeline
+            {/* Compatible Shot Recipes */}
+            <div className="space-y-2">
+              <div className="text-xs font-mono uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                <Film className="w-3.5 h-3.5 text-teal-400" />
+                Compatible Shot Recipes ({result.compatibleShots.length})
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {result.steps.map((step, i) => (
-                  <React.Fragment key={step.tool}>
-                    <div
-                      title={step.note}
-                      className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs font-mono"
-                    >
-                      <span className="text-emerald-400 font-semibold">{step.tool}</span>
-                      <span className="text-slate-400 ml-1.5 hidden sm:inline">
-                        {step.required ? '(gate)' : '(opt)'}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {result.compatibleShots.map((shot) => (
+                  <div key={shot.id} className="rounded-lg border border-slate-800 bg-slate-950/75 px-3 py-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-xs text-slate-100 truncate">{shot.id}</span>
+                      <span className="font-mono text-[10px] text-teal-300 tabular-nums shrink-0">
+                        {shot.defaultDurationSec}s
                       </span>
                     </div>
-                    {i < result.steps.length - 1 && <ArrowRight className="w-3.5 h-3.5 text-slate-600" />}
-                  </React.Fragment>
+                    <div className="text-[11px] text-slate-400 truncate mt-0.5">{shot.summary}</div>
+                  </div>
                 ))}
               </div>
+            </div>
+
+            {/* Deterministic Execution Steps */}
+            <div className="rounded-xl border border-slate-800 bg-[#06090e] p-3.5 space-y-1.5">
+              <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                <Sparkles className="w-3 h-3 text-sky-400" />
+                Simulated vct_route Plan
+              </div>
+              {result.steps.map((step, idx) => (
+                <div key={step} className="font-mono text-[11px] text-slate-300 flex items-start gap-2">
+                  <span className="text-teal-400 tabular-nums shrink-0">0{idx + 1}.</span>
+                  <span className="break-words min-w-0">{step}</span>
+                </div>
+              ))}
             </div>
           </div>
         </div>

@@ -1,196 +1,467 @@
-import React, { useState } from 'react';
-import { LayoutDashboard, ChevronRight, ChevronsUpDown } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ACTIVE_BRAND,
-  STUDIO_SECTIONS,
+  ChevronDown,
+  ChevronRight,
+  GitFork,
+  Layers,
+  MessageSquare,
+  Palette,
+  Terminal,
+  Clock,
+  Sparkles,
+  CheckCircle2,
+} from 'lucide-react';
+import {
+  DEFAULT_STUDIO_SELECTION,
   INITIAL_MEDIA_REVIEW,
+  PIPELINE_JOBS,
+  REVIEW_NOTES,
+  SERIES_TREE,
+  STUDIO_BRAND_SUBTABS,
+  STUDIO_SCOPE_PILLS,
+  STUDIO_SECTIONS,
+  resolveVideoProvenance,
 } from './studio/studioMockData.js';
-import { StudioCorePanels } from './studio/StudioSectionPanels.jsx';
-import { StudioMediaPanels } from './studio/StudioMediaPanels.jsx';
+import {
+  BrandScopeIntersectionPreview,
+  BrandSubTabPanel,
+  TimelineSectionBody,
+} from './studio/StudioSectionPanels.jsx';
+import {
+  ActivityJobsTab,
+  LatestVideoPanel,
+  MediaReviewPanel,
+  ReviewNotesTab,
+  SpawnCutDialog,
+} from './studio/StudioMediaPanels.jsx';
 
-const PILL_TONE_CLASSES = {
-  ok: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+const TABS = [
+  { id: 'timeline', label: 'Timeline', icon: Layers },
+  { id: 'review', label: 'Review', icon: MessageSquare },
+  { id: 'brand', label: 'Brand', icon: Palette },
+  { id: 'activity', label: 'Activity', icon: Terminal },
+];
+
+const PILL_TONES = {
+  ok: 'bg-teal-500/15 text-teal-300 border-teal-500/30',
+  accent: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
   warn: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-  accent: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
-  mono: 'bg-slate-900 text-slate-300 border-slate-700',
+  mono: 'bg-slate-800/80 text-slate-300 border-slate-700/80',
 };
 
-const STATUS_CYCLE = {
-  pending: 'approved',
-  approved: 'rejected',
-  rejected: 'pending',
-};
+const STUDIO_HIGHLIGHTS = [
+  {
+    icon: GitFork,
+    title: 'Series / Video Switcher & Spawn Cut',
+    desc: 'Inspect parent extends chains, override counts (ovr), and spawn derivative vertical cuts (cut) that link raw footage without duplicating files.',
+  },
+  {
+    icon: Palette,
+    title: '3-Way Brand Scope Pill',
+    desc: 'Edit Workspace Base, Series, or This Video sparse overrides across Bundles, Format, Theme, Medium & Motion, Voice & Editorial, and Shot Recipes.',
+  },
+  {
+    icon: Sparkles,
+    title: 'Rule Promotion Cascade',
+    desc: 'Promote any timestamped Review note directly to Global, Workspace, or This Series scope with automatic inheritance across child series.',
+  },
+  {
+    icon: Clock,
+    title: 'Tagged Background Activity',
+    desc: 'Monitor detached async: true renders, storyboards, and voiceovers tagged by [Series / Video] with clean ellipsis truncation.',
+  },
+];
 
 export default function StudioPreviewSection() {
-  // Matches sidecars/studio/index.html: all 11 sections start collapsed by default
-  const [expandedIds, setExpandedIds] = useState(() => new Set());
-  const [playingId, setPlayingId] = useState(null);
-  const [reviewItems, setReviewItems] = useState(INITIAL_MEDIA_REVIEW);
-  const [inlineHtmlOpen, setInlineHtmlOpen] = useState(false);
+  const [selectedKey, setSelectedKey] = useState(
+    `${DEFAULT_STUDIO_SELECTION.seriesId}::${DEFAULT_STUDIO_SELECTION.videoId}`
+  );
+  const [activeTab, setActiveTab] = useState('brand');
+  const [activeScope, setActiveScope] = useState(DEFAULT_STUDIO_SELECTION.scope);
+  const [brandSubTab, setBrandSubTab] = useState(DEFAULT_STUDIO_SELECTION.brandSubTab);
+  const [openSections, setOpenSections] = useState({ 'runtime-health': true, 'brand-system': true, 'media-review': true });
+  const [mediaItems, setMediaItems] = useState(INITIAL_MEDIA_REVIEW);
+  const [notes, setNotes] = useState(REVIEW_NOTES);
+  const [spawnOpen, setSpawnOpen] = useState(false);
+  const [toast, setToast] = useState('');
+  const toastTimerRef = useRef(null);
+  const tabRefs = useRef([]);
+  const scopeRefs = useRef([]);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  const [seriesId, videoId] = selectedKey.split('::');
+  const provenance = useMemo(() => resolveVideoProvenance(seriesId, videoId), [seriesId, videoId]);
+
+  const showToast = (msg) => {
+    setToast(msg);
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast((prev) => (prev === msg ? '' : prev));
+      toastTimerRef.current = null;
+    }, 3200);
+  };
+
+  const handleTabKeyDown = (event, index) => {
+    let nextIndex = -1;
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % TABS.length;
+    if (event.key === 'ArrowLeft') nextIndex = (index - 1 + TABS.length) % TABS.length;
+    if (event.key === 'Home') nextIndex = 0;
+    if (event.key === 'End') nextIndex = TABS.length - 1;
+    if (nextIndex === -1) return;
+    event.preventDefault();
+    setActiveTab(TABS[nextIndex].id);
+    if (tabRefs.current[nextIndex]) tabRefs.current[nextIndex].focus();
+  };
+
+  const handleScopeKeyDown = (event, index) => {
+    let nextIndex = -1;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+      nextIndex = (index + 1) % STUDIO_SCOPE_PILLS.length;
+    }
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+      nextIndex = (index - 1 + STUDIO_SCOPE_PILLS.length) % STUDIO_SCOPE_PILLS.length;
+    }
+    if (event.key === 'Home') nextIndex = 0;
+    if (event.key === 'End') nextIndex = STUDIO_SCOPE_PILLS.length - 1;
+    if (nextIndex === -1) return;
+    event.preventDefault();
+    setActiveScope(STUDIO_SCOPE_PILLS[nextIndex].id);
+    if (scopeRefs.current[nextIndex]) scopeRefs.current[nextIndex].focus();
+  };
 
   const toggleSection = (id) => {
-    setExpandedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-      return next;
-    });
+    setOpenSections((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
-  const toggleExpandAll = () => {
-    setExpandedIds((prev) =>
-      prev.size === STUDIO_SECTIONS.length
-        ? new Set()
-        : new Set(STUDIO_SECTIONS.map((s) => s.id))
-    );
+  const handleMediaStatus = (id, status) => {
+    setMediaItems((prev) => prev.map((it) => (it.id === id ? { ...it, status } : it)));
+    showToast(`Asset ${id} marked ${status}.`);
   };
 
-  const toggleAudioPreview = (id) => {
-    setPlayingId((prev) => (prev === id ? null : id));
+  const handlePromoteNote = (noteId, targetScope) => {
+    setNotes((prev) => prev.map((n) => (n.id === noteId ? { ...n, promoted: true } : n)));
+    showToast(`Promoted note to ${targetScope.toUpperCase()} rule scope.`);
   };
 
-  const cycleReviewStatus = (id) => {
-    setReviewItems((prev) =>
-      prev.map((item) =>
-        item.id === id ? { ...item, status: STATUS_CYCLE[item.status] || 'pending' } : item
-      )
-    );
+  const handleSpawnConfirm = ({ targetSeriesId, cutTitle }) => {
+    setSpawnOpen(false);
+    showToast(`Spawned "${cutTitle}" inside series "${targetSeriesId}" (media linked in place).`);
   };
 
-  const pendingCount = reviewItems.filter((i) => i.status === 'pending').length;
-  const approvedCount = reviewItems.filter((i) => i.status === 'approved').length;
-  const rejectedCount = reviewItems.filter((i) => i.status === 'rejected').length;
-  const reviewSummaryText = [
-    pendingCount > 0 ? `${pendingCount} pending` : null,
-    approvedCount > 0 ? `${approvedCount} approved` : null,
-    rejectedCount > 0 ? `${rejectedCount} rejected` : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const overrideCount =
+    Object.keys(provenance.series.overrides || {}).length +
+    Object.keys(provenance.video.overrides || {}).length;
 
-  const allExpanded = expandedIds.size === STUDIO_SECTIONS.length;
+  const activeScopeMeta = STUDIO_SCOPE_PILLS.find((p) => p.id === activeScope) || STUDIO_SCOPE_PILLS[2];
 
   return (
-    <section id="studio" className="py-16 border-t border-slate-900 bg-slate-950/70">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center max-w-3xl mx-auto mb-10">
-          <div className="inline-flex items-center gap-2 bg-cyan-500/10 text-cyan-300 border border-cyan-500/20 px-3 py-1 rounded-full text-xs font-mono mb-3">
-            <LayoutDashboard className="w-3.5 h-3.5" />
-            Sidecar Studio Aux Pane (v1.0.0)
+    <section id="studio" className="py-16 sm:py-24 border-t border-slate-800/70">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="max-w-3xl mb-10 space-y-3">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-teal-500/30 bg-teal-500/10 text-teal-300 font-mono text-xs">
+            <Palette className="w-3.5 h-3.5" />
+            Video Creation Studio · v3.1.0 Interactive Preview
           </div>
-          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-            Live Studio Inspection Inside Antigravity
+          <h2 className="text-3xl sm:text-4xl font-display font-bold tracking-tight text-white">
+            Visual Control Room Inside Your Workspace
           </h2>
-          <p className="text-slate-400 text-sm sm:text-base mt-2">
-            Organized into <strong className="text-slate-200">11 collapsed-by-default collapsible sections</strong> scoped to each project&apos;s <code className="text-slate-300">.vct/</code> directory — featuring Higgs Audio v3 telemetry, interactive <strong className="text-slate-200">Media &amp; Asset Approval</strong> cards, HTTP <code className="text-slate-300">206</code> byte-range video streaming, and detached worker job tracking.
+          <p className="text-slate-400 text-sm sm:text-base leading-relaxed">
+            Explore the exact sidebar layout shipped with v3.1.0. Switch series and companion cuts, toggle the 3-way <strong className="text-slate-200">Workspace Base | Series | This Video</strong> scope pill, promote timestamped notes into cascaded rules, and track tagged background jobs.
           </p>
         </div>
 
-        <div className="bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl glow-emerald">
-          {/* Window Chrome */}
-          <div className="bg-slate-950 border-b border-slate-800 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <span className="w-3 h-3 rounded-full bg-rose-500/80" />
-              <span className="w-3 h-3 rounded-full bg-amber-500/80" />
-              <span className="w-3 h-3 rounded-full bg-emerald-500/80" />
-              <span className="ml-2 font-mono text-xs text-slate-200 font-semibold">
-                Video Creation Studio
-              </span>
-              <span className="px-2 py-0.5 rounded-full bg-slate-900 border border-slate-700 text-[10px] font-mono text-emerald-300">
-                v1.0.0
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
-              <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                Engine: hyperframes
-              </span>
-              <span className="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
-                {ACTIVE_BRAND.resolution.replace('x', '×')} @ {ACTIVE_BRAND.fps}fps
-              </span>
-              <button
-                type="button"
-                onClick={toggleExpandAll}
-                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 transition-colors"
-              >
-                <ChevronsUpDown className="w-3 h-3 text-cyan-400" />
-                {allExpanded ? 'Collapse All' : 'Expand All 11'}
-              </button>
-            </div>
-          </div>
-
-          <div className="p-4 sm:p-5 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-400 pb-1">
-              <span>Workspace: ./my-launch-video/.vct/ (project-local isolation)</span>
-              <span>Click any section header to expand ({expandedIds.size}/11 open)</span>
-            </div>
-
-            {STUDIO_SECTIONS.map((sec) => {
-              const isExpanded = expandedIds.has(sec.id);
-              const pills =
-                sec.id === 'media-review'
-                  ? [{ text: reviewSummaryText || '0 candidates', tone: pendingCount > 0 ? 'warn' : 'ok' }]
-                  : sec.pills;
-
-              return (
-                <div
-                  key={sec.id}
-                  className="bg-slate-950/85 border border-slate-800 rounded-xl overflow-hidden transition-colors hover:border-slate-700"
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Interactive Studio Sidebar */}
+          <div className="lg:col-span-7 relative glass-panel-elevated rounded-2xl overflow-hidden shadow-panel">
+            {/* Top Header Switcher */}
+            <div className="px-4 py-3 bg-[#090d14]/95 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0 flex-1">
+                <div className="w-6 h-6 rounded-md bg-teal-500/20 border border-teal-400/40 flex items-center justify-center shrink-0">
+                  <span className="w-2 h-2 rounded-full bg-teal-400" />
+                </div>
+                <label htmlFor="studio-video-switcher" className="sr-only">
+                  Select active Series and Video
+                </label>
+                <select
+                  id="studio-video-switcher"
+                  value={selectedKey}
+                  onChange={(e) => setSelectedKey(e.target.value)}
+                  className="bg-slate-900 border border-slate-700/90 hover:border-teal-400/50 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-100 min-w-0 flex-1 max-w-[300px]"
                 >
+                  {SERIES_TREE.flatMap((series) =>
+                    series.videos.map((video) => (
+                      <option key={`${series.id}::${video.id}`} value={`${series.id}::${video.id}`}>
+                        {series.id} / {video.id}
+                      </option>
+                    ))
+                  )}
+                </select>
+              </div>
+
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {provenance.series.extends && (
+                  <span className="px-1.5 py-0.5 rounded bg-violet-500/15 border border-violet-500/35 text-violet-300 font-mono text-[10px]">
+                    extends:{provenance.series.extends}
+                  </span>
+                )}
+                <span className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-300 font-mono text-[10px] tabular-nums">
+                  {overrideCount} ovr
+                </span>
+                {provenance.video.spawnedFrom && (
+                  <span className="px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/35 text-sky-300 font-mono text-[10px]">
+                    cut
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setSpawnOpen(true)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-500/15 hover:bg-teal-500/25 border border-teal-400/40 text-teal-300 font-mono text-[10px] transition-colors"
+                >
+                  <GitFork className="w-3 h-3" />
+                  Spawn Cut
+                </button>
+              </div>
+            </div>
+
+            {/* 4 Primary Studio Tabs */}
+            <div role="tablist" aria-label="Studio workspace tabs" className="grid grid-cols-4 border-b border-slate-800 bg-[#0b1018]">
+              {TABS.map((tab, index) => {
+                const Icon = tab.icon;
+                const active = activeTab === tab.id;
+                return (
                   <button
+                    key={tab.id}
+                    ref={(el) => { tabRefs.current[index] = el; }}
+                    id={`studio-tab-${tab.id}`}
                     type="button"
-                    aria-expanded={isExpanded}
-                    onClick={() => toggleSection(sec.id)}
-                    className="w-full px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-left"
+                    role="tab"
+                    aria-selected={active}
+                    aria-controls={`studio-panel-${tab.id}`}
+                    tabIndex={active ? 0 : -1}
+                    onClick={() => setActiveTab(tab.id)}
+                    onKeyDown={(e) => handleTabKeyDown(e, index)}
+                    className={`py-2.5 px-2 text-xs font-medium flex items-center justify-center gap-1.5 border-b-2 transition-colors ${
+                      active
+                        ? 'border-teal-400 text-teal-300 bg-teal-500/5'
+                        : 'border-transparent text-slate-400 hover:text-slate-200'
+                    }`}
                   >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <ChevronRight
-                        className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${
-                          isExpanded ? 'rotate-90 text-emerald-400' : ''
-                        }`}
-                      />
-                      <span className="text-xs sm:text-sm font-semibold text-white">
-                        {sec.title}
-                      </span>
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Tab Content Viewport */}
+            <div
+              id={`studio-panel-${activeTab}`}
+              role="tabpanel"
+              aria-labelledby={`studio-tab-${activeTab}`}
+              className="p-4 space-y-4 max-h-[580px] overflow-y-auto"
+            >
+              {toast && (
+                <div
+                  role="status"
+                  className="rounded-lg border border-teal-500/40 bg-teal-500/10 px-3 py-2 text-xs font-mono text-teal-200 flex items-center gap-2"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5 text-teal-400 shrink-0" />
+                  <span className="truncate">{toast}</span>
+                </div>
+              )}
+
+              {activeTab === 'brand' && (
+                <div className="space-y-4">
+                  {/* 3-Way Scope Pill */}
+                  <div className="space-y-1.5">
+                    <div
+                      role="radiogroup"
+                      aria-label="Brand override scope"
+                      className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-950 border border-slate-800"
+                    >
+                      {STUDIO_SCOPE_PILLS.map((pill, index) => {
+                        const selected = activeScope === pill.id;
+                        return (
+                          <button
+                            key={pill.id}
+                            ref={(el) => { scopeRefs.current[index] = el; }}
+                            type="button"
+                            role="radio"
+                            aria-checked={selected}
+                            tabIndex={selected ? 0 : -1}
+                            onClick={() => setActiveScope(pill.id)}
+                            onKeyDown={(e) => handleScopeKeyDown(e, index)}
+                            className={`px-2 py-1.5 rounded-lg text-[11px] font-medium transition-colors truncate ${
+                              selected
+                                ? 'bg-teal-500/20 text-teal-200 border border-teal-400/40'
+                                : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                            }`}
+                          >
+                            {pill.label}
+                          </button>
+                        );
+                      })}
                     </div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {pills.map((pill) => (
-                        <span
-                          key={pill.text}
-                          className={`px-2 py-0.5 rounded-full border text-[10px] font-mono ${
-                            PILL_TONE_CLASSES[pill.tone] || PILL_TONE_CLASSES.mono
+                    <div className="text-[10px] font-mono text-slate-500 truncate px-1">
+                      target file: <span className="text-slate-300">{activeScopeMeta.path.replace('<seriesId>', provenance.series.id).replace('<videoId>', provenance.video.id)}</span>
+                    </div>
+                  </div>
+
+                  {/* Live Canvas Intersection Preview SVG */}
+                  <BrandScopeIntersectionPreview provenance={provenance} scope={activeScope} />
+
+                  {/* 6 Brand Sub-Tabs */}
+                  <div
+                    role="group"
+                    aria-label="Brand configurator sections"
+                    className="flex flex-wrap gap-1.5 border-b border-slate-800/80 pb-2.5"
+                  >
+                    {STUDIO_BRAND_SUBTABS.map((sub) => {
+                      const active = brandSubTab === sub.id;
+                      return (
+                        <button
+                          key={sub.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setBrandSubTab(sub.id)}
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-mono transition-colors ${
+                            active
+                              ? 'bg-sky-500/20 text-sky-200 border border-sky-400/40'
+                              : 'bg-slate-900/70 text-slate-400 border border-slate-800 hover:text-slate-200'
                           }`}
                         >
-                          {pill.text}
-                        </span>
-                      ))}
-                    </div>
-                  </button>
+                          {sub.label}
+                        </button>
+                      );
+                    })}
+                  </div>
 
-                  {isExpanded && (
-                    <div className="px-3.5 pb-3.5 pt-2 border-t border-slate-800/80">
-                      <StudioCorePanels
-                        sectionId={sec.id}
-                        playingId={playingId}
-                        onToggleAudio={toggleAudioPreview}
-                      />
-                      <StudioMediaPanels
-                        sectionId={sec.id}
-                        reviewItems={reviewItems}
-                        onCycleReviewStatus={cycleReviewStatus}
-                        inlineHtmlOpen={inlineHtmlOpen}
-                        onToggleInlineHtml={() => setInlineHtmlOpen((v) => !v)}
-                        playingId={playingId}
-                        onToggleAudio={toggleAudioPreview}
-                      />
-                    </div>
-                  )}
+                  <BrandSubTabPanel subTab={brandSubTab} scope={activeScope} provenance={provenance} />
+                </div>
+              )}
+
+              {activeTab === 'timeline' && (
+                <div className="space-y-2">
+                  {STUDIO_SECTIONS.map((sec) => {
+                    const isOpen = Boolean(openSections[sec.id]);
+                    return (
+                      <div key={sec.id} className="rounded-xl border border-slate-800/90 bg-slate-950/60 overflow-hidden">
+                        <button
+                          type="button"
+                          onClick={() => toggleSection(sec.id)}
+                          aria-expanded={isOpen}
+                          aria-controls={`studio-section-panel-${sec.id}`}
+                          className="w-full px-3 py-2.5 flex items-center justify-between gap-2 hover:bg-slate-900/60 transition-colors"
+                        >
+                          <span className="flex items-center gap-2 text-xs font-medium text-slate-100 truncate">
+                            {isOpen ? (
+                              <ChevronDown className="w-3.5 h-3.5 text-teal-400 shrink-0" />
+                            ) : (
+                              <ChevronRight className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                            )}
+                            <span className="truncate">{sec.title}</span>
+                          </span>
+                          <span className="flex items-center gap-1 shrink-0">
+                            {sec.pills.slice(0, 1).map((p) => (
+                              <span
+                                key={p.text}
+                                className={`px-1.5 py-0.5 rounded border font-mono text-[10px] tabular-nums ${
+                                  PILL_TONES[p.tone] || PILL_TONES.mono
+                                }`}
+                              >
+                                {p.text}
+                              </span>
+                            ))}
+                          </span>
+                        </button>
+                        {isOpen && (
+                          <div
+                            id={`studio-section-panel-${sec.id}`}
+                            className="px-3 pb-3 pt-1 border-t border-slate-800/70"
+                          >
+                            {sec.id === 'media-review' ? (
+                              <MediaReviewPanel items={mediaItems} onUpdateStatus={handleMediaStatus} />
+                            ) : sec.id === 'latest-video' ? (
+                              <LatestVideoPanel provenance={provenance} />
+                            ) : (
+                              <TimelineSectionBody sectionId={sec.id} provenance={provenance} />
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {activeTab === 'review' && (
+                <ReviewNotesTab notes={notes} onPromoteNote={handlePromoteNote} />
+              )}
+
+              {activeTab === 'activity' && <ActivityJobsTab jobs={PIPELINE_JOBS} />}
+            </div>
+
+            <SpawnCutDialog
+              open={spawnOpen}
+              sourceProvenance={provenance}
+              onClose={() => setSpawnOpen(false)}
+              onConfirmSpawn={handleSpawnConfirm}
+            />
+          </div>
+
+          {/* Right Explanation Column */}
+          <div className="lg:col-span-5 space-y-4">
+            {STUDIO_HIGHLIGHTS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <div key={item.title} className="glass-panel rounded-xl p-4 space-y-1.5">
+                  <h3 className="text-sm font-display font-semibold text-white flex items-center gap-2">
+                    <span className="w-7 h-7 rounded-lg bg-teal-500/15 border border-teal-400/30 flex items-center justify-center shrink-0">
+                      <Icon className="w-3.5 h-3.5 text-teal-300" />
+                    </span>
+                    {item.title}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-400 leading-relaxed pl-9">
+                    {item.desc}
+                  </p>
                 </div>
               );
             })}
+
+            <div className="rounded-xl border border-slate-800 bg-[#090d14] p-4 font-mono text-[11px] space-y-2">
+              <div className="text-slate-400 uppercase tracking-wider text-[10px]">
+                Active Resolution Chain
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 text-slate-200">
+                <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700">Base</span>
+                <span className="text-slate-500">→</span>
+                {provenance.parentChain.map((parent) => (
+                  <React.Fragment key={parent.id}>
+                    <span className="px-2 py-0.5 rounded bg-violet-500/15 border border-violet-500/30 text-violet-300">
+                      {parent.id}
+                    </span>
+                    <span className="text-slate-500">→</span>
+                  </React.Fragment>
+                ))}
+                <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300">
+                  {provenance.series.id}
+                </span>
+                <span className="text-slate-500">→</span>
+                <span className="px-2 py-0.5 rounded bg-teal-500/15 border border-teal-500/30 text-teal-300">
+                  {provenance.video.id}
+                </span>
+              </div>
+            </div>
           </div>
         </div>
       </div>

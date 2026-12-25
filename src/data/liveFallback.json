@@ -1,10 +1,138 @@
 {
-  "version": "1.0.0",
+  "version": "3.1.0",
   "changelog": [
+    {
+      "version": "3.1.0",
+      "date": "2026-12-25",
+      "isLatest": true,
+      "added": [
+        {
+          "title": "**Multi-Video & Series Library:** Organize workspaces into multiple series and videos. Series can inherit settings from a parent series and carry sparse 4-axis brand overrides over the workspace base profile, letting format cuts (such as vertical Shorts from horizontal reviews) and distinct visual styles coexist cleanly in one workspace.",
+          "desc": ""
+        },
+        {
+          "title": "**Per-Video Brand Overrides & 3-Way Studio Scope Pill:** Customize any 4-axis setting for an individual video without altering its parent series or workspace defaults. **Video Creation Studio → Brand** now includes a 3-way **Workspace Base | Series | This Video** scope pill with `Inherited` / `Overridden` badges and one-click override reset.",
+          "desc": ""
+        },
+        {
+          "title": "**Companion Cuts (**Spawn Cut**):** Spawn a derivative video cut directly from an existing video, linking lineage and referencing the original footage and transcript without duplicating large media files. Optionally copy the draft script and storyboard as an independent starting point.",
+          "desc": ""
+        },
+        {
+          "title": "**Series-Scoped Learned Rules:** Save and promote editing rules to **Global**, **Workspace**, or **This Series** inside **Video Creation Studio → Review** and through learned-rule tools, merging rules automatically from global through workspace and parent series down to the active series.",
+          "desc": ""
+        },
+        {
+          "title": "**Studio Series / Video Switcher & Activity Job Tags:** Switch active series and videos directly from the **Video Creation Studio** top header, reassign videos safely across series when no jobs are running, and track concurrent background jobs per video with series and video tags in the **Activity** panel.",
+          "desc": ""
+        }
+      ],
+      "changed": [
+        {
+          "title": "**Automatic Library Migration:** Existing single-video workspaces migrate atomically into the nested library layout (`default` series and `default` video) while keeping shared workspace profiles and assets at the root.",
+          "desc": ""
+        }
+      ],
+      "fixed": []
+    },
+    {
+      "version": "3.0.0",
+      "date": "2026-12-25",
+      "isLatest": false,
+      "added": [
+        {
+          "title": "**5-Axis Creative Profile Architecture:** Organized project styling into five independent axes—**Format** (6 aspect/frame-rate/loudness formats), **Theme** (colors, typography, captions, and surfaces), **Medium & Motion** (25 rendering and motion presets), **Voice & Editorial** (6 language, audience, script, voiceover, pacing, and SFX presets), and **Shot Recipes** (15 reusable per-scene layouts)—paired with 6 one-click **Starter Bundles** so any axis can be swapped cleanly without duplicating settings.",
+          "desc": ""
+        },
+        {
+          "title": "**Interactive Studio Visual Configurator (`Brand` Tab):** Turned the **Video Creation Studio** `Brand` tab into a live visual configurator featuring a pinned intersection preview (aspect ratio, safe zones, palette, fonts, runtime badge, and caption preview) and 6 dedicated sub-tabs (`Bundles`, `Format`, `Theme`, `Medium & Motion`, `Voice & Editorial`, `Shot Recipes`) with a single-step Studio handoff from chat.",
+          "desc": ""
+        },
+        {
+          "title": "**Native `FRAME.md` & `awesome-design-md` Theme Auto-Install with Font Audit:** Discover and install HyperFrames `frame-presets`, VoltAgent `awesome-design-md` themes, or local `FRAME.md` / `DESIGN.md` files directly into your workspace with safety validation, caching, and automatic font auditing (offering on-demand font downloads, bundled-font mapping, or exact font names).",
+          "desc": ""
+        },
+        {
+          "title": "**Expanded 25-Preset Medium & Motion Catalog:** Added 11 new motion and rendering mediums—including vector character animation, WebGPU liquid-glass UI (with automatic compatibility warnings and fallback guidance), animated data atlases, cinematic code morphs, paper collage cutouts, tactile stop-motion, blueprint vector draw-ons, atmospheric shader transitions, dedicated talking-head framing, 3D product turntables, and beat-locked montages.",
+          "desc": ""
+        },
+        {
+          "title": "**Per-Axis YouTube Research & Selective Style Cloning:** Reference-video analysis and style cloning now extract structured insights per axis (Format, Theme palette, Medium & Motion hints, and Editorial pacing), letting you adopt only selected axes from a reference clip while keeping the rest of your creative profile intact.",
+          "desc": ""
+        },
+        {
+          "title": "**Live-Editable HyperFrames Brand Variables:** Export active Theme colors, caption highlights, and font choices into starter HyperFrames compositions so colors and typography remain editable directly in HyperFrames Studio.",
+          "desc": ""
+        }
+      ],
+      "changed": [
+        {
+          "title": "**Automatic Workspace Profile Upgrade:** Earlier workspace profiles automatically upgrade to the 5-axis creative profile format on load.",
+          "desc": ""
+        }
+      ],
+      "fixed": []
+    },
+    {
+      "version": "2.1.0",
+      "date": "2026-12-23",
+      "isLatest": false,
+      "added": [
+        {
+          "title": "**HyperFrames Block & Component Registry Integration:** Search and install over 400 ready-made HyperFrames video blocks and effect components—including transitions, overlays, lower thirds, kinetic titles, captions, charts, maps, and 3D scenes—directly into your project workspace through guided video routing or the command-line tool, with variable customization and explicit opt-in support for on-device semantic search.",
+          "desc": ""
+        }
+      ],
+      "changed": [],
+      "fixed": []
+    },
+    {
+      "version": "2.0.0",
+      "date": "2026-12-14",
+      "isLatest": false,
+      "added": [],
+      "changed": [
+        {
+          "title": "**User-First Creative Control & Streamlined Production Standards:** Organized the toolkit's production guidelines and guided workflows around user direction—supporting full customization of visual style, audio levels, voiceover speed, pacing, and video length across both horizontal and vertical formats.",
+          "desc": ""
+        },
+        {
+          "title": "**Custom Target Audiences & Multilingual Script Authoring:** Expanded brand profiles, script authoring, and speech alignment to support any custom audience alongside the four starter profiles, with language-aware word and sentence timing across Latin and non-Latin scripts and natural, grammatical script checks without rigid word-count or phrasing constraints.",
+          "desc": ""
+        }
+      ],
+      "fixed": []
+    },
+    {
+      "version": "1.1.1",
+      "date": "2026-12-13",
+      "isLatest": false,
+      "added": [],
+      "changed": [],
+      "fixed": [
+        {
+          "title": "**Studio Inline Script Editing (`Save (mark stale)`):** Aligned storyboard timeline scenes with their matching script segments so saving edited narration in Video Creation Studio updates the intended segment and marks it stale, while blocking empty edits and displaying clear error details.",
+          "desc": ""
+        }
+      ]
+    },
+    {
+      "version": "1.1.0",
+      "date": "2026-12-13",
+      "isLatest": false,
+      "added": [
+        {
+          "title": "**Interactive Target Audience Profiles:** Brand onboarding, script authoring, script checks, and Studio overview cards now prompt for and track your intended viewer depth (**General Public**, **End-Users** by default, **Technical**, or **Experts**), automatically checking non-technical scripts for dense jargon and acronyms so spoken narration and on-screen graphics stay clear and approachable.",
+          "desc": ""
+        }
+      ],
+      "changed": [],
+      "fixed": []
+    },
     {
       "version": "1.0.0",
       "date": "2026-12-13",
-      "isLatest": true,
+      "isLatest": false,
       "added": [],
       "changed": [
         {
@@ -20,7 +148,12 @@
           "desc": ""
         }
       ],
-      "fixed": []
+      "fixed": [
+        {
+          "title": "**Stage Monitor Continuous Video Playback & A/B Compare:** Switched Sidecar audio and video loading to bounded chunked range requests with `Vary: Range` cache isolation and automatic stream-stall recovery, eliminated duplicate A/B candidates for repeated renders of the same file, and sequenced timestamp seeking before playback resumption when toggling A/B Compare.",
+          "desc": ""
+        }
+      ]
     },
     {
       "version": "0.4.3",

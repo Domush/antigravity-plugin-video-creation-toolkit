@@ -2,7 +2,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseMarkdownToChangelog, parseSemver } from '../src/utils/changelog.js';
+import {
+  compareSemver,
+  parseMarkdownToChangelog,
+  parseSemver,
+  pickHighestVersion,
+} from '../src/utils/changelog.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -56,6 +61,21 @@ function resolveMainDir(argv) {
   );
 }
 
+function readExistingFallbackVersion(outputPath) {
+  if (!fs.existsSync(outputPath)) {
+    return null;
+  }
+  const raw = fs.readFileSync(outputPath, 'utf8');
+  let existing;
+  try {
+    existing = JSON.parse(raw);
+  } catch (err) {
+    throw new Error(`Existing ${path.relative(SITE_ROOT, outputPath)} contains invalid JSON: ${err.message}`);
+  }
+  const changelogTop = Array.isArray(existing?.changelog) ? existing.changelog[0]?.version : null;
+  return pickHighestVersion(existing?.version, changelogTop);
+}
+
 function main() {
   const mainDir = resolveMainDir(process.argv.slice(2));
   const pkgPath = path.join(mainDir, 'package.json');
@@ -68,10 +88,25 @@ function main() {
     throw new Error(`Missing CHANGELOG.md in main directory: ${changelogPath}`);
   }
 
-  const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+  let pkg;
+  try {
+    pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+  } catch (err) {
+    throw new Error(`Invalid JSON in ${pkgPath}: ${err.message}`);
+  }
   const parsedSemver = parseSemver(pkg?.version);
   if (!parsedSemver) {
     throw new Error(`Invalid or missing version in ${pkgPath}: ${String(pkg?.version)}`);
+  }
+
+  const outputPath = path.join(SITE_ROOT, 'src', 'data', 'liveFallback.json');
+  const existingVersion = readExistingFallbackVersion(outputPath);
+
+  if (existingVersion && compareSemver(existingVersion, parsedSemver.normalized) > 0) {
+    console.log(
+      `Skipped ${path.relative(SITE_ROOT, outputPath)} downgrade: existing v${existingVersion} is newer than incoming v${parsedSemver.normalized} from ${mainDir}. Keeping existing fallback intact.`
+    );
+    return;
   }
 
   const changelogMarkdown = fs.readFileSync(changelogPath, 'utf8');
@@ -80,7 +115,14 @@ function main() {
     throw new Error(`Parsed 0 releases from ${changelogPath}`);
   }
 
-  const outputPath = path.join(SITE_ROOT, 'src', 'data', 'liveFallback.json');
+  const incomingChangelogTop = changelog[0]?.version;
+  if (existingVersion && compareSemver(existingVersion, incomingChangelogTop) > 0) {
+    console.log(
+      `Skipped ${path.relative(SITE_ROOT, outputPath)} changelog downgrade: existing v${existingVersion} is newer than incoming CHANGELOG.md top v${incomingChangelogTop} from ${mainDir}. Keeping existing fallback intact.`
+    );
+    return;
+  }
+
   fs.mkdirSync(path.dirname(outputPath), { recursive: true });
   const payload = {
     version: parsedSemver.normalized,

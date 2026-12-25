@@ -1,9 +1,49 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Menu, X, ExternalLink, Download, BookOpen } from 'lucide-react';
+import { BUNDLED_VERSION } from '../data/siteContent.js';
 
-export default function Navbar({ currentPage, latestVersion, navigateTo }) {
+const NAV_ITEMS = Object.freeze([
+  { id: 'five-axis', label: '5-Axis' },
+  { id: 'series', label: 'Series' },
+  { id: 'mediums', label: 'Mediums' },
+  { id: 'studio', label: 'Studio' },
+  { id: 'router', label: 'Router' },
+  { id: 'mcp-tools', label: 'Tools' },
+]);
+
+function VctMark() {
+  return (
+    <svg
+      viewBox="0 0 36 36"
+      width="32"
+      height="32"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <rect x="2" y="2" width="32" height="32" rx="9" fill="#0d121a" stroke="#2dd4bf" strokeOpacity="0.45" strokeWidth="1.5" />
+      <rect x="7" y="8" width="22" height="15" rx="3" fill="#131a26" stroke="#38bdf8" strokeOpacity="0.7" strokeWidth="1.25" />
+      <rect x="9" y="10.5" width="1.8" height="2" rx="0.5" fill="#2dd4bf" opacity="0.8" />
+      <rect x="9" y="14.5" width="1.8" height="2" rx="0.5" fill="#8b5cf6" opacity="0.8" />
+      <rect x="9" y="18.5" width="1.8" height="2" rx="0.5" fill="#f59e0b" opacity="0.8" />
+      <rect x="25.2" y="10.5" width="1.8" height="2" rx="0.5" fill="#2dd4bf" opacity="0.8" />
+      <rect x="25.2" y="14.5" width="1.8" height="2" rx="0.5" fill="#8b5cf6" opacity="0.8" />
+      <rect x="25.2" y="18.5" width="1.8" height="2" rx="0.5" fill="#f59e0b" opacity="0.8" />
+      <path d="M15.5 11.7 L22 15.5 L15.5 19.3 Z" fill="#f8fafc" />
+      <rect x="7.5" y="25.5" width="8.5" height="2.2" rx="1.1" fill="#2dd4bf" />
+      <rect x="17.5" y="25.5" width="11" height="2.2" rx="1.1" fill="#8b5cf6" />
+      <line x1="18.5" y1="24" x2="18.5" y2="29.5" stroke="#f8fafc" strokeWidth="1.2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export default function Navbar({
+  currentPage = 'home',
+  latestVersion = BUNDLED_VERSION,
+  navigateTo,
+}) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const scrollTimerRef = useRef(null);
+  const menuToggleRef = useRef(null);
 
   useEffect(() => {
     return () => {
@@ -13,149 +53,187 @@ export default function Navbar({ currentPage, latestVersion, navigateTo }) {
     };
   }, []);
 
-  const navLinkClass =
-    'hover:text-emerald-400 transition-colors duration-150 cursor-pointer';
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setMobileOpen(false);
+        if (menuToggleRef.current) {
+          menuToggleRef.current.focus();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [mobileOpen]);
 
   const handleSectionClick = (sectionId) => {
     setMobileOpen(false);
-    if (currentPage !== 'home') {
+    if (currentPage !== 'home' && typeof navigateTo === 'function') {
       navigateTo('home');
       if (scrollTimerRef.current) {
         clearTimeout(scrollTimerRef.current);
       }
       scrollTimerRef.current = setTimeout(() => {
-        const el = document.getElementById(sectionId);
-        if (el) el.scrollIntoView({ behavior: 'smooth' });
+        const target = document.getElementById(sectionId);
+        if (target) target.scrollIntoView({ behavior: 'smooth' });
         scrollTimerRef.current = null;
-      }, 60);
+      }, 70);
       return;
     }
-    const el = document.getElementById(sectionId);
-    if (el) el.scrollIntoView({ behavior: 'smooth' });
+    const target = document.getElementById(sectionId);
+    if (target) target.scrollIntoView({ behavior: 'smooth' });
   };
 
+  const handleChangelogClick = () => {
+    setMobileOpen(false);
+    if (typeof navigateTo === 'function') {
+      navigateTo('changelog');
+    }
+  };
+
+  const handleBrandClick = () => {
+    setMobileOpen(false);
+    if (typeof navigateTo === 'function') {
+      navigateTo('home');
+    }
+  };
+
+  const navLinkClass =
+    'px-2.5 py-1.5 rounded-md text-xs xl:text-sm font-medium text-slate-300 hover:text-teal-300 hover:bg-elevated/70 transition-colors duration-150 whitespace-nowrap';
+
   return (
-    <header className="sticky top-0 z-50 backdrop-blur-md bg-slate-950/80 border-b border-slate-800">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+    <header className="sticky top-0 z-50 border-b border-hairline bg-obsidian/85 backdrop-blur-xl">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
         <button
           type="button"
-          onClick={() => navigateTo('home')}
-          className="flex items-center gap-2.5 text-left group shrink-0"
+          onClick={handleBrandClick}
+          className="flex items-center gap-2.5 text-left group shrink-0 rounded-lg focus-visible:outline-teal-400"
         >
-          <img
-            src="./favicon.svg"
-            alt="Video Creation Toolkit icon"
-            className="w-8 h-8 rounded-lg"
-          />
-          <div>
+          <VctMark />
+          <div className="leading-tight">
             <div className="flex items-center gap-2">
-              <span className="font-bold text-white text-sm sm:text-base tracking-tight group-hover:text-emerald-400 transition-colors">
+              <span className="font-display font-semibold text-slate-100 text-sm sm:text-[15px] tracking-tight group-hover:text-teal-300 transition-colors">
                 Video Creation Toolkit
               </span>
-              <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              <span className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-mono tabular-nums bg-teal-400/10 text-teal-300 border border-teal-400/30">
+                <span className="w-1.5 h-1.5 rounded-full bg-teal-400 animate-pulse-soft" aria-hidden="true" />
                 v{latestVersion}
               </span>
             </div>
-            <div className="text-[11px] font-mono text-slate-400 hidden sm:block">
-              for Google Antigravity App
+            <div className="hidden sm:block text-[11px] font-mono text-slate-400">
+              Google Antigravity Console
             </div>
           </div>
         </button>
 
-        <nav className="hidden md:flex items-center gap-4 lg:gap-5 text-sm font-medium text-slate-300">
-          <button type="button" onClick={() => handleSectionClick('examples')} className={navLinkClass}>
-            Examples
-          </button>
-          <button type="button" onClick={() => handleSectionClick('studio')} className={navLinkClass}>
-            Studio UI
-          </button>
-          <button type="button" onClick={() => handleSectionClick('router')} className={navLinkClass}>
-            Engine Router
-          </button>
-          <button type="button" onClick={() => handleSectionClick('how-it-works')} className={navLinkClass}>
-            Pipeline
-          </button>
-          <button type="button" onClick={() => handleSectionClick('mcp-tools')} className={navLinkClass}>
-            14 MCP Tools
-          </button>
-          <button type="button" onClick={() => handleSectionClick('installation')} className={navLinkClass}>
-            Install
-          </button>
+        <nav
+          aria-label="Primary navigation"
+          className="hidden lg:flex items-center gap-1"
+        >
+          {NAV_ITEMS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => handleSectionClick(item.id)}
+              className={navLinkClass}
+            >
+              {item.label}
+            </button>
+          ))}
           <button
             type="button"
-            onClick={() => {
-              setMobileOpen(false);
-              navigateTo('changelog');
-            }}
-            className={`flex items-center gap-1.5 transition-colors ${
-              currentPage === 'changelog' ? 'text-emerald-400 font-semibold' : 'hover:text-emerald-400'
+            onClick={handleChangelogClick}
+            aria-current={currentPage === 'changelog' ? 'page' : undefined}
+            className={`px-2.5 py-1.5 rounded-md text-xs xl:text-sm font-medium flex items-center gap-1.5 whitespace-nowrap transition-colors duration-150 ${
+              currentPage === 'changelog'
+                ? 'text-teal-300 bg-teal-400/10 border border-teal-400/25'
+                : 'text-slate-300 hover:text-teal-300 hover:bg-elevated/70'
             }`}
           >
-            <BookOpen className="w-3.5 h-3.5" />
+            <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             Changelog
           </button>
         </nav>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2 shrink-0">
           <a
             href="https://github.com/Domush/antigravity-plugin-video-creation-toolkit"
             target="_blank"
-            rel="noreferrer"
-            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900/80 hover:border-slate-500 text-xs font-mono text-slate-300 hover:text-white transition-colors"
+            rel="noopener noreferrer"
+            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-hairline bg-panel/90 hover:border-slate-500 text-xs font-mono text-slate-200 hover:text-white transition-colors whitespace-nowrap"
           >
             GitHub
-            <ExternalLink className="w-3 h-3" />
+            <ExternalLink className="w-3 h-3" aria-hidden="true" />
           </a>
           <button
             type="button"
             onClick={() => handleSectionClick('installation')}
-            className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold px-3.5 py-1.5 rounded-lg text-xs sm:text-sm flex items-center gap-1.5 transition-all shadow-sm"
+            className="bg-teal-400 hover:bg-teal-300 text-obsidian font-semibold px-3 py-1.5 rounded-lg text-xs sm:text-sm inline-flex items-center gap-1.5 transition-colors shadow-glow-teal whitespace-nowrap"
           >
-            <Download className="w-3.5 h-3.5" />
+            <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             Install
           </button>
           <button
+            ref={menuToggleRef}
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
-            className="md:hidden p-2 rounded-lg border border-slate-800 text-slate-300 hover:text-white"
+            className="lg:hidden p-2 rounded-lg border border-hairline bg-panel/80 text-slate-200 hover:text-white hover:border-slate-500 transition-colors"
             aria-label="Toggle navigation menu"
             aria-expanded={mobileOpen}
+            aria-controls="mobile-nav-menu"
           >
-            {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            {mobileOpen ? <X className="w-4 h-4" aria-hidden="true" /> : <Menu className="w-4 h-4" aria-hidden="true" />}
           </button>
         </div>
       </div>
 
       {mobileOpen && (
-        <div className="md:hidden border-t border-slate-800 bg-slate-950/95 px-4 py-4 space-y-2 text-sm text-slate-300">
-          {[
-            ['examples', 'Examples & How to Use'],
-            ['studio', 'Studio UI'],
-            ['router', 'Engine Router'],
-            ['how-it-works', 'Pipeline & Skills'],
-            ['mcp-tools', '14 MCP Tools'],
-            ['installation', 'Install & FAQ'],
-          ].map(([id, label]) => (
+        <nav
+          id="mobile-nav-menu"
+          aria-label="Mobile navigation"
+          className="lg:hidden border-t border-hairline bg-obsidian/95 backdrop-blur-xl px-4 py-3 space-y-1"
+        >
+          <div className="sm:hidden pb-2 mb-2 border-b border-hairline flex items-center justify-between text-xs font-mono text-slate-400">
+            <span>Google Antigravity Console</span>
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-teal-400/10 text-teal-300 border border-teal-400/30 tabular-nums">
+              <span className="w-1.5 h-1.5 rounded-full bg-teal-400" aria-hidden="true" />
+              v{latestVersion}
+            </span>
+          </div>
+          {NAV_ITEMS.map((item) => (
             <button
-              key={id}
+              key={item.id}
               type="button"
-              onClick={() => handleSectionClick(id)}
-              className="block w-full text-left py-2 px-3 rounded-lg hover:bg-slate-900 hover:text-emerald-400"
+              onClick={() => handleSectionClick(item.id)}
+              className="block w-full text-left py-2 px-3 rounded-lg text-sm font-medium text-slate-200 hover:bg-elevated hover:text-teal-300 transition-colors"
             >
-              {label}
+              {item.label}
             </button>
           ))}
           <button
             type="button"
-            onClick={() => {
-              setMobileOpen(false);
-              navigateTo('changelog');
-            }}
-            className="block w-full text-left py-2 px-3 rounded-lg hover:bg-slate-900 hover:text-emerald-400"
+            onClick={handleChangelogClick}
+            className={`w-full text-left py-2 px-3 rounded-lg text-sm font-medium flex items-center gap-2 transition-colors ${
+              currentPage === 'changelog'
+                ? 'bg-teal-400/10 text-teal-300'
+                : 'text-slate-200 hover:bg-elevated hover:text-teal-300'
+            }`}
           >
+            <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
             Changelog (v{latestVersion})
           </button>
-        </div>
+          <a
+            href="https://github.com/Domush/antigravity-plugin-video-creation-toolkit"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-between py-2 px-3 rounded-lg text-sm font-mono text-slate-300 hover:bg-elevated hover:text-white transition-colors"
+          >
+            <span>GitHub Repository</span>
+            <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+          </a>
+        </nav>
       )}
     </header>
   );

@@ -1,150 +1,157 @@
 import liveFallback from './liveFallback.json';
+import { AXIS_SUMMARY } from './axes.js';
+import { MCP_TOOL_SUMMARY } from './tools.js';
 
-export const PIPELINE_STAGES = [
+export const BUNDLED_VERSION = '3.1.0';
+export const BUNDLED_CHANGELOG = Object.freeze(
+  Array.isArray(liveFallback?.changelog) ? liveFallback.changelog : []
+);
+
+export const HERO_METRICS = Object.freeze([
+  { value: String(MCP_TOOL_SUMMARY.totalTools), label: 'MCP Tools', detail: `${MCP_TOOL_SUMMARY.libraryActions} library · ${MCP_TOOL_SUMMARY.brandActions} brand actions` },
+  { value: String(AXIS_SUMMARY.mediums), label: 'Motion Mediums', detail: '3 focused local engines' },
+  { value: '13 + 2', label: 'Themes & Frames', detail: 'FRAME.md & built-in presets' },
+  { value: '400+', label: 'Registry Blocks', detail: 'HyperFrames editable source' },
+]);
+
+export const PIPELINE_STAGES = Object.freeze([
   {
     num: '01',
     title: 'Research & Brand-Aware Script',
     tool: 'vct_research / vct_script',
-    desc: 'Scan YouTube outliers, grade spoken hooks, and author timed script segments with WPM pacing, pauseAfterMs parity, visual cues, and custom forbidden-phrase checks.',
+    desc: 'Scan YouTube outliers, extract per-axis style clues, grade hooks, and author natural narration segments with WPM pacing, pauseAfterMs parity, and forbidden-phrase linting.',
   },
   {
     num: '02',
-    title: 'Interactive Brand Design System',
-    tool: 'vct_brand',
-    desc: 'Run a visual-first 2-round interview ("brand-griller") or clone colors, fonts, pacing, script tone, and voice-cloning profiles into .vct/BRAND.md.',
+    title: '5-Axis Creative Profile & Series Library',
+    tool: 'vct_library / vct_brand',
+    desc: 'Organize videos into inheriting series, configure Format, Theme, Medium & Motion, Voice & Editorial, and Shot Recipes visually in Studio, and install native FRAME.md or DESIGN.md themes.',
   },
   {
     num: '03',
-    title: 'Higgs Audio v3 & Rough Cut',
+    title: 'Higgs Audio v3 & Whisper Rough Cut',
     tool: 'vct_voiceover / vct_transcribe',
-    desc: 'Synthesize local Higgs Audio v3 narration (audio.cpp v0.9.7, auto Q8_0/BF16, Vulkan/Metal/CPU) with paired zero-shot cloning, LUFS normalization, and Whisper cuts.',
+    desc: 'Synthesize local neural narration with paired zero-shot cloning and SHA-256 caching, then strip silences and repeated takes using local multilingual Whisper.',
   },
   {
     num: '04',
-    title: 'Three-Engine Motion Router',
+    title: '3-Engine Router & 25 Mediums',
     tool: 'vct_route',
-    desc: 'Automatically pick HyperFrames (HTML/CSS/GSAP/Canvas/WebGL), FFmpeg, or Blender alongside curated style and shot presets.',
+    desc: 'Route deterministically across HyperFrames (400+ registry blocks), FFmpeg, and Blender using 25 Medium & Motion presets and 15 reusable Shot Recipes with automatic fallback guards.',
   },
   {
     num: '05',
-    title: 'Audio Beat Sync & Async Jobs',
+    title: 'Beat Sync & Series-Tagged Jobs',
     tool: 'vct_beat_sync / vct_status',
-    desc: 'Extract librosa BPM and onset markers, run 7 long-running tools in detached async: true workers, and inspect, tail logs, or cancel jobs with live PID checks.',
+    desc: 'Lock cuts and zooms to librosa BPM/onset markers while running 7 long-running tools in detached async: true workers tagged by Series and Video ID.',
   },
   {
     num: '06',
-    title: 'Asset Approval, Storyboard & QA',
-    tool: 'vct_storyboard / vct_qa',
-    desc: 'Preview candidate assets in Studio Media & Asset Approval, verify aspect-aware contact sheets, audit loudness/frames, and save dated rules via vct_learn.',
+    title: 'Storyboard, Asset Approval & Rule Cascade',
+    tool: 'vct_storyboard / vct_qa / vct_learn',
+    desc: 'Stage candidate media in Studio, inspect aspect-aware contact sheets before full renders, audit EBU R128 loudness, and promote dated rules across Global, Workspace, and Series scopes.',
   },
-];
+]);
 
-export const SKILLS = [
+export const SKILLS = Object.freeze([
   {
     id: 'video-creation-toolkit',
     title: 'Master 6-Stage Orchestrator',
-    desc: 'Coordinates diagnostics, research, brand setup, script authoring, Higgs Audio v3 voiceovers, rough cuts, async jobs, asset consent, and storyboard QA.',
+    desc: 'Coordinates diagnostics, per-axis research, 5-axis creative profiles with Studio handoff, Whisper rough cuts, motion routing, async jobs, and storyboard QA.',
   },
   {
     id: 'yt-research',
     title: 'YouTube & Script Research',
-    desc: 'Outlier multiplier discovery, async Reel/TikTok clip downloads with contact sheets, hook grading, and spoken script linting.',
+    desc: 'Channel outlier analysis, reference clip downloads with contact sheets, hook grading, spoken script linting, and selective per-axis style cloning.',
   },
   {
     id: 'brand-griller',
-    title: 'Brand Griller & Style Cloner',
-    desc: 'Visual/audio-first brand interview or 1–3 reference video cloning producing visual tokens, script rules, and voiceover cloning profiles.',
+    title: '5-Axis Brand & Theme Configurator',
+    desc: 'Pre-selects smart defaults or Starter Bundles, hands off to Video Creation Studio (Workspace Base | Series | This Video), and installs FRAME.md / DESIGN.md themes.',
   },
   {
     id: 'talking-head-cut',
-    title: 'Talking-Head Rough Cut',
-    desc: 'Local multilingual Whisper transcription (supports async: true), silence and repeated-take removal, subtitle export, and overlay assembly.',
+    title: 'Whisper Rough-Cut Pipeline',
+    desc: 'Multilingual local Whisper transcription, automated silence and repeated-take removal, subtitle generation, subject cutout overlays, and rough-cut assembly.',
   },
   {
     id: 'motion-director',
-    title: 'Motion & Engine Director',
-    desc: 'Script-to-voiceover duration sync with pauseAfterMs parity, HyperFrames/FFmpeg/Blender preset routing, librosa beat-sync, and embedded-media guards.',
+    title: '3-Engine Motion Director',
+    desc: 'Routes across HyperFrames (400+ blocks), Blender, and FFmpeg using 25 mediums, 6 formats, 6 editorials, 6 bundles, 15 shot recipes, and librosa beat sync.',
   },
   {
     id: 'visual-qa-learner',
-    title: 'Visual QA & Rule Learner',
-    desc: 'Pre-render aspect-aware storyboard inspection, post-render loudness/frame audits, surgical segment/shot patching, and persistent dated rules.',
+    title: 'Storyboard, QA & Rule Cascade',
+    desc: 'Enforces pre-render contact sheets, post-render frame and loudness QA, surgical timestamped shot patching, and persistent Global/Workspace/Series rules.',
   },
-];
+]);
 
-export const LIFECYCLE_HOOKS = [
+export const LIFECYCLE_HOOKS = Object.freeze([
   {
-    hook: 'PreToolUse',
-    file: 'hooks/pre-tool-use.js',
-    desc: 'Guards against unapproved media overwrites and enforces Brand-First and Storyboard-Before-Render gates across shell commands, file writes, and vct_render without creating .vct/ files in non-video workspaces.',
+    event: 'PreToolUse',
+    matcher: 'run_command | write_file | .*vct_render',
+    script: 'hooks/pre-tool-use.js',
+    timeoutSec: 10,
+    desc: 'Snapshots active composition metadata and guards shell commands, writes, and render invocations against unsafe flags, missing prerequisites, or unverified outputs.',
   },
-];
+]);
 
-export const PRODUCTION_GATES = [
+export const PRODUCTION_GATES = Object.freeze([
   {
-    title: '1. Brand-First Gate',
-    desc: 'Never guess colors, fonts, caption placement, script WPM, or SFX levels — requires .vct/brand-design-system.json via vct_brand before styling or rendering.',
+    id: 'brand-first',
+    title: 'Brand-First 5-Axis Gate',
+    desc: 'Resolves Workspace Base -> Parent Series -> Series -> This Video inheritance via vct_brand(action: "get") or vct_library(action: "resolve_profile") before authoring.',
   },
   {
-    title: '2. Script & Voiceover Gate',
-    desc: 'Author segments via vct_script before synthesizing Higgs Audio v3 narration (paired referenceAudio + referenceText for cloning) so captions and storyboard timings sync.',
+    id: 'script-voice',
+    title: 'Natural Script & Voiceover Gate',
+    desc: 'Authors complete, grammatical narration matching targetAudience, targetWpm, language, and forbiddenPhrases, paired with local Higgs Audio v3 or user recordings.',
   },
   {
-    title: '3. Storyboard-Before-Render Gate',
-    desc: 'Save structured shot plans via vct_storyboard (or vct_script to_storyboard), generate labeled stills or contact sheets, and inspect PNGs before full MP4 renders.',
+    id: 'asset-consent',
+    title: 'Asset Consent & Preview Gate',
+    desc: 'Stages candidate clips, images, logos, music beds, and voice samples in per-video media-review.json for explicit approval inside Video Creation Studio.',
   },
   {
-    title: '4. Smoke-Test First',
-    desc: 'Validate new motion templates, shaders, or heavy compositions with a short previewSeconds (7–10s) slice before launching full-duration encodes.',
+    id: 'storyboard-first',
+    title: 'Storyboard-Before-Render Gate',
+    desc: 'Captures aspect-aware per-shot stills or contact sheets via vct_storyboard and visually inspects the PNG output before committing to full-length renders.',
   },
   {
-    title: '5. Timestamped Feedback & Rule Persistence',
-    desc: 'Patch only affected shots or script segments (patch_segment + synthesize_segment) and save a dated rule via vct_learn without regenerating untouched scenes.',
+    id: 'smoke-test',
+    title: 'Smoke-Test First',
+    desc: 'Validates new compositions, 3D scenes, and transitions with a 7–10s previewSeconds slice before running full-duration deterministic renders.',
   },
   {
-    title: '6. No Raw Binary Dumps',
-    desc: 'Never flood chat with FFmpeg stderr logs or word-level JSON payloads — surface compact tool summaries and inspect contact_sheet / qa_frames PNGs directly.',
+    id: 'rule-persistence',
+    title: 'Timestamped Patch & Rule Cascade',
+    desc: 'On revision notes (for example, "at 0:23 center text"), patches only the affected shot or segment and persists dated rules to Global, Workspace, or Series scope.',
   },
-  {
-    title: '7. Async Background Jobs & vct_status Polling',
-    desc: 'Run long tools with async: true to receive a jobId immediately, then poll via vct_status (get, list, logs, cancel) paired with sleep/wake scheduling.',
-  },
-  {
-    title: '8. Media & Asset Consent Gate',
-    desc: 'Never silently pick or embed workspace clips, images, logos, music, or voice WAVs — surface candidates in Studio Media & Asset Approval or contact sheets first.',
-  },
-  {
-    title: '9. Visual/Audio-First Interactive Selection Gate',
-    desc: 'Pair creative style, palette, voice, music, and shot choices with concrete visual or audio previews (.vct/media-review.json, .vct/previews/*.html) before asking.',
-  },
-];
+]);
 
-export const FAQ_ITEMS = [
+export const FAQ_ITEMS = Object.freeze([
   {
-    q: 'Does Video Creation Toolkit require cloud APIs or paid video subscriptions?',
-    a: 'No. Everything runs locally on your machine using Node.js 22+, capability-probed FFmpeg/ffprobe, Python (faster-whisper, librosa, yt-dlp, opencv-python-headless, pillow, numpy), Higgs Audio v3 (audio.cpp v0.9.7), Chromium/Edge, HyperFrames, and optional Blender. Zero cloud video subscriptions or telemetry.',
+    q: 'What changed in v3.1.0 compared to earlier releases?',
+    a: 'v3.1.0 introduces the Multi-Video & Series Library (inheriting series hierarchies, sparse 4-axis overrides, companion Spawn Cut lineage without duplicating media, Series-scoped learned rules, and Studio top-header switching with tagged Activity jobs), building directly on v3.0.0\'s 5-axis creative profile architecture, 25 mediums, 15 shot recipes, and native FRAME.md / DESIGN.md theme installer.',
   },
   {
-    q: 'How do Higgs Audio v3 local voiceovers and zero-shot cloning work?',
-    a: 'vct_voiceover runs Higgs Audio v3 via audio.cpp v0.9.7 with automatic OS/arch binary & GGUF model downloads, HTTP Range (.part) resume, Vulkan/Metal GPU acceleration with automatic CPU fallback, and VRAM/RAM-aware Q8_0 (~5.1 GB) or BF16 (~8.5 GB) quantization. Supply a workspace .wav clip with its verbatim referenceText for zero-shot cloning, plus SHA-256 segment caching, LUFS normalization, Whisper captions, and pauseAfterMs storyboard sync.',
+    q: 'How do 5-axis creative profiles and inheritance work?',
+    a: 'Projects separate styling into Format (6 presets), Theme (2 built-in + 13 installable HyperFrames FRAME.md presets + VoltAgent awesome-design-md), Medium & Motion (25 presets), Voice & Editorial (6 presets), and Shot Recipes (15 reusable layouts). Each workspace defines a base .vct/profile.json, while Series, child Series, and individual Videos store sparse overrides resolved with leaf-level provenance.',
   },
   {
-    q: 'How do detached async jobs and project-local .vct/ isolation work?',
-    a: 'Seven long-running tools (vct_render, vct_voiceover, vct_storyboard, vct_transcribe, vct_beat_sync, vct_research, vct_brand) accept async: true to spawn a detached background worker and return a jobId immediately. Poll progress, tail .vct/logs/ lines, or cancel with live PID reconciliation via vct_status. Read-only diagnostics and unrelated workspaces never create .vct/ directories — workspace state initializes only once you explicitly start or save a video project.',
+    q: 'How do companion cuts (Spawn Cut) avoid duplicating large video files?',
+    a: 'Calling vct_library(action: "video_spawn_cut") or clicking Spawn Cut in Studio creates a derivative video linked to the parent footage and transcript in place—such as spinning a 9:16 vertical Short from a 16:9 review—while optionally cloning the draft script and storyboard as an independent editing starting point.',
   },
   {
-    q: 'What happens if HyperFrames or Blender is not installed yet?',
-    a: 'vct_doctor probes FFmpeg (libx264, aac, subtitles), Vulkan/Metal GPUs, Python modules, browsers, HyperFrames, and Blender, returning OS-specific install commands. Meanwhile, vct_route computes a deterministic fallback chain (for example Blender -> HyperFrames -> FFmpeg) so your workflow keeps moving.',
+    q: 'Which rendering engines are supported in v3.1.0?',
+    a: 'The toolkit focuses cleanly on 3 local engines: HyperFrames (deterministic HTML/CSS/GSAP/Canvas/SVG/WebGL/WebGPU motion graphics with 400+ editable registry blocks), FFmpeg (Whisper rough cuts, talking-head edits, beat-locked montages, and EBU R128 loudness mastering), and Blender (headless Cycles PBR 3D turntables and exploded hardware CGI).',
   },
   {
-    q: 'How do Media & Asset Approval and Storyboard gates protect renders?',
-    a: 'Candidate images, videos, audio clips, and HTML comparison sheets in .vct/media-review.json or .vct/previews/*.html appear in the Studio Media & Asset Approval panel for explicit user approval before use. Then vct_storyboard renders aspect-aware stills/contact sheets and vct_render validates a 7–10s previewSeconds smoke test before full encoding.',
+    q: 'How does theme font auditing handle custom fonts?',
+    a: 'Every installed FRAME.md or DESIGN.md theme is audited against the 18 font families bundled with HyperFrames. Missing fonts trigger one of three safe modes: download verified WOFF2 files into .vct/themes/, map to a bundled font family, or pass through exact family names when available locally.',
   },
   {
-    q: 'Can I still finish my edit in CapCut or JianYing?',
-    a: 'Yes. Pass exportJianying: true to vct_render to generate a structured JianYing/CapCut draft folder alongside your rendered MP4, complete with linked media and subtitle tracks.',
+    q: 'Does it require cloud APIs or external subscriptions?',
+    a: 'No. Research, 5-axis configuration, script authoring, Higgs Audio v3 neural voiceovers, Whisper transcription, librosa beat sync, HyperFrames/Blender/FFmpeg rendering, visual QA, and Studio run locally on your machine. Remote fetches occur only when you explicitly install themes from the allowlisted GitHub/Google Fonts hosts or analyze a YouTube URL.',
   },
-];
-
-export const BUNDLED_VERSION = liveFallback.version;
-export const BUNDLED_CHANGELOG = liveFallback.changelog;
+]);

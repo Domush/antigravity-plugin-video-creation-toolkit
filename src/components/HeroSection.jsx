@@ -1,180 +1,309 @@
-import React from 'react';
-import {
-  Zap,
-  BookOpen,
-  ExternalLink,
-  Copy,
-  Check,
-  Film,
-  Layers,
-  Lock,
-  Cpu,
-  PlayCircle,
-  MessageSquare,
-} from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { Copy, Check, ArrowRight, BookOpen, Sliders, Radio, Sparkles } from 'lucide-react';
+import { STARTER_BUNDLES, FORMATS, BUILTIN_THEMES, MEDIUMS, EDITORIALS } from '../data/axes.js';
+import { BUNDLED_VERSION, HERO_METRICS } from '../data/siteContent.js';
 
-export default function HeroSection({ latestVersion, navigateTo, copiedText, onCopy }) {
-  const installCmd = 'npx antigravity-plugin-video-creation-toolkit install';
-  const samplePrompt =
-    'Make a 15s 16:9 60fps indie game teaser synced to trailer_synth.wav with retro CRT pixel effects.';
-  const isCopied = copiedText === installCmd;
-  const isPromptCopied = copiedText === samplePrompt;
+const INSTALL_CMD = 'npx antigravity-plugin-video-creation-toolkit install';
+const BUNDLE_ORDER = ['creator', 'dev-technical', 'documentary', 'shorts-vertical', 'tech-promo', 'neutral'];
+const ORDERED_BUNDLES = BUNDLE_ORDER.map((id) => STARTER_BUNDLES.find((b) => b.id === id)).filter(Boolean);
+
+const CAPTION_SAMPLE_BY_EDITORIAL = Object.freeze({
+  'creator-casual': 'Here is why local cuts beat cloud queues.',
+  'dev-changelog': 'v3.1.0 ships inheriting series profiles.',
+  'doc-narrator': 'Every frame obeys deterministic timing.',
+  'news-brief': 'Stop duplicating 4K source footage.',
+  'product-pitch': 'One workspace. Every aspect ratio.',
+  'educator-clear': 'Configure five orthogonal axes once.',
+});
+
+const ENGINE_BADGE = Object.freeze({
+  hyperframes: 'bg-sky-400/10 text-sky-300 border-sky-400/30',
+  ffmpeg: 'bg-teal-400/10 text-teal-300 border-teal-400/30',
+  blender: 'bg-amber-400/10 text-amber-300 border-amber-400/30',
+});
+
+const METRIC_TOP_BAR = ['bg-teal-400', 'bg-sky-400', 'bg-violet-400', 'bg-amber-400'];
+
+function parseDimensions(resolution) {
+  const parts = String(resolution || '1920x1080').split('x').map(Number);
+  return { width: parts[0] > 0 ? parts[0] : 1920, height: parts[1] > 0 ? parts[1] : 1080 };
+}
+
+function AspectWireframe({ format, theme, captionText }) {
+  const { width, height } = parseDimensions(format.resolution);
+  const scale = Math.min(240 / width, 148 / height);
+  const frameW = Math.round(width * scale);
+  const frameH = Math.round(height * scale);
+  const frameX = Math.round((280 - frameW) / 2);
+  const frameY = Math.round((168 - frameH) / 2);
+  const safeTop = Math.round(format.safeZones.top * scale);
+  const safeRight = Math.round(format.safeZones.right * scale);
+  const safeBottom = Math.round(format.safeZones.bottom * scale);
+  const safeLeft = Math.round(format.safeZones.left * scale);
+  const safeW = Math.max(24, frameW - safeLeft - safeRight);
+  const safeH = Math.max(24, frameH - safeTop - safeBottom);
+  const bottomPct = Math.max(8, Math.round(((168 - (frameY + frameH)) / 168) * 100) + 5);
 
   return (
-    <section className="relative overflow-hidden pt-12 pb-20 sm:pt-20 sm:pb-24">
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(16,185,129,0.12),transparent_55%)] pointer-events-none" />
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_80%_20%,_rgba(34,211,238,0.10),transparent_45%)] pointer-events-none" />
+    <div className="relative rounded-xl border border-hairline bg-obsidian/90 p-3 overflow-hidden">
+      <div className="flex items-center justify-between text-[10px] font-mono text-slate-400 mb-1.5">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="w-1.5 h-1.5 rounded-full bg-teal-400" aria-hidden="true" />
+          SAFE-ZONE MONITOR
+        </span>
+        <span className="tabular-nums text-slate-300">{format.aspectRatio} · {format.resolution}</span>
+      </div>
+      <div className="relative">
+        <svg
+          viewBox="0 0 280 168"
+          className="w-full h-auto block"
+          role="img"
+          aria-label={`${format.name} safe-zone wireframe at ${format.resolution}`}
+        >
+          <rect x="0" y="0" width="280" height="168" rx="8" fill="#07090d" />
+          <rect x={frameX} y={frameY} width={frameW} height={frameH} rx="4" fill={theme.colors.background} stroke="rgba(148,163,184,0.45)" strokeWidth="1.25" />
+          <rect
+            x={frameX + safeLeft}
+            y={frameY + safeTop}
+            width={safeW}
+            height={safeH}
+            rx="2"
+            fill={theme.colors.surface}
+            fillOpacity="0.6"
+            stroke="#2dd4bf"
+            strokeWidth="1"
+            strokeDasharray="4 3"
+          />
+          <line x1={frameX + frameW / 2} y1={frameY + safeTop + 6} x2={frameX + frameW / 2} y2={frameY + safeTop + safeH - 6} stroke="rgba(148,163,184,0.16)" strokeWidth="0.75" />
+          <line x1={frameX + safeLeft + 6} y1={frameY + safeTop + safeH / 2} x2={frameX + safeLeft + safeW - 6} y2={frameY + safeTop + safeH / 2} stroke="rgba(148,163,184,0.16)" strokeWidth="0.75" />
+        </svg>
+        <div
+          className="pointer-events-none absolute left-1/2 -translate-x-1/2 max-w-[88%] truncate bg-obsidian/85 border border-hairline px-2 py-0.5 rounded text-[10px] font-medium text-slate-100 leading-snug backdrop-blur-sm"
+          style={{ bottom: `${bottomPct}%` }}
+        >
+          {captionText}
+        </div>
+      </div>
+    </div>
+  );
+}
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
-        <div className="text-center max-w-4xl mx-auto space-y-6">
-          <div className="inline-flex items-center gap-2 bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 px-3.5 py-1 rounded-full text-xs font-mono">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span>v{latestVersion} • Local-First AI Video Pipeline for Google Antigravity</span>
-          </div>
+export default function HeroSection({ latestVersion = BUNDLED_VERSION, navigateTo, copiedText = '', onCopy }) {
+  const [activeBundleId, setActiveBundleId] = useState('dev-technical');
+  const isCopied = copiedText === INSTALL_CMD;
 
-          <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-white leading-[1.08]">
-            Studio-Grade AI Video.{' '}
-            <span className="bg-gradient-to-r from-emerald-400 via-cyan-400 to-indigo-400 bg-clip-text text-transparent">
-              Code-Driven &amp; Brand-Locked.
-            </span>
-          </h1>
+  const activeConfig = useMemo(() => {
+    const bundle = ORDERED_BUNDLES.find((b) => b.id === activeBundleId) || ORDERED_BUNDLES[0];
+    const format = FORMATS.find((f) => f.id === bundle.format) || FORMATS[0];
+    const theme = BUILTIN_THEMES.find((t) => t.id === bundle.theme) || BUILTIN_THEMES[0];
+    const medium = MEDIUMS.find((m) => m.id === bundle.medium) || MEDIUMS[0];
+    const editorial = EDITORIALS.find((e) => e.id === bundle.editorial) || EDITORIALS[0];
+    return { bundle, format, theme, medium, editorial };
+  }, [activeBundleId]);
 
-          <p className="text-base sm:text-xl text-slate-400 max-w-3xl mx-auto leading-relaxed">
-            Install once, then{' '}
-            <strong className="text-slate-200">chat in plain English inside any Antigravity workspace</strong>{' '}
-            — with project-local <code className="text-emerald-300 text-sm">.vct/</code> isolation and detached async workers. Research YouTube outliers, lock your brand, write timed scripts, synthesize{' '}
-            <strong className="text-slate-200">Higgs Audio v3</strong> voiceovers with zero-shot cloning, rough-cut speech with Whisper, beat-sync with librosa, and render across{' '}
-            <strong className="text-slate-200">3 focused local engines</strong> and{' '}
-            <strong className="text-slate-200">29 curated presets</strong>, verified via Studio Media Approval and storyboard contact sheets.
-          </p>
+  const handleInstallCopy = () => {
+    if (typeof onCopy === 'function') onCopy(INSTALL_CMD);
+  };
 
-          <div className="flex flex-wrap items-center justify-center gap-4 pt-3">
-            <a
-              href="#router"
-              className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold px-6 py-3 rounded-xl flex items-center gap-2 shadow-lg hover:shadow-emerald-500/20 transition-all text-sm sm:text-base"
-            >
-              <Zap className="w-5 h-5 text-slate-950 fill-slate-950" />
-              Try Engine Router
-            </a>
+  const swatchEntries = [
+    { key: 'BG', hex: activeConfig.theme.colors.background },
+    { key: 'SRF', hex: activeConfig.theme.colors.surface },
+    { key: 'ACC', hex: activeConfig.theme.colors.accent },
+    { key: 'TXT', hex: activeConfig.theme.colors.text },
+    { key: 'BRD', hex: activeConfig.theme.colors.border },
+  ];
 
-            <a
-              href="#examples"
-              className="bg-slate-900 hover:bg-slate-800 border border-emerald-500/40 text-emerald-300 font-semibold px-6 py-3 rounded-xl flex items-center gap-2 transition-all text-sm sm:text-base"
-            >
-              <PlayCircle className="w-5 h-5 text-emerald-400" />
-              How to Use &amp; 4 Examples
-            </a>
+  const engineStyle = ENGINE_BADGE[activeConfig.medium.engine] || ENGINE_BADGE.hyperframes;
 
-            <button
-              type="button"
-              onClick={() => navigateTo('changelog')}
-              className="bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-semibold px-5 py-3 rounded-xl flex items-center gap-2 transition-all text-sm sm:text-base"
-            >
-              <BookOpen className="w-5 h-5 text-cyan-400" />
-              Changelog (v{latestVersion})
-            </button>
+  return (
+    <section className="relative overflow-hidden control-grid-bg film-grain-overlay border-b border-hairline">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-16 sm:pt-16 sm:pb-20 relative">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+          {/* Left Console Copy */}
+          <div className="lg:col-span-7 space-y-6 animate-fade-up">
+            <div className="inline-flex items-center gap-2 rounded-full border border-teal-400/30 bg-teal-400/10 px-3.5 py-1 text-xs font-mono text-teal-300">
+              <Radio className="w-3.5 h-3.5 animate-pulse-soft" aria-hidden="true" />
+              <span className="tabular-nums">v{latestVersion} · Local-First Video Production Console</span>
+            </div>
 
-            <a
-              href="https://github.com/Domush/antigravity-plugin-video-creation-toolkit"
-              target="_blank"
-              rel="noreferrer"
-              className="bg-transparent hover:bg-slate-900/80 border border-slate-800 text-slate-300 hover:text-white px-5 py-3 rounded-xl flex items-center gap-2 transition-all text-sm"
-            >
-              <ExternalLink className="w-4 h-4" />
-              GitHub
-            </a>
-          </div>
+            <h1 className="font-display text-4xl sm:text-5xl xl:text-6xl font-bold tracking-tight text-slate-50 leading-[1.06]">
+              Direct Every Frame.
+              <span className="block text-teal-400 mt-1">Ship Whole Series.</span>
+            </h1>
 
-          <div className="pt-2 max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-3 text-left">
-            <div>
+            <p className="text-base sm:text-lg text-slate-300 max-w-2xl leading-relaxed">
+              Separate <strong className="text-slate-100">Format</strong>, <strong className="text-slate-100">Theme</strong>,{' '}
+              <strong className="text-slate-100">Medium &amp; Motion</strong>, <strong className="text-slate-100">Voice &amp; Editorial</strong>, and{' '}
+              <strong className="text-slate-100">Shot Recipes</strong> into inheriting series profiles. Synthesize local{' '}
+              <strong className="text-slate-100">Higgs Audio v3</strong> narration, rough-cut with Whisper, and render deterministically across{' '}
+              <strong className="text-sky-300">HyperFrames</strong>, <strong className="text-teal-300">FFmpeg</strong>, and{' '}
+              <strong className="text-amber-300">Blender</strong>.
+            </p>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <a
+                href="#five-axis"
+                className="inline-flex items-center gap-2 rounded-xl bg-teal-400 hover:bg-teal-300 text-obsidian font-semibold px-5 py-2.5 text-sm transition-colors shadow-glow-teal"
+              >
+                <Sliders className="w-4 h-4" aria-hidden="true" />
+                Explore 5-Axis System
+              </a>
+              <a
+                href="#series"
+                className="inline-flex items-center gap-2 rounded-xl border border-violet-400/35 bg-violet-400/10 hover:bg-violet-400/20 text-violet-200 font-semibold px-5 py-2.5 text-sm transition-colors"
+              >
+                Series Library
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </a>
               <button
                 type="button"
-                onClick={() => onCopy(installCmd)}
-                aria-label={
-                  isCopied
-                    ? 'Install command copied to clipboard'
-                    : `Copy install command: ${installCmd}`
-                }
-                className="w-full cursor-pointer group bg-black/80 border border-slate-800 hover:border-emerald-500/50 rounded-lg p-3 px-4 font-mono text-xs text-slate-300 flex items-center justify-between transition-colors shadow-inner"
+                onClick={() => navigateTo && navigateTo('changelog')}
+                className="inline-flex items-center gap-2 rounded-xl border border-hairline bg-panel/90 hover:border-slate-500 text-slate-200 hover:text-white font-medium px-4 py-2.5 text-sm transition-colors"
               >
-                <div className="flex items-center gap-2 truncate">
-                  <span className="text-emerald-500 font-bold">$</span>
-                  <span className="text-slate-200 truncate">{installCmd}</span>
+                <BookOpen className="w-4 h-4 text-sky-400" aria-hidden="true" />
+                v{latestVersion} Notes
+              </button>
+            </div>
+
+            <div className="max-w-xl">
+              <button
+                type="button"
+                onClick={handleInstallCopy}
+                aria-label={isCopied ? 'Install command copied to clipboard' : `Copy install command: ${INSTALL_CMD}`}
+                className="w-full group flex items-center justify-between gap-3 rounded-xl border border-hairline hover:border-teal-400/50 bg-obsidian/90 px-4 py-3 font-mono text-xs sm:text-[13px] transition-colors"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="text-teal-400 font-bold shrink-0">$</span>
+                  <span className="text-slate-100 truncate">{INSTALL_CMD}</span>
                 </div>
-                <span className="text-slate-400 group-hover:text-emerald-400 flex items-center gap-1 text-xs shrink-0 ml-2">
-                  {isCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                <span aria-live="polite" className="inline-flex items-center gap-1.5 text-xs shrink-0 text-slate-300 group-hover:text-teal-300">
+                  {isCopied ? <Check className="w-3.5 h-3.5 text-teal-400" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />}
                   {isCopied ? 'Copied' : 'Copy'}
                 </span>
               </button>
-              <p className="text-[11px] text-slate-500 mt-1.5 font-mono text-center md:text-left">
-                1. Global install into <code className="text-slate-400">~/.gemini/config/plugins/video-creation-toolkit</code>
+              <p className="mt-1.5 text-[11px] font-mono text-slate-400">
+                Installs globally into <code className="text-slate-300">~/.gemini/config/plugins/</code> · Zero cloud API keys required
               </p>
             </div>
 
-            <div>
-              <button
-                type="button"
-                onClick={() => onCopy(samplePrompt)}
-                aria-label={
-                  isPromptCopied
-                    ? 'Sample prompt copied to clipboard'
-                    : `Copy sample prompt: ${samplePrompt}`
-                }
-                className="w-full cursor-pointer group bg-black/80 border border-slate-800 hover:border-cyan-500/50 rounded-lg p-3 px-4 font-mono text-xs text-slate-300 flex items-center justify-between transition-colors shadow-inner"
-              >
-                <div className="flex items-center gap-2 truncate">
-                  <MessageSquare className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                  <span className="text-slate-200 truncate">&ldquo;{samplePrompt}&rdquo;</span>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+              {HERO_METRICS.map((metric, idx) => (
+                <div key={metric.label} className="glass-panel rounded-xl px-3.5 py-3 relative overflow-hidden">
+                  <div className={`absolute top-0 left-0 right-0 h-[2px] ${METRIC_TOP_BAR[idx] || 'bg-teal-400'}`} aria-hidden="true" />
+                  <div className="font-display text-2xl font-bold text-slate-50 tabular-nums leading-tight">{metric.value}</div>
+                  <div className="text-xs font-medium text-slate-200 mt-0.5">{metric.label}</div>
+                  <div className="text-[11px] font-mono text-slate-400 mt-0.5 leading-snug">{metric.detail}</div>
                 </div>
-                <span className="text-slate-400 group-hover:text-cyan-400 flex items-center gap-1 text-xs shrink-0 ml-2">
-                  {isPromptCopied ? <Check className="w-3.5 h-3.5 text-cyan-400" /> : <Copy className="w-3.5 h-3.5" />}
-                  {isPromptCopied ? 'Copied' : 'Try prompt'}
+              ))}
+            </div>
+          </div>
+
+          {/* Right Live 5-Axis Composer Card */}
+          <aside
+            aria-label="Live 5-Axis Starter Bundle Composer"
+            className="lg:col-span-5 glass-panel-elevated rounded-panel p-4 sm:p-5 shadow-panel space-y-4 animate-fade-up"
+          >
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-hairline">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-teal-400" aria-hidden="true" />
+                <span className="font-display font-semibold text-sm text-slate-100">Live 5-Axis Composer</span>
+              </div>
+              <span className="text-[11px] font-mono text-slate-400 tabular-nums">6 STARTER BUNDLES</span>
+            </div>
+
+            <div role="group" aria-label="Choose a Starter Bundle" className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+              {ORDERED_BUNDLES.map((bundle) => {
+                const selected = bundle.id === activeConfig.bundle.id;
+                return (
+                  <button
+                    key={bundle.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setActiveBundleId(bundle.id)}
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-mono text-left transition-colors border truncate ${
+                      selected
+                        ? 'bg-teal-400/15 border-teal-400/50 text-teal-200 font-semibold'
+                        : 'bg-panel/80 border-hairline text-slate-300 hover:border-slate-500 hover:text-slate-100'
+                    }`}
+                  >
+                    {bundle.id}
+                  </button>
+                );
+              })}
+            </div>
+
+            <AspectWireframe
+              format={activeConfig.format}
+              theme={activeConfig.theme}
+              captionText={CAPTION_SAMPLE_BY_EDITORIAL[activeConfig.editorial.id] || 'Five axes resolved deterministically.'}
+            />
+
+            <div className="rounded-xl border border-hairline bg-panel/75 p-3 space-y-2">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">Active Medium</div>
+                  <div className="text-sm font-semibold text-slate-100 truncate">{activeConfig.medium.name}</div>
+                </div>
+                <span className={`shrink-0 inline-flex items-center px-2 py-0.5 rounded-md border text-[11px] font-mono ${engineStyle}`}>
+                  {activeConfig.medium.engine} · {activeConfig.medium.runtime}
                 </span>
-              </button>
-              <p className="text-[11px] text-slate-500 mt-1.5 font-mono text-center md:text-left">
-                2. Open any folder in Antigravity &amp; paste a plain-English prompt
-              </p>
+              </div>
+              <p className="text-xs text-slate-300 leading-relaxed">{activeConfig.bundle.description}</p>
             </div>
-          </div>
-        </div>
 
-        {/* Metrics Strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-14 max-w-5xl mx-auto">
-          <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-5 backdrop-blur-sm hover:border-emerald-500/50 transition-colors">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-mono text-slate-400 uppercase tracking-wider">MCP Surface</span>
-              <Cpu className="w-4 h-4 text-emerald-400" />
-            </div>
-            <div className="text-3xl font-extrabold text-white">14 Tools</div>
-            <p className="text-xs text-slate-400 mt-1">7 async-capable workers, projectDir isolation &amp; QA</p>
-          </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="rounded-xl border border-hairline bg-panel/70 p-2.5">
+                <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400 mb-2">
+                  Palette ({activeConfig.theme.id})
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {swatchEntries.map((sw) => (
+                    <div key={sw.key} className="flex-1 min-w-0 text-center">
+                      <div className="h-6 rounded-md border border-white/15" style={{ backgroundColor: sw.hex }} title={`${sw.key}: ${sw.hex}`} />
+                      <div className="text-[10px] font-mono text-slate-400 mt-1">{sw.key}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
 
-          <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-5 backdrop-blur-sm hover:border-emerald-500/50 transition-colors">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-mono text-slate-400 uppercase tracking-wider">Render Engines</span>
-              <Film className="w-4 h-4 text-cyan-400" />
+              <div className="rounded-xl border border-hairline bg-panel/70 p-2.5 space-y-1.5">
+                <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">Font Pairing</div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-slate-400 font-mono text-[10px]">HEAD</span>
+                  <span className="text-slate-100 font-medium">{activeConfig.theme.fonts.heading}</span>
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-slate-400 font-mono text-[10px]">BODY</span>
+                  <span className="text-slate-100 font-medium">{activeConfig.theme.fonts.body}</span>
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-slate-400 font-mono text-[10px]">MONO</span>
+                  <span className="text-teal-300 font-mono text-[11px]">{activeConfig.theme.fonts.mono}</span>
+                </div>
+              </div>
             </div>
-            <div className="text-3xl font-extrabold text-white">3 Engines</div>
-            <p className="text-xs text-slate-400 mt-1">HyperFrames (HTML/Canvas/WebGL), FFmpeg, Blender</p>
-          </div>
 
-          <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-5 backdrop-blur-sm hover:border-emerald-500/50 transition-colors">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-mono text-slate-400 uppercase tracking-wider">Studio &amp; Presets</span>
-              <Layers className="w-4 h-4 text-indigo-400" />
+            <div className="grid grid-cols-4 gap-2 pt-1 text-center">
+              <div className="rounded-lg border border-hairline bg-obsidian/80 px-2 py-2">
+                <div className="text-[10px] font-mono text-slate-400">WPM</div>
+                <div className="text-sm font-mono font-semibold text-slate-100 tabular-nums">{activeConfig.editorial.targetWpm}</div>
+              </div>
+              <div className="rounded-lg border border-hairline bg-obsidian/80 px-2 py-2">
+                <div className="text-[10px] font-mono text-slate-400">LUFS</div>
+                <div className="text-sm font-mono font-semibold text-teal-300 tabular-nums">{activeConfig.format.targetLufs}</div>
+              </div>
+              <div className="rounded-lg border border-hairline bg-obsidian/80 px-2 py-2">
+                <div className="text-[10px] font-mono text-slate-400">FPS</div>
+                <div className="text-sm font-mono font-semibold text-slate-100 tabular-nums">{activeConfig.format.fps}</div>
+              </div>
+              <div className="rounded-lg border border-hairline bg-obsidian/80 px-2 py-2">
+                <div className="text-[10px] font-mono text-slate-400">HOOK</div>
+                <div className="text-[11px] font-mono font-semibold text-amber-300 truncate" title={activeConfig.editorial.hookStyle}>
+                  {activeConfig.editorial.hookStyle.split('-')[0]}
+                </div>
+              </div>
             </div>
-            <div className="text-3xl font-extrabold text-white">29 Presets</div>
-            <p className="text-xs text-slate-400 mt-1">11-panel Studio sidebar, Media Approval &amp; 9 Gates</p>
-          </div>
-
-          <div className="bg-slate-900/70 border border-slate-800 rounded-xl p-5 backdrop-blur-sm hover:border-emerald-500/50 transition-colors">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-mono text-slate-400 uppercase tracking-wider">Cloud Lock-In</span>
-              <Lock className="w-4 h-4 text-emerald-400" />
-            </div>
-            <div className="text-3xl font-extrabold text-white">0 APIs</div>
-            <p className="text-xs text-slate-400 mt-1">Higgs Audio v3, Whisper &amp; optional JianYing export</p>
-          </div>
+          </aside>
         </div>
       </div>
     </section>

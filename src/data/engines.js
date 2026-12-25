@@ -1,377 +1,310 @@
-export const ENGINES = [
-  {
+/**
+ * Focused 3-engine router (HyperFrames, FFmpeg, Blender) powered by the exact v3.1.0
+ * 5-axis catalog in ./axes.js.
+ */
+import {
+  BUILTIN_THEMES,
+  EDITORIALS,
+  FORMATS,
+  MEDIUMS,
+  SHOT_RECIPES,
+  STARTER_BUNDLES,
+} from './axes.js';
+
+export const ENGINES = Object.freeze({
+  hyperframes: {
     id: 'hyperframes',
-    name: 'HyperFrames',
-    badge: 'HTML / GSAP / Canvas / WebGL',
-    tagline: 'Deterministic HTML, SVG, Canvas 2D & WebGL motion composition',
-    bestFor: 'Shorts, plugin reviews, talking-head overlays, SaaS UI demos, 2D diagrams & shaders',
-    requiredRuntimes: ['ffmpeg', 'hyperframes'],
-    fallbackChain: ['ffmpeg'],
-    installHint: 'npm install --save-dev hyperframes',
+    label: 'HyperFrames',
+    tagline: 'Deterministic HTML / CSS / GSAP / Canvas / WebGL / WebGPU Motion Graphics',
+    bestFor:
+      'Editorial UI demos, kinetic typography, Shiki code morphs, D3 data atlases, Lottie characters, Anime.js schematics, Three.js 3D & Rapier physics, and live-editable brand variables.',
+    color: 'teal',
+    runtimeKey: 'hyperframes',
+    registryCount: '400+',
+    installHint: 'npx hyperframes init  (includes Chrome headless capture & bundled fonts)',
+    mediumCount: MEDIUMS.filter((m) => m.engine === 'hyperframes').length,
   },
-  {
+  ffmpeg: {
     id: 'ffmpeg',
-    name: 'FFmpeg Direct',
-    badge: 'Native Pipeline',
-    tagline: 'Zero-overhead rough-cut trimming, concatenation & caption burn-in',
-    bestFor: 'Whisper silence cuts, beat-synced clip montages, loudness normalization',
-    requiredRuntimes: ['ffmpeg'],
-    fallbackChain: [],
-    installHint: 'winget install Gyan.FFmpeg (or brew/apt)',
+    label: 'FFmpeg',
+    tagline: 'Local Media Mastering, Rough Cuts & Beat-Locked Montages',
+    bestFor:
+      'Whisper silence/retake removal, talking-head punch-ins, burned subtitles, librosa beat-locked montages, linear EBU R128 loudness mastering, and audio-video muxing.',
+    color: 'sky',
+    runtimeKey: 'ffmpeg',
+    registryCount: null,
+    installHint: 'winget install Gyan.FFmpeg  |  brew install ffmpeg  |  apt install ffmpeg',
+    mediumCount: MEDIUMS.filter((m) => m.engine === 'ffmpeg').length,
   },
-  {
+  blender: {
     id: 'blender',
-    name: 'Blender Headless',
-    badge: '3D CGI / Cycles',
-    tagline: 'Photorealistic Cycles studio lighting & exploded hardware CGI',
-    bestFor: 'CAD/hardware fly-throughs, exploded callouts, .blend pipelines',
-    requiredRuntimes: ['blender'],
-    fallbackChain: ['hyperframes', 'ffmpeg'],
-    installHint: 'winget install BlenderFoundation.Blender (or brew/apt)',
+    label: 'Blender',
+    tagline: 'Headless Cycles PBR 3D Staging & Exploded Hardware CGI',
+    bestFor:
+      'Photoreal product turntables, anodized metal/glass PBR cyclorama lighting, exploded hardware assemblies, and macro fly-throughs.',
+    color: 'amber',
+    runtimeKey: 'blender',
+    registryCount: null,
+    installHint: 'winget install BlenderFoundation.Blender  |  brew install --cask blender',
+    mediumCount: MEDIUMS.filter((m) => m.engine === 'blender').length,
   },
-];
+});
 
-export const BRAND_TEMPLATES = [
+/**
+ * Enriched Starter Bundles preserving legacy BRAND_TEMPLATES fields for UI components.
+ */
+export const BRAND_TEMPLATES = Object.freeze(
+  STARTER_BUNDLES.map((bundle) => {
+    const format = FORMATS.find((f) => f.id === bundle.format) || FORMATS[0];
+    const theme = BUILTIN_THEMES.find((t) => t.id === bundle.theme) || BUILTIN_THEMES[0];
+    const medium = MEDIUMS.find((m) => m.id === bundle.medium) || MEDIUMS[0];
+    const editorial = EDITORIALS.find((e) => e.id === bundle.editorial) || EDITORIALS[0];
+    return {
+      ...bundle,
+      aspectRatio: format.aspectRatio,
+      resolution: format.resolution,
+      fps: format.fps,
+      targetLufs: format.targetLufs,
+      colors: { ...theme.colors },
+      fonts: { ...theme.fonts },
+      captions: { ...theme.captions },
+      engine: medium.engine,
+      runtime: medium.runtime,
+      targetWpm: editorial.targetWpm,
+      tone: editorial.tone,
+    };
+  })
+);
+
+export const ROUTER_SCENARIOS = Object.freeze([
   {
-    id: 'creator',
-    name: 'Creator Talking-Head',
-    aspectRatio: '16:9',
-    resolution: '1920x1080',
-    fps: 30,
-    colors: { background: '#12131A', surface: '#1E202B', primary: '#4285F4', accent: '#F43F5E', text: '#F8FAFC' },
-  },
-  {
-    id: 'documentary',
-    name: 'Editorial & Documentary',
-    aspectRatio: '16:9',
-    resolution: '1920x1080',
-    fps: 24,
-    colors: { background: '#161412', surface: '#24201C', primary: '#D97706', accent: '#E5E7EB', text: '#F5F5F4' },
-  },
-  {
-    id: 'neutral',
-    name: 'Neutral Studio Baseline',
-    aspectRatio: '16:9',
-    resolution: '1920x1080',
-    fps: 30,
-    colors: { background: '#111827', surface: '#1F2937', primary: '#3B82F6', accent: '#10B981', text: '#F9FAFB' },
-  },
-  {
-    id: 'shorts-vertical',
-    name: 'Vertical Shorts & Reels',
+    id: 'dev-review',
+    label: 'Dev Review & Changelog',
+    contentType: 'dev-review',
+    aesthetic: 'developer telemetry changelog diff',
+    preferredMediumId: 'dev-editorial-telemetry',
+    suggestedBundleId: 'dev-technical',
     aspectRatio: '9:16',
-    resolution: '1080x1920',
-    fps: 30,
-    colors: { background: '#0F172A', surface: '#1E293B', primary: '#38BDF8', accent: '#FB7185', text: '#FFFFFF' },
   },
   {
-    id: 'tech-promo',
-    name: 'SaaS & Product Launch Promo',
+    id: 'product-launch',
+    label: 'Product UI Launch',
+    contentType: 'product-promo',
+    aesthetic: 'clean saas product ui spotlight',
+    preferredMediumId: 'editorial-dark-ui',
+    suggestedBundleId: 'tech-promo',
     aspectRatio: '16:9',
-    resolution: '1920x1080',
-    fps: 60,
-    colors: { background: '#09090B', surface: '#18181B', primary: '#6366F1', accent: '#24C1E0', text: '#FFFFFF' },
   },
-];
+  {
+    id: 'liquid-glass',
+    label: 'Liquid Glass UI (WebGPU)',
+    contentType: 'webgpu-promo',
+    aesthetic: 'frosted liquid glass shader ui aurora',
+    preferredMediumId: 'liquid-glass-ui',
+    suggestedBundleId: 'tech-promo',
+    aspectRatio: '16:9',
+  },
+  {
+    id: 'talking-head',
+    label: 'Talking-Head Rough Cut',
+    contentType: 'talking-head',
+    aesthetic: 'presenter podcast tutorial clean',
+    preferredMediumId: 'talking-head-clean',
+    suggestedBundleId: 'creator',
+    aspectRatio: '16:9',
+  },
+  {
+    id: 'beat-montage',
+    label: 'Beat-Synced Montage',
+    contentType: 'beat-montage',
+    aesthetic: 'fast music beat-sync shorts montage',
+    preferredMediumId: 'kinetic-beat-montage',
+    suggestedBundleId: 'shorts-vertical',
+    aspectRatio: '9:16',
+  },
+  {
+    id: 'code-morph',
+    label: 'Code Morph Cinema',
+    contentType: 'code-tutorial',
+    aesthetic: 'shiki syntax diff magic move terminal',
+    preferredMediumId: 'code-morph-cinema',
+    suggestedBundleId: 'dev-technical',
+    aspectRatio: '16:9',
+  },
+  {
+    id: 'data-atlas',
+    label: 'D3 Data Atlas & Maps',
+    contentType: 'data-explainer',
+    aesthetic: 'd3 choropleth flow maps animated charts',
+    preferredMediumId: 'd3-data-atlas',
+    suggestedBundleId: 'documentary',
+    aspectRatio: '16:9',
+  },
+  {
+    id: 'hardware-cgi',
+    label: 'Exploded Hardware CGI',
+    contentType: '3d-hardware',
+    aesthetic: 'blender cycles photoreal exploded hardware',
+    preferredMediumId: 'blender-exploded-hardware',
+    suggestedBundleId: 'neutral',
+    aspectRatio: '16:9',
+  },
+]);
 
-export const STYLE_PRESETS = [
-  {
-    id: 'opus-saas-glassmorphism',
-    name: 'Opus SaaS Glassmorphic Launch',
-    engine: 'hyperframes',
-    compatibleEngines: ['hyperframes'],
-    brandTemplate: 'tech-promo',
-    sourceFamily: 'opus-video-prompts',
-    tags: ['saas', 'product-launch', 'promo', 'ui', 'glassmorphism'],
-    summary: 'Obsidian canvas with luminous indigo gradients, frosted UI mockups, and crisp cursor spotlights.',
-  },
-  {
-    id: 'opus-kinetic-editorial',
-    name: 'Opus Kinetic Editorial Motion',
-    engine: 'hyperframes',
-    compatibleEngines: ['hyperframes'],
-    brandTemplate: 'creator',
-    sourceFamily: 'opus-video-prompts',
-    tags: ['editorial', 'typography', 'kinetic', 'motion', 'clean'],
-    summary: 'High-contrast Swiss typographic grid with spring-eased word reveals and micro-parallax cards.',
-  },
-  {
-    id: 'lemo-cyber-telemetry',
-    name: 'Lemo Cyber Telemetry HUD',
-    engine: 'hyperframes',
-    compatibleEngines: ['hyperframes'],
-    brandTemplate: 'tech-promo',
-    sourceFamily: 'lemo-opuscar',
-    tags: ['hud', 'telemetry', 'sci-fi', 'terminal', 'technical'],
-    summary: 'Precision monospace telemetry overlays, hairline grids, and electric amber status callouts.',
-  },
-  {
-    id: 'lemo-golden-editorial',
-    name: 'Lemo Golden 35mm Editorial',
-    engine: 'hyperframes',
-    compatibleEngines: ['hyperframes', 'ffmpeg'],
-    brandTemplate: 'documentary',
-    sourceFamily: 'lemo-opuscar',
-    tags: ['film', 'editorial', 'documentary', 'warm', 'essay'],
-    summary: 'Warm Kodak-inspired golden highlights, crisp serif pull-quotes, and unhurried documentary pacing.',
-  },
-  {
-    id: 'lemo-neo-noir',
-    name: 'Lemo Neo-Noir Anamorphic',
-    engine: 'hyperframes',
-    compatibleEngines: ['hyperframes', 'ffmpeg'],
-    brandTemplate: 'documentary',
-    sourceFamily: 'lemo-opuscar',
-    tags: ['film', 'noir', 'cinematic', 'narrative', 'anamorphic'],
-    summary: 'High-contrast tungsten and cyan chiaroscuro with 35mm halation and deliberate camera push-ins.',
-  },
-  {
-    id: 'p5-brush-watercolor',
-    name: 'ClaudeAnimationBase p5.brush Watercolor',
-    engine: 'hyperframes',
-    compatibleEngines: ['hyperframes'],
-    brandTemplate: 'neutral',
-    sourceFamily: 'ClaudeAnimationBase',
-    tags: ['p5', 'hand-painted', '2d', 'watercolor', 'character', 'explainer'],
-    summary: 'Organic hand-painted ink outlines and watercolor washes on warm textured paper via Canvas 2D.',
-  },
-  {
-    id: 'p5-chalk-diagram',
-    name: 'ClaudeAnimationBase Chalkboard Diagram',
-    engine: 'hyperframes',
-    compatibleEngines: ['hyperframes'],
-    brandTemplate: 'neutral',
-    sourceFamily: 'ClaudeAnimationBase',
-    tags: ['p5', 'chalk', 'sketch', 'diagram', 'explainer', 'hand-painted'],
-    summary: 'Expressive charcoal and pastel chalk diagrams drawn stroke-by-stroke on a matte slate board.',
-  },
-  {
-    id: 'pixelfx-arcade-crt',
-    name: 'PixelFX Arcade CRT',
-    engine: 'hyperframes',
-    compatibleEngines: ['hyperframes', 'ffmpeg'],
-    brandTemplate: 'shorts-vertical',
-    sourceFamily: 'pixelfx',
-    tags: ['pixel', 'pixelfx', 'retro', 'arcade', 'crt', '8-bit', 'vfx'],
-    summary: 'Crisp nearest-neighbor 16-bit pixel sprites, ordered dithering, and warm phosphor CRT scanlines.',
-  },
-  {
-    id: 'pixelfx-glitch-hud',
-    name: 'PixelFX Glitch & RGB Split',
-    engine: 'hyperframes',
-    compatibleEngines: ['hyperframes', 'ffmpeg'],
-    brandTemplate: 'tech-promo',
-    sourceFamily: 'pixelfx',
-    tags: ['pixel', 'pixelfx', 'glitch', 'cyber', 'vfx', 'transition'],
-    summary: 'Procedural RGB channel separation, block-slice tears, and pixel-dissolve transition wipes.',
-  },
-  {
-    id: 'threejs-hologram-stage',
-    name: 'Three.js Volumetric Hologram Stage',
-    engine: 'hyperframes',
-    compatibleEngines: ['hyperframes'],
-    brandTemplate: 'tech-promo',
-    sourceFamily: 'threejs-postprocessing',
-    tags: ['3d', 'threejs', 'hologram', 'particles', 'postprocessing', 'spatial'],
-    summary: 'Luminous wireframe and point-cloud 3D stage with Fresnel rim shaders, bloom, and film grain.',
-  },
-  {
-    id: 'threejs-rapier-physics',
-    name: 'Three.js + Rapier Tactile Physics',
-    engine: 'hyperframes',
-    compatibleEngines: ['hyperframes'],
-    brandTemplate: 'tech-promo',
-    sourceFamily: 'threejs-rapier',
-    tags: ['3d', 'threejs', 'physics', 'rapier', 'postprocessing', 'data'],
-    summary: 'Tactile 3D rigid-body simulations with soft contact shadows, bloom, and subtle depth of field.',
-  },
-  {
-    id: 'blender-exploded-hardware',
-    name: 'Blender Studio Exploded CGI',
-    engine: 'blender',
-    compatibleEngines: ['blender', 'hyperframes'],
-    brandTemplate: 'tech-promo',
-    sourceFamily: 'blender',
-    tags: ['blender', 'cgi', '3d', 'hardware', 'exploded', 'cycles'],
-    summary: 'Photoreal studio cyclorama lighting with anodized aluminum/glass PBR shaders and macro fly-throughs.',
-  },
-];
+function pickMedium({ contentType = '', aesthetic = '', mediumId = '' }) {
+  if (mediumId) {
+    const exact = MEDIUMS.find((m) => m.id === mediumId);
+    if (exact) return exact;
+  }
+  const haystack = `${contentType} ${aesthetic}`.toLowerCase();
+  let best = null;
+  let bestScore = -1;
 
-export const SHOT_PRESETS = [
-  { id: 'talking-head-callout', name: 'Talking-Head Subject Callout', engine: 'hyperframes', compatibleEngines: ['hyperframes', 'ffmpeg'], aspectRatios: ['16:9', '9:16'], sourceFamily: 'ytb-edit-kit', tags: ['talking-head', 'callout', 'overlay', 'youtube', 'creator'], summary: 'Speaker frame with subtle push-in, floating B-roll card, and pop-in annotation.' },
-  { id: 'browser-tour', name: '2.5D Browser & UI Spotlight Tour', engine: 'hyperframes', compatibleEngines: ['hyperframes'], aspectRatios: ['16:9', '9:16'], sourceFamily: 'hyperframes-motion', tags: ['saas', 'screen-share', 'ui', 'product-launch', 'cursor'], summary: 'Perspective-tilted browser frame with smooth cursor travel and targeted zoom-ins.' },
-  { id: 'kinetic-chart', name: 'Kinetic Data & Metric Chart', engine: 'hyperframes', compatibleEngines: ['hyperframes'], aspectRatios: ['16:9', '9:16'], sourceFamily: 'hyperframes-motion', tags: ['data', 'chart', 'metrics', 'growth', 'saas', 'explainer'], summary: 'Animated bar, line, or KPI counter chart with callout badge on the peak milestone.' },
-  { id: 'split-versus', name: 'Split-Screen Versus Comparison', engine: 'hyperframes', compatibleEngines: ['hyperframes', 'ffmpeg'], aspectRatios: ['16:9', '9:16'], sourceFamily: 'hyperframes-motion', tags: ['comparison', 'before-after', 'saas', 'promo', 'split'], summary: 'Animated split comparing old vs. new workflows with crisp verdict badges.' },
-  { id: 'word-screen', name: 'Kinetic Word-Screen', engine: 'hyperframes', compatibleEngines: ['hyperframes', 'ffmpeg'], aspectRatios: ['16:9', '9:16', '1:1'], sourceFamily: 'hyperframes-motion', tags: ['typography', 'hook', 'talking-head', 'captions', 'kinetic'], summary: 'Full-screen high-impact word emphasis synced to vocal cadence or beat markers.' },
-  { id: 'lower-third', name: 'Branded Lower-Third Banner', engine: 'hyperframes', compatibleEngines: ['hyperframes', 'ffmpeg'], aspectRatios: ['16:9', '9:16'], sourceFamily: 'ytb-edit-kit', tags: ['lower-third', 'speaker', 'chapter', 'title', 'documentary'], summary: 'Slide-in speaker name, role, or chapter badge anchored safely above caption lanes.' },
-  { id: 'quote-card', name: 'Editorial Quote Card', engine: 'hyperframes', compatibleEngines: ['hyperframes', 'ffmpeg'], aspectRatios: ['16:9', '9:16', '1:1'], sourceFamily: 'lemo-opuscar', tags: ['quote', 'editorial', 'documentary', 'typography', 'narrative'], summary: 'Typographic pull-quote with animated marker highlight sweep and dark glass card.' },
-  { id: 'hand-drawn-diagram', name: 'Hand-Painted Brush Diagram', engine: 'hyperframes', compatibleEngines: ['hyperframes'], aspectRatios: ['16:9', '9:16'], sourceFamily: 'ClaudeAnimationBase', tags: ['p5', 'hand-painted', 'diagram', 'sketch', 'watercolor', 'explainer'], summary: 'Progressive ink-and-watercolor flowchart and character reaction beat via Canvas 2D.' },
-  { id: 'particle-reveal', name: 'Procedural Particle Reveal', engine: 'hyperframes', compatibleEngines: ['hyperframes'], aspectRatios: ['16:9', '9:16', '1:1'], sourceFamily: 'pixelfx', tags: ['particles', 'reveal', 'logo', 'pixel', 'pixelfx', '3d'], summary: 'Swarming particles or pixel sprites coalesce into a hero mark or 3D silhouette.' },
-  { id: 'physics-drop', name: 'Rapier 3D Rigid-Body Drop', engine: 'hyperframes', compatibleEngines: ['hyperframes'], aspectRatios: ['16:9', '9:16', '1:1'], sourceFamily: 'threejs-rapier', tags: ['3d', 'threejs', 'physics', 'rapier', 'explainer', 'blocks'], summary: 'Tactile 3D blocks or tokens drop, collide, and settle under deterministic physics.' },
-  { id: 'exploded-callout', name: 'Exploded 3D Hardware Callout', engine: 'blender', compatibleEngines: ['blender', 'hyperframes'], aspectRatios: ['16:9', '1:1'], sourceFamily: 'blender', tags: ['3d', 'blender', 'hardware', 'exploded', 'cgi', 'callout'], summary: '3D assembly separates along normal axes while leader-line labels track subcomponents.' },
-  { id: 'beat-montage', name: 'Beat-Synced Rapid Montage', engine: 'ffmpeg', compatibleEngines: ['ffmpeg', 'hyperframes'], aspectRatios: ['16:9', '9:16', '1:1'], sourceFamily: 'hyperframes-motion', tags: ['montage', 'beat-sync', 'music', 'shorts', 'b-roll', 'fast'], summary: 'Frame-accurate visual cuts and micro-zooms locked directly to librosa beat markers.' },
-];
+  for (const med of MEDIUMS) {
+    let score = 0;
+    if (haystack.includes(med.id)) score += 10;
+    if (haystack.includes(med.runtime)) score += 4;
+    for (const tag of med.aestheticTags) {
+      if (haystack.includes(tag.toLowerCase())) score += 2;
+    }
+    if (med.name.toLowerCase().split(/\s+/).some((w) => w.length > 3 && haystack.includes(w))) {
+      score += 1;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = med;
+    }
+  }
 
-const FALLBACK_CHAINS = {
-  blender: ['hyperframes', 'ffmpeg'],
-  hyperframes: ['ffmpeg'],
-  ffmpeg: [],
-};
+  return bestScore > 0
+    ? best
+    : MEDIUMS.find((m) => m.id === 'editorial-dark-ui') || MEDIUMS[0];
+}
 
-function checkEngineRuntimes(engineId, runtimes) {
+function pickBundleForMedium(medium, aspectRatio) {
+  const exact = BRAND_TEMPLATES.find((b) => b.medium === medium.id);
+  if (exact) return exact;
+  if (aspectRatio === '9:16') {
+    return BRAND_TEMPLATES.find((b) => b.id === 'dev-technical') || BRAND_TEMPLATES[0];
+  }
+  if (medium.engine === 'blender') {
+    return BRAND_TEMPLATES.find((b) => b.id === 'neutral') || BRAND_TEMPLATES[0];
+  }
+  if (medium.id === 'd3-data-atlas' || medium.id === 'print-paper-essay') {
+    return BRAND_TEMPLATES.find((b) => b.id === 'documentary') || BRAND_TEMPLATES[0];
+  }
+  return BRAND_TEMPLATES.find((b) => b.id === 'tech-promo') || BRAND_TEMPLATES[0];
+}
+
+function evaluateRequirements(medium, runtimes) {
   const missing = [];
-  if (engineId === 'ffmpeg' && !runtimes.ffmpeg) missing.push('ffmpeg');
-  if (engineId === 'hyperframes') {
-    if (!runtimes.ffmpeg) missing.push('ffmpeg');
-    if (!runtimes.hyperframes) missing.push('hyperframes');
-  }
-  if (engineId === 'blender' && !runtimes.blender) missing.push('blender');
-  return { available: missing.length === 0, missing };
-}
+  const warnings = [];
+  const primaryEngineMeta = ENGINES[medium.engine] || ENGINES.hyperframes;
 
-function tokenize(...values) {
-  const tokens = new Set();
-  for (const val of values) {
-    if (!val) continue;
-    for (const part of String(val).toLowerCase().split(/[^a-z0-9.+-]+/)) {
-      if (part.length >= 2) {
-        tokens.add(part);
-        for (const sub of part.split(/[-.+]+/)) {
-          if (sub.length >= 2) tokens.add(sub);
-        }
+  if (runtimes && runtimes[primaryEngineMeta.runtimeKey] === false) {
+    missing.push(primaryEngineMeta.label);
+  }
+
+  for (const req of medium.runtimeRequirements || []) {
+    if (req === 'webgpu-browser') {
+      const hasWebGpu = runtimes?.webgpu === true;
+      if (!hasWebGpu) {
+        missing.push('webgpu-browser');
+        warnings.push(
+          'WebGPU browser support is required for liquid-glass-ui. Falls back cleanly to editorial-dark-ui on non-WebGPU hosts.'
+        );
       }
+    } else if (req === 'blender-cli' && runtimes?.blender === false && !missing.includes('Blender')) {
+      missing.push('blender-cli');
+    } else if (req === 'ffmpeg' && runtimes?.ffmpeg === false && !missing.includes('FFmpeg')) {
+      missing.push('ffmpeg');
+    } else if (req === 'webgl' && runtimes?.webgl === false) {
+      missing.push('webgl');
+      warnings.push('WebGL acceleration is disabled; prefer a DOM/SVG medium or enable headless GPU capture.');
+    } else if (req === 'wasm' && runtimes?.wasm === false) {
+      missing.push('wasm');
+    } else if (req === 'lottie-web' && runtimes?.lottie === false) {
+      missing.push('lottie-web');
     }
   }
-  return tokens;
+
+  return { missing, warnings };
 }
 
-function hasSubstringMatch(token, targetTokens) {
-  for (const target of targetTokens) {
-    if (target.includes(token) || token.includes(target)) {
-      return true;
-    }
-  }
-  return false;
-}
+/**
+ * Deterministic client-side simulator mirroring vct_route across all 25 mediums,
+ * 3 engines, runtime requirements (incl. liquid-glass-ui WebGPU warning & fallback),
+ * compatible shot recipes, and suggested starter bundles.
+ */
+export function simulateRoute({
+  contentType = 'product-promo',
+  aesthetic = 'saas ui spotlight',
+  mediumId = '',
+  aspectRatio = '16:9',
+  runtimes = { hyperframes: true, ffmpeg: true, blender: false, webgpu: false, webgl: true, wasm: true, lottie: true },
+} = {}) {
+  const medium = pickMedium({ contentType, aesthetic, mediumId });
+  const primaryEngineMeta = ENGINES[medium.engine] || ENGINES.hyperframes;
+  const fallbackMedium = medium.fallbackMediumId
+    ? MEDIUMS.find((m) => m.id === medium.fallbackMediumId) || null
+    : null;
+  const { missing, warnings } = evaluateRequirements(medium, runtimes);
+  const runtimeAvailable = missing.length === 0;
 
-function scorePreset(preset, { primaryEngine, contentTokens, aestheticTokens, aspectRatio }) {
-  let score = 0;
-  if (preset.engine === primaryEngine) score += 10;
-  else if (Array.isArray(preset.compatibleEngines) && preset.compatibleEngines.includes(primaryEngine)) score += 4;
-
-  if (Array.isArray(preset.aspectRatios) && preset.aspectRatios.includes(aspectRatio)) {
-    score += 2;
-  }
-
-  const tags = Array.isArray(preset.tags) ? preset.tags : [];
-  const identityTokens = tokenize(preset.id, preset.name, ...tags);
-  const hayTokens = tokenize(
-    preset.id,
-    preset.name,
-    preset.sourceFamily,
-    preset.brandTemplate,
-    preset.summary,
-    ...tags
-  );
-
-  for (const at of aestheticTokens) {
-    if (identityTokens.has(at)) score += 12;
-    else if (hayTokens.has(at)) score += 6;
-    else if (hasSubstringMatch(at, identityTokens)) score += 6;
-    else if (hasSubstringMatch(at, hayTokens)) score += 3;
-  }
-
-  for (const ct of contentTokens) {
-    if (hayTokens.has(ct)) score += 5;
-    else if (hasSubstringMatch(ct, hayTokens)) score += 2;
-  }
-
-  return score;
-}
-
-export function simulateRoute({ contentType, aesthetic, aspectRatio, runtimes }) {
-  const cleanContent = String(contentType || '').trim().toLowerCase();
-  const cleanAesthetic = String(aesthetic || '').trim().toLowerCase();
-  const combined = `${cleanContent} ${cleanAesthetic}`.trim();
-
-  let primaryEngine = 'hyperframes';
-  let reason = 'Default code-driven composition workflow routed to HyperFrames.';
-
-  if (/\b(blender|cgi|cycles|exploded|cad|fly-?through|hardware)\b/.test(combined)) {
-    primaryEngine = 'blender';
-    reason = '3D CGI, exploded hardware, or .blend scene workflow routed to Blender.';
-  } else if (/\b(threejs|three\.js|rapier|physics|hologram|webgl|3d|spatial|3d-data)\b/.test(combined)) {
-    primaryEngine = 'hyperframes';
-    reason = 'Interactive WebGL 3D shaders and physics motion routed to HyperFrames HTML compositions.';
-  } else if (/\b(p5|p5\.brush|watercolor|chalk|hand-?painted|character-?2d|sketch|pixelfx|pixel|retro|arcade|8-?bit|16-?bit|crt|glitch|sprite)\b/.test(combined)) {
-    primaryEngine = 'hyperframes';
-    reason = 'Hand-painted Canvas 2D and procedural pixel/CRT VFX routed to HyperFrames HTML compositions.';
-  } else if (/\b(saas|product-?launch|promo|dashboard|software-?demo|ui-?tour|browser-?tour|talking-?head|screen-?share|youtube|essay|tutorial|documentary|short-?film|narrative|editorial|lemo|noir|hyperframes|quote)\b/.test(combined)) {
-    primaryEngine = 'hyperframes';
-    reason = 'Product UI, talking-head, editorial, or HTML/CSS/GSAP motion workflow routed to HyperFrames.';
-  } else if (/\b(rough-?cut|trim|concat|montage|captions?-?burn|ffmpeg|cut)\b/.test(combined)) {
-    primaryEngine = 'ffmpeg';
-    reason = 'Direct clip assembly, rough-cut trimming, or beat-synced montage routed to FFmpeg.';
-  }
-
-  const primaryCheck = checkEngineRuntimes(primaryEngine, runtimes);
   let fallbackEngine = null;
-  if (!primaryCheck.available) {
-    for (const candidate of FALLBACK_CHAINS[primaryEngine] || []) {
-      if (checkEngineRuntimes(candidate, runtimes).available) {
-        fallbackEngine = candidate;
-        break;
-      }
+  if (!runtimeAvailable) {
+    if (fallbackMedium) {
+      fallbackEngine = ENGINES[fallbackMedium.engine] || ENGINES.hyperframes;
+    } else if (medium.engine === 'blender') {
+      fallbackEngine = ENGINES.hyperframes;
+    } else if (medium.engine === 'hyperframes') {
+      fallbackEngine = ENGINES.ffmpeg;
+    } else {
+      fallbackEngine = ENGINES.hyperframes;
     }
   }
 
-  const contentTokens = tokenize(cleanContent);
-  const aestheticTokens = tokenize(cleanAesthetic);
-  const scoreOpts = { primaryEngine, contentTokens, aestheticTokens, aspectRatio };
+  const suggestedBundle = pickBundleForMedium(medium, aspectRatio);
+  const compatibleShotRecipes = (medium.compatibleShots || [])
+    .map((id) => SHOT_RECIPES.find((s) => s.id === id))
+    .filter(Boolean);
+  const format = FORMATS.find((f) => f.aspectRatio === aspectRatio) || FORMATS[0];
 
-  const stylePresets = [...STYLE_PRESETS]
-    .map((p) => ({ p, s: scorePreset(p, scoreOpts) }))
-    .sort((a, b) => b.s - a.s || a.p.id.localeCompare(b.p.id))
-    .slice(0, 3)
-    .map((x) => x.p);
+  const reason = runtimeAvailable
+    ? `Selected ${medium.name} (${medium.runtime}) on ${primaryEngineMeta.label} with ${compatibleShotRecipes.length} compatible shot recipes.`
+    : fallbackMedium
+      ? `${medium.name} requires ${missing.join(', ')}. Automatic safe fallback routes to ${fallbackMedium.name} (${fallbackMedium.id}) on ${fallbackEngine.label}.`
+      : `${primaryEngineMeta.label} or required capability (${missing.join(', ')}) is unavailable; fallback routes to ${fallbackEngine.label}.`;
 
-  const shotPresets = [...SHOT_PRESETS]
-    .map((p) => ({ p, s: scorePreset(p, scoreOpts) }))
-    .sort((a, b) => b.s - a.s || a.p.id.localeCompare(b.p.id))
-    .slice(0, 4)
-    .map((x) => x.p);
+  const steps = [
+    `vct_brand(action: "get") -> resolve effective ${format.aspectRatio} (${format.resolution} @ ${format.fps}fps) profile`,
+    `vct_route(action: "recommend", contentType: "${contentType}", aspectRatio: "${format.aspectRatio}")`,
+    runtimeAvailable
+      ? `Bind medium "${medium.id}" on ${primaryEngineMeta.label} (runtime: ${medium.runtime})`
+      : fallbackMedium
+        ? `Fallback to "${fallbackMedium.id}" on ${fallbackEngine.label} due to missing ${missing.join(', ')}`
+        : `Fallback to ${fallbackEngine.label} while ${missing.join(', ')} is missing`,
+    `Attach shot recipes: ${compatibleShotRecipes.slice(0, 3).map((s) => s.id).join(', ') || 'word-screen'}`,
+    `vct_storyboard(action: "contact_sheet", async: true) -> visually inspect before full render`,
+  ];
 
-  let brandTemplate = 'neutral';
-  if (aspectRatio === '9:16') brandTemplate = 'shorts-vertical';
-  else if (/\b(saas|product|launch|promo|tech|cyber|hud|telemetry|3d|blender|cgi)\b/.test(combined)) brandTemplate = 'tech-promo';
-  else if (/\b(documentary|noir|film|editorial|essay|narrative|lemo|golden)\b/.test(combined)) brandTemplate = 'documentary';
-  else if (/\b(talking-?head|creator|youtube|tutorial|screen-?share|podcast)\b/.test(combined)) brandTemplate = 'creator';
-
-  const brandMeta = BRAND_TEMPLATES.find((b) => b.id === brandTemplate) || BRAND_TEMPLATES[2];
-  const steps = [{ tool: 'vct_brand', required: true, note: `Initialize "${brandTemplate}" brand design system in .vct/` }];
-  if (/\b(talking-?head|essay|tutorial|podcast|interview|captions?|speech)\b/.test(combined)) {
-    steps.push({ tool: 'vct_transcribe', required: false, note: 'Whisper speech transcription & silence/retake cuts (async: true)' });
-  }
-  if (/\b(beat|music|montage|promo|launch|shorts|reel|tiktok|fast)\b/.test(combined)) {
-    steps.push({ tool: 'vct_beat_sync', required: false, note: 'librosa BPM & frame-aligned onset markers (async: true)' });
-  }
-  steps.push(
-    { tool: 'vct_storyboard', required: true, note: 'Aspect-aware labeled shot stills & contact sheet gate (async: true)' },
-    { tool: 'vct_render', required: true, note: `Smoke-test (previewSeconds: 8) then render via ${fallbackEngine || primaryEngine} (async: true + vct_status)` }
-  );
-
-  const engineMeta = ENGINES.find((e) => e.id === primaryEngine);
   return {
-    primaryEngine,
+    primaryEngine: primaryEngineMeta,
+    medium,
+    format,
+    brandTemplate: suggestedBundle.id,
+    brandMeta: suggestedBundle,
+    suggestedBundle,
+    runtimeAvailable,
+    missingRuntimes: missing,
+    warnings,
     reason,
-    runtimeAvailable: primaryCheck.available,
-    missingRuntimes: primaryCheck.missing,
-    installHint: engineMeta?.installHint || 'Run vct_doctor',
     fallbackEngine,
-    brandTemplate,
-    brandMeta,
-    stylePresets,
-    shotPresets,
+    fallbackMedium,
+    installHint: runtimeAvailable ? null : primaryEngineMeta.installHint,
+    compatibleShots: compatibleShotRecipes,
+    stylePresets: [medium, ...(fallbackMedium ? [fallbackMedium] : [])],
+    shotPresets: compatibleShotRecipes,
     steps,
   };
 }

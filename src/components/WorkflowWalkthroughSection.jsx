@@ -1,291 +1,186 @@
-import React, { useState } from 'react';
-import {
-  MessageSquare,
-  Copy,
-  Check,
-  FolderOpen,
-  Sparkles,
-  Terminal,
-  FileCode2,
-  Wrench,
-  Layers,
-  ArrowRight,
-} from 'lucide-react';
-import { ONBOARDING_STEPS, EXAMPLE_WORKFLOWS } from '../data/workflows.js';
+import React, { useRef, useState } from 'react';
+import { PlayCircle, Copy, Check, ArrowRight, Terminal } from 'lucide-react';
+import { EXAMPLE_WORKFLOWS, ONBOARDING_STEPS } from '../data/workflows.js';
 
-function CopyButton({ text, copiedText, onCopy, label = 'Copy prompt' }) {
-  const isCopied = copiedText === text;
-  return (
-    <button
-      type="button"
-      onClick={() => onCopy(text)}
-      aria-label={isCopied ? 'Copied to clipboard' : `${label} to clipboard`}
-      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 hover:border-emerald-500/50 text-xs font-mono text-slate-200 transition-colors shrink-0"
-    >
-      {isCopied ? (
-        <Check className="w-3.5 h-3.5 text-emerald-400" />
-      ) : (
-        <Copy className="w-3.5 h-3.5 text-slate-400" />
-      )}
-      <span>{isCopied ? 'Copied' : label}</span>
-    </button>
-  );
-}
-
-export default function WorkflowWalkthroughSection({ copiedText, onCopy }) {
+export default function WorkflowWalkthroughSection({ copiedText = '', onCopy }) {
   const [activeId, setActiveId] = useState(EXAMPLE_WORKFLOWS[0].id);
+  const tabRefs = useRef([]);
   const activeWorkflow =
-    EXAMPLE_WORKFLOWS.find((item) => item.id === activeId) || EXAMPLE_WORKFLOWS[0];
+    EXAMPLE_WORKFLOWS.find((w) => w.id === activeId) || EXAMPLE_WORKFLOWS[0];
+
+  const handleTabKeyDown = (event, index) => {
+    let nextIndex = -1;
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % EXAMPLE_WORKFLOWS.length;
+    if (event.key === 'ArrowLeft') nextIndex = (index - 1 + EXAMPLE_WORKFLOWS.length) % EXAMPLE_WORKFLOWS.length;
+    if (event.key === 'Home') nextIndex = 0;
+    if (event.key === 'End') nextIndex = EXAMPLE_WORKFLOWS.length - 1;
+    if (nextIndex === -1) return;
+    event.preventDefault();
+    setActiveId(EXAMPLE_WORKFLOWS[nextIndex].id);
+    if (tabRefs.current[nextIndex]) tabRefs.current[nextIndex].focus();
+  };
+
+  const handleCopy = (cmd) => {
+    if (typeof onCopy === 'function') {
+      onCopy(cmd);
+    }
+  };
 
   return (
-    <section
-      id="examples"
-      className="py-16 sm:py-24 border-t border-slate-900 bg-slate-950/90"
-    >
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-        {/* Header */}
-        <div className="text-center max-w-3xl mx-auto space-y-3">
-          <div className="inline-flex items-center gap-2 bg-emerald-500/10 text-emerald-300 border border-emerald-500/25 px-3.5 py-1 rounded-full text-xs font-mono">
-            <Sparkles className="w-3.5 h-3.5" />
-            Zero Manual CLI Needed
+    <section id="examples" className="py-16 sm:py-24 border-t border-slate-800/70">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+        <div className="max-w-3xl space-y-3">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-teal-500/30 bg-teal-500/10 text-teal-300 font-mono text-xs">
+            <PlayCircle className="w-3.5 h-3.5" />
+            Onboarding &amp; 4 End-to-End Workflows
           </div>
-          <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-white">
-            Start Here: Your First Video in Plain English
+          <h2 className="text-3xl sm:text-4xl font-display font-bold tracking-tight text-white">
+            From Fresh Workspace to Mastered Multi-Cut Series
           </h2>
-          <p className="text-slate-400 text-sm sm:text-base">
-            Install the plugin once, open any folder in Google Antigravity, and describe what you want to make.
-            Antigravity automatically enforces brand locking, media consent previews, script pacing, Higgs Audio v3 voiceovers, async job tracking, storyboarding, 7–10s smoke tests, and visual QA.
+          <p className="text-slate-400 text-sm sm:text-base leading-relaxed">
+            Start in four steps, then explore real v3.1.0 call sequences spanning Series Companion Cuts, native <code className="text-slate-200">FRAME.md</code> theme installs, Higgs Audio v3 rough cuts, and mixed-media Blender CGI.
           </p>
         </div>
 
-        {/* 3-Step Plain-English Onboarding Strip */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {ONBOARDING_STEPS.map((item, idx) => {
-            const isInstallStep = idx === 0;
-            const isCopied = copiedText === item.command;
+        {/* 4-Step Onboarding Stepper */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          {ONBOARDING_STEPS.map((step) => {
+            const isCopied = copiedText === step.cmd;
             return (
-              <div
-                key={item.step}
-                className="bg-slate-900/75 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between gap-3 hover:border-emerald-500/40 transition-colors"
-              >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-mono font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 rounded">
-                      Step {item.step}
-                    </span>
-                    {idx === 0 && <Terminal className="w-4 h-4 text-emerald-400" />}
-                    {idx === 1 && <FolderOpen className="w-4 h-4 text-cyan-400" />}
-                    {idx === 2 && <MessageSquare className="w-4 h-4 text-indigo-400" />}
-                  </div>
-                  <h3 className="text-base font-bold text-white">{item.title}</h3>
-                  <p className="text-xs text-slate-400 leading-relaxed">{item.desc}</p>
-                </div>
-
-                {isInstallStep ? (
+              <div key={step.step} className="glass-panel rounded-2xl p-4 flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-xs text-teal-300 tabular-nums">
+                    STEP {step.step}
+                  </span>
                   <button
                     type="button"
-                    onClick={() => onCopy(item.command)}
-                    aria-label={
-                      isCopied
-                        ? 'Install command copied to clipboard'
-                        : `Copy install command: ${item.command}`
-                    }
-                    className="w-full text-left bg-black/80 border border-slate-800 hover:border-emerald-500/50 rounded-lg px-3 py-2 font-mono text-[11px] text-slate-200 flex items-center justify-between gap-2 transition-colors"
+                    onClick={() => handleCopy(step.cmd)}
+                    aria-label={`Copy command for step ${step.step}`}
+                    className="p-1.5 rounded-md border border-slate-800 bg-slate-900/80 hover:border-teal-400/50 text-slate-400 hover:text-teal-300 transition-colors"
                   >
-                    <span className="truncate">{item.command}</span>
-                    {isCopied ? (
-                      <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    ) : (
-                      <Copy className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                    )}
+                    {isCopied ? <Check className="w-3.5 h-3.5 text-teal-400" /> : <Copy className="w-3.5 h-3.5" />}
                   </button>
-                ) : (
-                  <div className="bg-black/60 border border-slate-800/80 rounded-lg px-3 py-2 font-mono text-[11px] text-cyan-300 truncate">
-                    {item.command}
-                  </div>
-                )}
+                </div>
+                <h3 className="text-sm font-display font-semibold text-white">
+                  {step.title}
+                </h3>
+                <code className="block rounded-lg bg-slate-950 border border-slate-800 px-2.5 py-2 font-mono text-[10px] text-sky-300 break-all">
+                  {step.cmd}
+                </code>
+                <p className="text-xs text-slate-400 leading-relaxed flex-1">
+                  {step.desc}
+                </p>
               </div>
             );
           })}
         </div>
 
-        {/* 4 Interactive End-to-End Example Tabs */}
-        <div className="space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div>
-              <h3 className="text-lg sm:text-xl font-bold text-white">
-                4 Real-World End-to-End Walkthroughs
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-400">
-                Select a scenario to inspect the exact prompt, MCP tools, curated presets, <code className="text-slate-300">.vct/</code> artifacts, and timestamped revision loop.
-              </p>
-            </div>
-          </div>
-
+        {/* Interactive Workflow Selector */}
+        <div className="glass-panel-elevated rounded-2xl overflow-hidden">
           <div
             role="tablist"
-            aria-label="Example video workflows"
-            className="grid grid-cols-2 lg:grid-cols-4 gap-2.5"
+            aria-label="Example production workflows"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-b border-slate-800 bg-[#090d14]"
           >
-            {EXAMPLE_WORKFLOWS.map((wf) => {
-              const selected = wf.id === activeWorkflow.id;
+            {EXAMPLE_WORKFLOWS.map((wf, index) => {
+              const active = wf.id === activeId;
               return (
                 <button
                   key={wf.id}
-                  id={`tab-${wf.id}`}
+                  ref={(el) => { tabRefs.current[index] = el; }}
+                  id={`workflow-tab-${wf.id}`}
                   type="button"
                   role="tab"
-                  aria-selected={selected}
-                  aria-controls={`panel-${wf.id}`}
+                  aria-selected={active}
+                  aria-controls={`workflow-panel-${wf.id}`}
+                  tabIndex={active ? 0 : -1}
                   onClick={() => setActiveId(wf.id)}
-                  className={`text-left px-4 py-3 rounded-xl border transition-all ${
-                    selected
-                      ? 'bg-emerald-500/15 border-emerald-500 text-white shadow-sm glow-emerald-sm'
-                      : 'bg-slate-900/70 border-slate-800 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                  onKeyDown={(e) => handleTabKeyDown(e, index)}
+                  className={`p-4 text-left border-b-2 transition-colors ${
+                    active
+                      ? 'border-teal-400 bg-teal-500/8 text-white'
+                      : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-900/50'
                   }`}
                 >
-                  <div className="text-xs sm:text-sm font-bold truncate">{wf.shortLabel}</div>
-                  <div className="text-[11px] font-mono text-emerald-400/90 mt-0.5 truncate">
-                    {wf.badge}
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-teal-300">
+                      {wf.badge}
+                    </span>
+                    <ArrowRight className={`w-3.5 h-3.5 transition-opacity ${active ? 'opacity-100 text-teal-300' : 'opacity-0'}`} />
+                  </div>
+                  <div className="text-xs sm:text-sm font-display font-semibold leading-snug">
+                    {wf.title}
                   </div>
                 </button>
               );
             })}
           </div>
 
-          {/* Active Workflow Detail Card */}
           <div
+            id={`workflow-panel-${activeWorkflow.id}`}
             role="tabpanel"
-            id={`panel-${activeWorkflow.id}`}
-            aria-labelledby={`tab-${activeWorkflow.id}`}
-            className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 sm:p-7 space-y-6"
+            aria-labelledby={`workflow-tab-${activeWorkflow.id}`}
+            className="p-5 sm:p-6 space-y-6"
           >
-            {/* Overview & Badges */}
-            <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 border-b border-slate-800 pb-5">
-              <div className="space-y-2 max-w-2xl">
-                <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
-                  <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                    {activeWorkflow.formatMeta}
-                  </span>
-                  <span className="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
-                    engine: {activeWorkflow.primaryEngine}
-                  </span>
-                  {activeWorkflow.brandTemplates.map((bt) => (
-                    <span
-                      key={bt}
-                      className="px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/30"
-                    >
-                      brand: {bt}
-                    </span>
-                  ))}
-                </div>
-                <h4 className="text-xl sm:text-2xl font-bold text-white">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="max-w-2xl space-y-1.5">
+                <h3 className="text-xl font-display font-bold text-white">
                   {activeWorkflow.title}
-                </h4>
-                <p className="text-xs sm:text-sm text-slate-300">{activeWorkflow.goal}</p>
+                </h3>
+                <p className="text-sm text-slate-400 leading-relaxed">
+                  {activeWorkflow.summary}
+                </p>
               </div>
-
-              <div className="bg-slate-950/90 border border-slate-800 rounded-xl p-3.5 text-xs space-y-2 lg:w-80 shrink-0">
-                <div className="font-mono text-[11px] uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                  <Layers className="w-3.5 h-3.5 text-cyan-400" />
-                  Presets &amp; Workspace Inputs
-                </div>
-                <div className="text-[11px] font-mono text-slate-300">
-                  <span className="text-slate-500">Styles:</span>{' '}
-                  {activeWorkflow.stylePresets.join(', ')}
-                </div>
-                <div className="text-[11px] font-mono text-slate-300">
-                  <span className="text-slate-500">Shots:</span>{' '}
-                  {activeWorkflow.shotPresets.join(', ')}
-                </div>
-                <div className="text-[11px] font-mono text-slate-300">
-                  <span className="text-slate-500">Skills:</span>{' '}
-                  {activeWorkflow.skills.join(', ')}
-                </div>
-                <div className="text-[11px] font-mono text-slate-400 pt-1 border-t border-slate-800">
-                  <span className="text-slate-500">Files:</span>{' '}
-                  {activeWorkflow.workspaceFiles.join(' • ')}
-                </div>
-              </div>
-            </div>
-
-            {/* Starter Prompt Box */}
-            <div className="bg-black/70 border border-emerald-500/30 rounded-xl p-4 space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs font-mono font-semibold text-emerald-400">
-                  <MessageSquare className="w-3.5 h-3.5" />
-                  What You Type in Antigravity (Starter Prompt)
-                </div>
-                <CopyButton
-                  text={activeWorkflow.starterPrompt}
-                  copiedText={copiedText}
-                  onCopy={onCopy}
-                />
-              </div>
-              <p className="text-xs sm:text-sm text-slate-200 leading-relaxed font-mono bg-slate-950/80 border border-slate-800 rounded-lg p-3">
-                &ldquo;{activeWorkflow.starterPrompt}&rdquo;
-              </p>
-            </div>
-
-            {/* Step-by-Step Stage Walkthrough */}
-            <div className="space-y-3">
-              <div className="text-xs font-mono uppercase tracking-wider text-slate-400">
-                End-to-End Stage Execution
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                {activeWorkflow.stages.map((st) => (
-                  <div
-                    key={st.stage}
-                    className="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-2.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-mono font-bold text-emerald-400">
-                        {st.stage}
-                      </span>
-                      <ArrowRight className="w-3.5 h-3.5 text-slate-600" />
-                    </div>
-                    <div className="text-xs text-slate-300">
-                      <span className="font-semibold text-white">You:</span> {st.userSays}
-                    </div>
-                    <div className="text-[11px] font-mono text-cyan-300 bg-slate-900/90 border border-slate-800 rounded-lg px-2.5 py-1.5">
-                      {st.pluginRuns}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                      <FileCode2 className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-                      {st.artifacts.map((art) => (
-                        <code
-                          key={art}
-                          className="text-[10px] font-mono px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-300 border border-indigo-500/20"
-                        >
-                          {art}
-                        </code>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Timestamped Revision Example */}
-            <div className="bg-amber-500/5 border border-amber-500/30 rounded-xl p-4 sm:p-5 space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs font-mono font-bold text-amber-300">
-                  <Wrench className="w-4 h-4" />
-                  Timestamped Revision Note ({activeWorkflow.revisionExample.timestamp})
-                </div>
-                <span className="text-[11px] font-mono text-amber-200/80 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
-                  Surgical Shot Patch + vct_learn
+              <div className="flex flex-wrap items-center gap-2 text-xs font-mono shrink-0">
+                <span className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-slate-200">
+                  {activeWorkflow.duration}
+                </span>
+                <span className="px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-500/35 text-sky-300">
+                  {activeWorkflow.engine}
                 </span>
               </div>
-              <p className="text-xs sm:text-sm text-white font-medium">
-                &ldquo;{activeWorkflow.revisionExample.note}&rdquo;
-              </p>
-              <p className="text-xs text-slate-300">
-                {activeWorkflow.revisionExample.pluginAction}
-              </p>
-              <code className="block text-[11px] font-mono text-emerald-300 bg-black/70 border border-slate-800 rounded-lg px-3 py-2 overflow-x-auto">
-                {activeWorkflow.revisionExample.learnedRule}
-              </code>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {activeWorkflow.steps.map((step, idx) => {
+                const isCopied = copiedText === step.cmd;
+                return (
+                  <div key={step.label} className="rounded-xl border border-slate-800 bg-slate-950/80 p-4 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="w-5 h-5 rounded-md bg-teal-500/15 border border-teal-400/35 font-mono text-[10px] text-teal-300 flex items-center justify-center tabular-nums shrink-0">
+                          {idx + 1}
+                        </span>
+                        <span className="text-sm font-semibold text-slate-100 truncate">
+                          {step.label}
+                        </span>
+                      </div>
+                      <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 font-mono text-[10px] text-amber-300 shrink-0">
+                        {step.tool}
+                      </span>
+                    </div>
+
+                    <div className="relative rounded-lg bg-[#06090e] border border-slate-800/90 p-2.5 pr-9">
+                      <Terminal className="w-3 h-3 text-slate-500 inline mr-1.5" />
+                      <code className="font-mono text-[11px] text-teal-200 break-all">
+                        {step.cmd}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(step.cmd)}
+                        aria-label={`Copy MCP call for ${step.label}`}
+                        className="absolute top-2 right-2 p-1 rounded hover:bg-slate-800 text-slate-400 hover:text-white transition-colors"
+                      >
+                        {isCopied ? <Check className="w-3.5 h-3.5 text-teal-400" /> : <Copy className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+
+                    <p className="text-xs text-slate-400 leading-relaxed">
+                      {step.detail}
+                    </p>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>

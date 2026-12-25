@@ -1,225 +1,225 @@
-import React, { useState, useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
-  Search,
-  Calendar,
-  ExternalLink,
+  BookOpen,
+  Sparkles,
   RefreshCw,
+  Wrench,
+  GitBranch,
+  Palette,
 } from 'lucide-react';
 
+const HIGHLIGHTS = [
+  {
+    version: 'v3.1.0',
+    tone: 'border-teal-500/40 bg-teal-500/10 text-teal-200',
+    icon: GitBranch,
+    title: 'Multi-Video & Series Library',
+    summary:
+      'Inheriting series hierarchies, sparse 4-axis overrides, Spawn Cut derivative lineage without media duplication, Series-scoped learned rules, and Studio switcher with tagged Activity workers.',
+  },
+  {
+    version: 'v3.0.0',
+    tone: 'border-violet-500/40 bg-violet-500/10 text-violet-200',
+    icon: Palette,
+    title: '5-Axis Profiles & 25 Mediums',
+    summary:
+      'Separated Format, Theme, Medium & Motion, Voice & Editorial, and Shot Recipes with 13 installable HyperFrames FRAME.md presets, VoltAgent awesome-design-md support, and font auditing.',
+  },
+];
+
+const FILTERS = ['all', 'added', 'changed', 'fixed'];
+
+const BUCKET_META = {
+  added: { label: 'Added', tone: 'bg-teal-500/15 text-teal-300 border-teal-500/35' },
+  changed: { label: 'Changed', tone: 'bg-sky-500/15 text-sky-300 border-sky-500/35' },
+  fixed: { label: 'Fixed', tone: 'bg-amber-500/15 text-amber-300 border-amber-500/35' },
+};
+
+const INLINE_MARKDOWN_PATTERN = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+
+/**
+ * Safely render inline markdown (**bold** and `code`) as React elements
+ * without injecting raw HTML.
+ */
+function renderInlineMarkdown(text) {
+  if (typeof text !== 'string' || text.length === 0) {
+    return null;
+  }
+  const parts = text.split(INLINE_MARKDOWN_PATTERN);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-slate-100">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+      return (
+        <code
+          key={idx}
+          className="px-1 py-0.5 rounded bg-slate-900 border border-slate-800 font-mono text-[11px] text-teal-200"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return part;
+  });
+}
+
 export default function ChangelogView({
-  changelogData,
-  latestVersion,
-  loading,
-  sourceLabel,
+  changelogData = [],
+  latestVersion = '3.1.0',
+  loading = false,
+  sourceLabel = 'Bundled Fallback',
   onBackHome,
 }) {
-  const [search, setSearch] = useState('');
-  const [filterType, setFilterType] = useState('all');
+  const [filter, setFilter] = useState('all');
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const matchesItem = (item, version) =>
-      !q ||
-      item.title.toLowerCase().includes(q) ||
-      item.desc.toLowerCase().includes(q) ||
-      version.includes(q);
-    return changelogData
-      .map((rel) => {
-        const added =
-          filterType === 'changed' || filterType === 'fixed'
-            ? []
-            : (rel.added || []).filter((item) => matchesItem(item, rel.version));
-        const changed =
-          filterType === 'added' || filterType === 'fixed'
-            ? []
-            : (rel.changed || []).filter((item) => matchesItem(item, rel.version));
-        const fixed =
-          filterType === 'added' || filterType === 'changed'
-            ? []
-            : (rel.fixed || []).filter((item) => matchesItem(item, rel.version));
-        if (added.length === 0 && changed.length === 0 && fixed.length === 0) return null;
-        return { ...rel, added, changed, fixed };
-      })
-      .filter(Boolean);
-  }, [changelogData, search, filterType]);
+  const releases = useMemo(
+    () => (Array.isArray(changelogData) ? changelogData : []),
+    [changelogData]
+  );
 
   return (
     <section className="py-12 sm:py-16 min-h-[75vh]">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <button
             type="button"
             onClick={onBackHome}
-            className="inline-flex items-center gap-2 text-xs font-mono text-slate-300 hover:text-emerald-400 bg-slate-900 border border-slate-800 px-3.5 py-2 rounded-lg transition-colors"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-700 bg-slate-900/80 hover:border-teal-400/50 text-sm text-slate-200 hover:text-white transition-colors"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-4 h-4 text-teal-400" />
             Back to Overview
           </button>
 
-          <div className="flex items-center gap-2 text-xs font-mono text-slate-400">
-            {loading && <RefreshCw className="w-3.5 h-3.5 animate-spin text-emerald-400" />}
-            <span>Source: {sourceLabel}</span>
-            <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-              Latest v{latestVersion}
+          <div className="flex items-center gap-2 font-mono text-xs">
+            <span className="px-2.5 py-1 rounded-full bg-teal-500/15 border border-teal-500/35 text-teal-300">
+              Latest: v{latestVersion}
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900 border border-slate-700 text-slate-300">
+              <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin text-teal-400' : 'text-slate-500'}`} />
+              {loading ? 'Checking live CHANGELOG…' : sourceLabel}
             </span>
           </div>
         </div>
 
-        <div className="space-y-2">
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
-            Release Changelog
+        <div className="space-y-3">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-sky-500/30 bg-sky-500/10 text-sky-300 font-mono text-xs">
+            <BookOpen className="w-3.5 h-3.5" />
+            Release History
+          </div>
+          <h1 className="text-3xl sm:text-5xl font-display font-bold tracking-tight text-white">
+            Changelog &amp; Release Highlights
           </h1>
-          <p className="text-slate-400 text-sm sm:text-base">
-            Version history for <code className="text-slate-300">antigravity-plugin-video-creation-toolkit</code>.
+          <p className="text-slate-400 text-sm sm:text-base max-w-2xl leading-relaxed">
+            Automatically synced with GitHub <code className="text-slate-200">CHANGELOG.md</code> and the npm registry, falling back cleanly to bundled v{latestVersion} release notes when offline.
           </p>
         </div>
 
-        {/* Filter Bar */}
-        <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between bg-slate-900/70 border border-slate-800 rounded-xl p-3">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Filter features, presets, engines, or versions..."
-              className="w-full bg-black/50 border border-slate-800 rounded-lg pl-9 pr-3 py-2 text-xs font-mono text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-500"
-            />
-          </div>
+        {/* v3.1.0 & v3.0.0 Highlight Banners */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {HIGHLIGHTS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <div key={item.version} className="glass-panel-elevated rounded-2xl p-5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className={`px-2.5 py-0.5 rounded-full border font-mono text-xs ${item.tone}`}>
+                    {item.version}
+                  </span>
+                  <Icon className="w-4 h-4 text-slate-300" />
+                </div>
+                <h2 className="text-lg font-display font-bold text-white">{item.title}</h2>
+                <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">{item.summary}</p>
+              </div>
+            );
+          })}
+        </div>
 
-          <div className="flex items-center gap-2">
-            {[
-              ['all', 'All Types'],
-              ['added', 'Added Only'],
-              ['changed', 'Changed Only'],
-              ['fixed', 'Fixed Only'],
-            ].map(([key, label]) => (
+        {/* Filter Pills */}
+        <div
+          role="group"
+          aria-label="Filter changelog entries"
+          className="flex flex-wrap items-center gap-2 border-b border-slate-800 pb-4"
+        >
+          {FILTERS.map((key) => {
+            const active = filter === key;
+            return (
               <button
                 key={key}
                 type="button"
-                onClick={() => setFilterType(key)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-mono font-medium transition-colors ${
-                  filterType === key
-                    ? 'bg-emerald-500 text-slate-950 font-bold'
-                    : 'bg-black/40 text-slate-400 hover:text-white border border-slate-800'
+                aria-pressed={active}
+                onClick={() => setFilter(key)}
+                className={`px-3 py-1.5 rounded-lg font-mono text-xs uppercase tracking-wider border transition-colors ${
+                  active
+                    ? 'border-teal-400/50 bg-teal-500/15 text-teal-200'
+                    : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:text-slate-200'
                 }`}
               >
-                {label}
+                {key}
               </button>
-            ))}
-          </div>
+            );
+          })}
         </div>
 
-        {/* Release List */}
-        <div className="space-y-8">
-          {filtered.length === 0 ? (
-            <div className="text-center py-16 bg-slate-900/40 border border-slate-800 rounded-xl font-mono text-xs text-slate-400">
-              No release entries match &quot;{search}&quot;.
-            </div>
-          ) : (
-            filtered.map((rel) => (
-              <article
-                key={rel.version}
-                className="bg-slate-900/70 border border-slate-800 rounded-xl p-6 sm:p-8 hover:border-emerald-500/40 transition-colors"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4 mb-6">
-                  <div className="flex items-center gap-3">
-                    <span className="text-2xl font-extrabold text-white font-mono">
+        {/* Release Timeline */}
+        <div className="space-y-6">
+          {releases.map((rel) => {
+            const buckets = ['added', 'changed', 'fixed'].filter(
+              (b) => (filter === 'all' || filter === b) && Array.isArray(rel[b]) && rel[b].length > 0
+            );
+            if (buckets.length === 0 && filter !== 'all') return null;
+
+            return (
+              <article key={rel.version} className="glass-panel rounded-2xl p-5 sm:p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800/80">
+                  <div className="flex items-center gap-2.5">
+                    <h2 className="text-xl font-display font-bold text-white font-mono">
                       v{rel.version}
-                    </span>
+                    </h2>
                     {rel.isLatest && (
-                      <span className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold">
-                        Latest Published
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-teal-500/15 border border-teal-400/40 font-mono text-[10px] text-teal-300">
+                        <Sparkles className="w-3 h-3" />
+                        Latest
                       </span>
                     )}
                   </div>
-
-                  <div className="flex items-center gap-4 text-xs font-mono text-slate-400">
-                    <div className="flex items-center gap-1.5">
-                      <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                      <span>{rel.date}</span>
-                    </div>
-                    <a
-                      href={`https://github.com/Domush/antigravity-plugin-video-creation-toolkit/releases/tag/v${rel.version}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="hover:text-emerald-400 transition-colors flex items-center gap-1"
-                    >
-                      GitHub Tag <ExternalLink className="w-3 h-3" />
-                    </a>
-                  </div>
+                  {rel.date && (
+                    <span className="font-mono text-xs text-slate-400 tabular-nums">
+                      {rel.date}
+                    </span>
+                  )}
                 </div>
 
-                {rel.added && rel.added.length > 0 && (
-                  <div className="mb-6 space-y-3">
-                    <div className="flex items-center gap-2">
-                      <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded text-[11px] font-mono font-bold uppercase tracking-wider">
-                        Added
+                <div className="space-y-4">
+                  {buckets.map((bucket) => (
+                    <div key={bucket} className="space-y-2">
+                      <span
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border font-mono text-[10px] uppercase tracking-wider ${BUCKET_META[bucket].tone}`}
+                      >
+                        <Wrench className="w-2.5 h-2.5" />
+                        {BUCKET_META[bucket].label}
                       </span>
-                      <span className="text-xs text-slate-400 font-mono">
-                        ({rel.added.length} capabilities)
-                      </span>
+                      <ul className="space-y-1.5 pl-1">
+                        {rel[bucket].map((entry, idx) => (
+                          <li key={`${bucket}-${idx}`} className="text-xs sm:text-sm text-slate-300 leading-relaxed flex items-start gap-2">
+                            <span className="text-teal-400 mt-1.5 w-1.5 h-1.5 rounded-full bg-teal-400 shrink-0" />
+                            <span>
+                              <strong className="text-slate-100">{renderInlineMarkdown(entry.title)}</strong>
+                              {entry.desc ? <span className="text-slate-400"> — {renderInlineMarkdown(entry.desc)}</span> : null}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
                     </div>
-                    <ul className="space-y-3">
-                      {rel.added.map((item) => (
-                        <li
-                          key={item.title}
-                          className="bg-slate-950/60 border border-slate-800/80 rounded-lg p-3.5"
-                        >
-                          <div className="text-sm font-semibold text-white">{item.title}</div>
-                          <p className="text-xs text-slate-400 mt-1 leading-relaxed">{item.desc}</p>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                {rel.changed && rel.changed.length > 0 && (
-                  <div className="mb-6 space-y-3">
-                    <div className="flex items-center gap-2">
-                      <span className="bg-indigo-500/10 text-indigo-400 border border-indigo-500/30 px-2 py-0.5 rounded text-[11px] font-mono font-bold uppercase tracking-wider">
-                        Changed
-                      </span>
-                      <span className="text-xs text-slate-400 font-mono">
-                        ({rel.changed.length} updates)
-                      </span>
-                    </div>
-                    <ul className="space-y-3">
-                      {rel.changed.map((item) => (
-                        <li
-                          key={item.title}
-                          className="bg-slate-950/60 border border-slate-800/80 rounded-lg p-3.5"
-                        >
-                          <div className="text-sm font-semibold text-white">{item.title}</div>
-                          <p className="text-xs text-slate-400 mt-1 leading-relaxed">{item.desc}</p>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                {rel.fixed && rel.fixed.length > 0 && (
-                  <div className="space-y-3">
-                    <span className="bg-cyan-500/10 text-cyan-400 border border-cyan-500/30 px-2 py-0.5 rounded text-[11px] font-mono font-bold uppercase tracking-wider">
-                      Fixed
-                    </span>
-                    <ul className="space-y-3">
-                      {rel.fixed.map((item) => (
-                        <li
-                          key={item.title}
-                          className="bg-slate-950/60 border border-slate-800/80 rounded-lg p-3.5"
-                        >
-                          <div className="text-sm font-semibold text-white">{item.title}</div>
-                          <p className="text-xs text-slate-400 mt-1 leading-relaxed">{item.desc}</p>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
+                  ))}
+                </div>
               </article>
-            ))
-          )}
+            );
+          })}
         </div>
       </div>
     </section>

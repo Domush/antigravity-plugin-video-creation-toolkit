@@ -1,17 +1,21 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Navbar from './components/Navbar.jsx';
 import HeroSection from './components/HeroSection.jsx';
-import WorkflowWalkthroughSection from './components/WorkflowWalkthroughSection.jsx';
+import FiveAxisSection from './components/FiveAxisSection.jsx';
+import SeriesLibrarySection from './components/SeriesLibrarySection.jsx';
+import MediumCatalogSection from './components/MediumCatalogSection.jsx';
+import ThemeAndFontSection from './components/ThemeAndFontSection.jsx';
 import StudioPreviewSection from './components/StudioPreviewSection.jsx';
 import RouterPlayground from './components/RouterPlayground.jsx';
 import PipelineAndSkillsSection from './components/PipelineAndSkillsSection.jsx';
+import WorkflowWalkthroughSection from './components/WorkflowWalkthroughSection.jsx';
 import McpToolsSection from './components/McpToolsSection.jsx';
 import InstallAndFaqSection from './components/InstallAndFaqSection.jsx';
 import ChangelogView from './components/ChangelogView.jsx';
 import Footer from './components/Footer.jsx';
 import liveFallback from './data/liveFallback.json';
 import { BUNDLED_CHANGELOG, BUNDLED_VERSION } from './data/siteContent.js';
-import { parseMarkdownToChangelog, pickHighestVersion } from './utils/changelog.js';
+import { compareSemver, parseMarkdownToChangelog, pickHighestVersion } from './utils/changelog.js';
 
 const NPM_LATEST_URL =
   'https://registry.npmjs.org/antigravity-plugin-video-creation-toolkit/latest';
@@ -30,7 +34,7 @@ const FALLBACK_VERSION =
     liveFallback?.version,
     BUNDLED_VERSION,
     FALLBACK_CHANGELOG?.[0]?.version
-  ) || '0.3.0';
+  ) || BUNDLED_VERSION;
 
 export default function App() {
   const [currentPage, setCurrentPage] = useState(() =>
@@ -103,9 +107,16 @@ export default function App() {
         let parsedChangelog = null;
         if (typeof mdText === 'string' && mdText.trim().length > 0) {
           parsedChangelog = parseMarkdownToChangelog(mdText);
-          if (parsedChangelog.length > 0) {
+          const fallbackTopVersion = FALLBACK_CHANGELOG[0]?.version || FALLBACK_VERSION;
+          if (
+            parsedChangelog.length > 0 &&
+            compareSemver(parsedChangelog[0]?.version, fallbackTopVersion) >= 0
+          ) {
             setChangelogData(parsedChangelog);
             setChangelogSource('GitHub Live CHANGELOG.md');
+          } else {
+            setChangelogData(FALLBACK_CHANGELOG);
+            setChangelogSource('Bundled Fallback');
           }
         }
 
@@ -195,14 +206,14 @@ export default function App() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
+    <div className="min-h-screen control-grid-bg film-grain-overlay text-slate-100 flex flex-col overflow-x-clip">
       <Navbar
         currentPage={currentPage}
         latestVersion={latestVersion}
         navigateTo={navigateTo}
       />
 
-      <main className="flex-1">
+      <main className="flex-1 relative z-10">
         {currentPage === 'changelog' ? (
           <ChangelogView
             changelogData={changelogData}
@@ -219,17 +230,25 @@ export default function App() {
               copiedText={copiedText}
               onCopy={handleCopy}
             />
-            <WorkflowWalkthroughSection copiedText={copiedText} onCopy={handleCopy} />
+            <FiveAxisSection />
+            <SeriesLibrarySection />
+            <MediumCatalogSection />
+            <ThemeAndFontSection />
             <StudioPreviewSection />
             <RouterPlayground />
             <PipelineAndSkillsSection />
+            <WorkflowWalkthroughSection copiedText={copiedText} onCopy={handleCopy} />
             <McpToolsSection copiedText={copiedText} onCopy={handleCopy} />
             <InstallAndFaqSection copiedText={copiedText} onCopy={handleCopy} />
           </>
         )}
       </main>
 
-      <Footer latestVersion={latestVersion} navigateTo={navigateTo} />
+      <Footer
+        latestVersion={latestVersion}
+        navigateTo={navigateTo}
+        onOpenChangelog={() => navigateTo('changelog')}
+      />
     </div>
   );
 }

@@ -1,40 +1,71 @@
-import { BRAND_TEMPLATES } from '../../data/engines.js';
+/**
+ * Refreshed v3.1.0 Video Creation Studio mock state.
+ * Mirrors the real Studio sidecar: Series/Video switcher, 3-way Brand scope pill
+ * (Workspace Base | Series | This Video), 6 Brand sub-tabs, Review timestamped notes
+ * with Global/Workspace/This Series rule promotion, and Series/Video-tagged Activity jobs.
+ */
+import { LEARNED_RULES_CASCADE } from '../../data/seriesMock.js';
 
-export const ACTIVE_BRAND =
-  BRAND_TEMPLATES.find((t) => t.id === 'tech-promo') || BRAND_TEMPLATES[0];
+export {
+  LEARNED_RULES_CASCADE,
+  SERIES_TREE,
+  WORKSPACE_BASE_PROFILE,
+  getScopeBadgeState,
+  resolveVideoProvenance,
+} from '../../data/seriesMock.js';
 
-export const SWATCH_ENTRIES = [
-  ['Background', ACTIVE_BRAND.colors.background],
-  ['Surface', ACTIVE_BRAND.colors.surface],
-  ['Primary', ACTIVE_BRAND.colors.primary],
-  ['Accent', ACTIVE_BRAND.colors.accent],
-  ['Text', ACTIVE_BRAND.colors.text],
-];
+export const STUDIO_SCOPE_PILLS = Object.freeze([
+  { id: 'workspace', label: 'Workspace Base', short: 'Base', path: '.vct/profile.json' },
+  { id: 'series', label: 'Series', short: 'Series', path: '.vct/series/<seriesId>/series.json' },
+  { id: 'video', label: 'This Video', short: 'Video', path: '.vct/series/<seriesId>/videos/<videoId>/video.json' },
+]);
 
-export const STUDIO_SECTIONS = [
+export const STUDIO_BRAND_SUBTABS = Object.freeze([
+  { id: 'bundles', label: 'Bundles' },
+  { id: 'format', label: 'Format' },
+  { id: 'theme', label: 'Theme' },
+  { id: 'medium', label: 'Medium & Motion' },
+  { id: 'editorial', label: 'Voice & Editorial' },
+  { id: 'shots', label: 'Shot Recipes' },
+]);
+
+export const RULE_PROMOTION_SCOPES = Object.freeze([
+  { id: 'global', label: 'Global', desc: 'Applies across every workspace.' },
+  { id: 'workspace', label: 'Workspace', desc: 'Applies to every series in this project.' },
+  { id: 'series', label: 'This Series', desc: 'Inherits down to child series and videos.' },
+]);
+
+export const DEFAULT_STUDIO_SELECTION = Object.freeze({
+  seriesId: 'reviews-shorts',
+  videoId: 'rev-ep01-short',
+  scope: 'video',
+  brandSubTab: 'bundles',
+});
+
+export const STUDIO_SECTIONS = Object.freeze([
   {
     id: 'runtime-health',
     title: 'Runtime Health',
-    pills: [{ text: '6 / 7 ready', tone: 'warn' }],
+    pills: [{ text: '6 / 6 core ready', tone: 'ok' }],
   },
   {
     id: 'brand-system',
-    title: 'Brand Design System',
+    title: 'Brand Configurator (5-Axis)',
     pills: [
-      { text: 'tech-promo', tone: 'ok' },
-      { text: '16:9 · 1920×1080 @ 60fps', tone: 'mono' },
+      { text: 'reviews-shorts', tone: 'accent' },
+      { text: '9:16 · 1080×1920 @ 30fps', tone: 'mono' },
     ],
   },
   {
     id: 'learned-rules',
     title: 'Learned Editing Rules',
-    pills: [{ text: '2', tone: 'mono' }],
+    pills: [{ text: `${LEARNED_RULES_CASCADE.length} cascaded`, tone: 'mono' }],
   },
   {
     id: 'script',
     title: 'Script',
     pills: [
-      { text: '3 beats · 150 WPM', tone: 'mono' },
+      { text: '3 beats · 170 WPM', tone: 'mono' },
       { text: '0 stale', tone: 'ok' },
     ],
   },
@@ -42,8 +73,8 @@ export const STUDIO_SECTIONS = [
     id: 'voiceover',
     title: 'Voiceover',
     pills: [
-      { text: '16.5s · -16 LUFS', tone: 'mono' },
-      { text: 'Higgs Audio v3 · q8_0 · vulkan', tone: 'accent' },
+      { text: '58.0s · -14 LUFS', tone: 'mono' },
+      { text: 'Higgs Audio v3 · q8_0', tone: 'accent' },
     ],
   },
   {
@@ -67,169 +98,162 @@ export const STUDIO_SECTIONS = [
   {
     id: 'media-review',
     title: 'Media & Asset Approval',
-    pills: [{ text: '2 pending · 1 approved', tone: 'warn' }],
+    pills: [{ text: '1 pending · 2 approved', tone: 'warn' }],
   },
   {
     id: 'latest-video',
     title: 'Latest Rendered Video',
     pills: [
-      { text: '16s final', tone: 'ok' },
-      { text: '1920×1080 · 60 fps', tone: 'mono' },
-      { text: 'HTTP 206', tone: 'accent' },
+      { text: '58s companion cut', tone: 'ok' },
+      { text: 'final.mp4', tone: 'mono' },
     ],
   },
-  {
-    id: 'pipeline-jobs',
-    title: 'Pipeline Jobs',
-    pills: [{ text: '4 jobs', tone: 'mono' }],
-  },
-];
+]);
 
-export const RUNTIMES = [
+export const RUNTIMES = Object.freeze([
   { name: 'Node 22+', ok: true, detail: 'v22.14.0' },
   { name: 'FFmpeg (libx264/aac/subtitles)', ok: true, detail: '7.1 capability-probed' },
   { name: 'Python (Whisper + librosa + cv2)', ok: true, detail: '3.12.6' },
-  { name: 'Higgs Audio v3 (audio.cpp v0.9.7)', ok: true, detail: 'vulkan · q8_0' },
-  { name: 'Chrome / Edge (127.0.0.1 capture)', ok: true, detail: 'Chrome 133' },
-  { name: 'HyperFrames', ok: true, detail: 'installed' },
-  { name: 'Remotion', ok: false, hint: 'npm i -D @remotion/cli remotion' },
-];
+  { name: 'Higgs Audio v3 (audio.cpp)', ok: true, detail: 'vulkan · q8_0' },
+  { name: 'Chrome / Edge (headless capture)', ok: true, detail: 'Chrome 134' },
+  { name: 'HyperFrames (400+ blocks)', ok: true, detail: 'bundled 18 fonts' },
+  { name: 'Blender CLI (Cycles PBR)', ok: false, hint: 'winget install BlenderFoundation.Blender' },
+]);
 
-export const LEARNED_RULES = [
+export const REVIEW_NOTES = Object.freeze([
   {
-    date: '2026-12-07',
-    ts: '0:23',
-    category: 'captions',
-    scope: 'project',
-    rule: 'Center kinetic captions above 18px bottom safe lane.',
-  },
-  {
-    date: '2026-12-07',
-    ts: '0:04',
+    id: 'note_01',
+    ts: '0:03',
+    seriesId: 'reviews-shorts',
+    videoId: 'rev-ep01-short',
     category: 'pacing',
-    scope: 'project',
-    rule: 'Snap UI spotlight zoom-ins to nearest librosa downbeat.',
+    text: 'Bring the verdict score dial in 1.2s earlier so frame 1 hooks mobile scrollers.',
+    suggestedScope: 'series',
+    promoted: true,
   },
-];
+  {
+    id: 'note_02',
+    ts: '0:24',
+    seriesId: 'reviews-shorts',
+    videoId: 'rev-ep01-short',
+    category: 'captions',
+    text: 'Keep tabular numerals aligned when switching from latency ms to LUFS readings.',
+    suggestedScope: 'workspace',
+    promoted: false,
+  },
+  {
+    id: 'note_03',
+    ts: '0:51',
+    seriesId: 'reviews-shorts',
+    videoId: 'rev-ep01-short',
+    category: 'audio',
+    text: 'Duck bed music cleanly under the final spoken CTA before fading out.',
+    suggestedScope: 'global',
+    promoted: false,
+  },
+]);
 
-export const SCRIPT_BEATS = [
+export const SCRIPT_BEATS = Object.freeze([
   {
     id: 'seg_01',
-    title: 'Hook: 1M Context Benchmark',
-    sec: '0:00–0:04 (4.1s)',
-    pauseAfterMs: 250,
+    title: 'Hook: Verdict First',
+    sec: '0:00–0:09 (9.0s)',
+    pauseAfterMs: 220,
     status: 'Cached SHA-256 ✓',
-    text: 'One million tokens changed how teams analyze entire codebases in seconds.',
-    cue: 'word-screen • obsidian kinetic headline',
+    text: 'Three local voice engines went head-to-head on the exact same script—only one matched studio pacing.',
+    cue: 'score-verdict-dial • tabular delta badge',
   },
   {
     id: 'seg_02',
-    title: '2.5D UI Spotlight Tour',
-    sec: '0:04–0:11 (6.8s)',
+    title: 'Split Comparison',
+    sec: '0:09–0:36 (27.0s)',
     pauseAfterMs: 250,
-    status: 'Synced ✓',
-    text: 'Drop your clips and script into Antigravity, and Studio previews every beat.',
-    cue: 'browser-tour • zoomed studio pane',
+    status: 'Shared Transcript ✓',
+    text: 'Reusing our 16:9 review footage, this vertical cut trims dead air and snaps callouts to the beat.',
+    cue: 'split-versus • karaoke safe-lower captions',
   },
   {
     id: 'seg_03',
-    title: 'Higgs Audio v3 & Auto-Mux',
-    sec: '0:11–0:17 (5.6s)',
+    title: 'Final Score & CTA',
+    sec: '0:36–0:58 (22.0s)',
     pauseAfterMs: 300,
-    status: 'Cloned Voice ✓',
-    text: 'Higgs Audio v3 renders local narration and Whisper locks every caption frame.',
-    cue: 'kinetic-chart • cyan #24C1E0 highlight',
+    status: 'Synced ✓',
+    text: 'Full benchmark charts and raw WAV samples live inside the linked parent review episode.',
+    cue: 'word-screen • #38BDF8 sky accent',
   },
-];
+]);
 
-export const SHOTS = [
-  { id: 'S01', title: 'Hook: 3s Problem Frame', sec: '0:00–0:04', tag: 'word-screen' },
-  { id: 'S02', title: '2.5D UI Spotlight Tour', sec: '0:04–0:11', tag: 'browser-tour' },
-  { id: 'S03', title: 'Rapier Rigid-Body Drop', sec: '0:11–0:16', tag: 'physics-drop' },
-  { id: 'S04', title: 'Metric Growth Callout', sec: '0:16–0:22', tag: 'kinetic-chart' },
-];
+export const SHOTS = Object.freeze([
+  { id: 'S01', title: 'Verdict Dial Hook', sec: '0:00–0:09', tag: 'score-verdict-dial' },
+  { id: 'S02', title: 'Old vs New Audio Split', sec: '0:09–0:24', tag: 'split-versus' },
+  { id: 'S03', title: 'Annotated CLI Config', sec: '0:24–0:36', tag: 'annotated-terminal' },
+  { id: 'S04', title: 'Headline Verdict CTA', sec: '0:36–0:58', tag: 'word-screen' },
+]);
 
-export const QA_FRAMES = [
-  { id: 'qa_01', ts: '0:02', note: 'Hook framing + contrast OK' },
-  { id: 'qa_02', ts: '0:07', note: 'UI spotlight safe margins OK' },
-  { id: 'qa_03', ts: '0:12', note: 'Caption safe-zone OK' },
-  { id: 'qa_04', ts: '0:16', note: 'Outro CTA & brand accent OK' },
-];
+export const QA_FRAMES = Object.freeze([
+  { id: 'qa_01', ts: '0:02', note: '9:16 top/bottom safe zones OK' },
+  { id: 'qa_02', ts: '0:15', note: 'Split contrast & dial delta OK' },
+  { id: 'qa_03', ts: '0:30', note: 'Karaoke caption legibility OK' },
+  { id: 'qa_04', ts: '0:54', note: '-14.0 LUFS / -1.1 dBTP PASS' },
+]);
 
-export const INITIAL_MEDIA_REVIEW = [
+export const INITIAL_MEDIA_REVIEW = Object.freeze([
   {
-    id: 'cand_ui_shot',
-    label: 'Studio Sidebar Screenshot',
+    id: 'cand_verdict_dial',
+    label: 'Score Dial Still (rev-ep01-short)',
     kind: 'image',
     status: 'approved',
-    relativePath: 'screenshots/studio-pane.png',
-    notes: 'High-DPI capture of .vct/ studio layout for Shot S02.',
+    relativePath: '.vct/series/reviews-shorts/videos/rev-ep01-short/stills/s01.png',
+    notes: 'Aspect-aware 9:16 contact sheet frame with sky #38BDF8 delta badge.',
+  },
+  {
+    id: 'cand_theme_code',
+    label: 'Code Editorial FRAME.md Theme',
+    kind: 'theme',
+    status: 'pending',
+    relativePath: '.vct/themes/code-editorial/theme.json',
+    notes: 'Font audit mapped Display -> Inter; ready for Update Overviews series.',
   },
   {
     id: 'cand_voice_ref',
-    label: 'Founder Voice Sample (8s)',
+    label: 'Host Reference Voice Sample',
     kind: 'audio',
-    status: 'pending',
-    relativePath: 'audio/founder-voice.wav',
-    notes: 'Paired with verbatim referenceText for Higgs Audio v3 zero-shot cloning.',
+    status: 'approved',
+    relativePath: 'audio/host-ref-clean.wav',
+    notes: 'Paired referenceAudio + referenceText shared across reviews & reviews-shorts.',
   },
-  {
-    id: 'cand_palette_sheet',
-    label: 'Brand Palette Comparison Sheet',
-    kind: 'html',
-    status: 'pending',
-    relativePath: '.vct/previews/palette-compare.html',
-    notes: 'Sandboxed HTML preview sheet comparing Obsidian Indigo vs Cyber Amber tokens.',
-  },
-];
+]);
 
-export const PIPELINE_JOBS = [
+export const PIPELINE_JOBS = Object.freeze([
   {
-    id: 14,
+    id: 'job_84c1',
     tool: 'vct_render',
-    engine: 'hyperframes',
-    status: 'ok',
-    stage: 'complete',
-    progressPct: 100,
-    pid: 41820,
-    duration: '14.2s',
-    outputPath: '.vct/renders/launch-promo.mp4',
-    logTail: '[job #14] Probed FFmpeg libx264/aac/subtitles • Attached voiceover.wav + captions.srt • Disk render verified.',
+    seriesId: 'reviews-shorts',
+    videoId: 'rev-ep01-short',
+    status: 'running',
+    progress: 68,
+    detail: 'HyperFrames 1080×1920 @ 30fps · frame 1183 / 1740',
+    elapsed: '00:42',
   },
   {
-    id: 13,
-    tool: 'vct_voiceover',
-    engine: 'higgs-v3',
-    status: 'ok',
-    stage: 'complete',
-    progressPct: 100,
-    pid: 41204,
-    duration: '6.8s',
-    outputPath: '.vct/voiceover/voiceover.wav',
-    logTail: '[job #13] audio.cpp v0.9.7 (vulkan, q8_0) • 3/3 segments normalized to -16 LUFS • Whisper captions synced.',
-  },
-  {
-    id: 12,
+    id: 'job_7fa2',
     tool: 'vct_storyboard',
-    engine: 'browser',
-    status: 'ok',
-    stage: 'complete',
-    progressPct: 100,
-    pid: 40910,
-    duration: '3.1s',
-    outputPath: '.vct/storyboard_contact_sheet.png',
-    logTail: '[job #12] 127.0.0.1 ephemeral server captured 4 aspect-aware tiles (16:9).',
+    seriesId: 'updates',
+    videoId: 'upd-v310',
+    status: 'completed',
+    progress: 100,
+    detail: '3×2 contact sheet saved · 4 shot recipes verified',
+    elapsed: '00:11',
   },
   {
-    id: 11,
-    tool: 'vct_beat_sync',
-    engine: 'librosa',
-    status: 'ok',
-    stage: 'complete',
-    progressPct: 100,
-    pid: 40418,
-    duration: '1.9s',
-    outputPath: '.vct/beat_sync/synth_beat_sync.json',
-    logTail: '[job #11] Detected 124.0 BPM, 32 beat markers aligned to 60 fps.',
+    id: 'job_63e9',
+    tool: 'vct_voiceover',
+    seriesId: 'reviews',
+    videoId: 'rev-ep01',
+    status: 'completed',
+    progress: 100,
+    detail: 'Higgs Audio v3 · 14 segments cached · -16.0 LUFS',
+    elapsed: '01:54',
   },
-];
+]);
+
