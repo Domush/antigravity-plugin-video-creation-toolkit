@@ -6,6 +6,32 @@
     <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#07090d" />
+    <script>
+      (function () {
+        var theme = 'dark';
+        try {
+          var stored = window.localStorage.getItem('vct-theme');
+          if (stored === 'light' || stored === 'dark') {
+            theme = stored;
+          } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+            theme = 'light';
+          }
+        } catch (err) {
+          theme = 'dark';
+          if (typeof console !== 'undefined' && console.warn) {
+            console.warn('Theme bootstrap could not access localStorage.', err);
+          }
+        }
+        var root = document.documentElement;
+        root.classList.toggle('dark', theme === 'dark');
+        root.style.colorScheme = theme;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) {
+          meta.setAttribute('content', theme === 'dark' ? '#07090d' : '#f8fafc');
+        }
+      })();
+    </script>
     <title>Antigravity Video Creation Toolkit v3.1.0 | 5-Axis AI Video Pipeline</title>
     <meta name="description" content="Local-first AI video creation toolkit v3.1.0 for Google Antigravity App. Features a multi-video and series library with inherited brand overrides, 5-axis creative profiles (6 formats, 2 built-in themes + 13 HyperFrames FRAME.md presets, 25 mediums, 6 editorial presets, 15 shot recipes), interactive Studio visual configurator, 15 MCP tools, local neural voiceovers, Whisper rough cuts, and 3 focused engines (HyperFrames, FFmpeg, Blender)." />
     <link rel="canonical" href="https://domush.github.io/antigravity-plugin-video-creation-toolkit/" />
@@ -35,7 +61,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" />
     <script type="module" src="/src/main.jsx"></script>
   </head>
-  <body class="bg-[#07090d] text-slate-100 antialiased selection:bg-teal-400/25 selection:text-teal-200">
+  <body class="bg-obsidian text-ink-primary antialiased selection:bg-teal-500/20 selection:text-teal-900 dark:selection:bg-teal-400/25 dark:selection:text-teal-200">
     <div id="root"></div>
   </body>
 </html>

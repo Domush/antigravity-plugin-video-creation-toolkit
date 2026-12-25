@@ -43,10 +43,10 @@ const TABS = [
 ];
 
 const PILL_TONES = {
-  ok: 'bg-teal-500/15 text-teal-300 border-teal-500/30',
-  accent: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
-  warn: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-  mono: 'bg-slate-800/80 text-slate-300 border-slate-700/80',
+  ok: 'bg-teal-600/10 text-teal-800 border-teal-700/25 dark:bg-teal-500/15 dark:text-teal-300 dark:border-teal-500/30',
+  accent: 'bg-sky-600/10 text-sky-800 border-sky-700/25 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/30',
+  warn: 'bg-amber-500/15 text-amber-800 border-amber-700/30 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30',
+  mono: 'bg-slate-200/80 text-slate-700 border-slate-300 dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700/80',
 };
 
 const STUDIO_HIGHLIGHTS = [
@@ -165,18 +165,18 @@ export default function StudioPreviewSection() {
   const activeScopeMeta = STUDIO_SCOPE_PILLS.find((p) => p.id === activeScope) || STUDIO_SCOPE_PILLS[2];
 
   return (
-    <section id="studio" className="py-16 sm:py-24 border-t border-slate-800/70">
+    <section id="studio" className="py-16 sm:py-24 border-t border-hairline">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="max-w-3xl mb-10 space-y-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-teal-500/30 bg-teal-500/10 text-teal-300 font-mono text-xs">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-teal-700/25 bg-teal-600/10 text-teal-800 dark:border-teal-500/30 dark:bg-teal-500/10 dark:text-teal-300 font-mono text-xs">
             <Palette className="w-3.5 h-3.5" />
             Video Creation Studio · v3.1.0 Interactive Preview
           </div>
-          <h2 className="text-3xl sm:text-4xl font-display font-bold tracking-tight text-white">
+          <h2 className="text-3xl sm:text-4xl font-display font-bold tracking-tight text-slate-900 dark:text-white">
             Visual Control Room Inside Your Workspace
           </h2>
-          <p className="text-slate-400 text-sm sm:text-base leading-relaxed">
-            Explore the exact sidebar layout shipped with v3.1.0. Switch series and companion cuts, toggle the 3-way <strong className="text-slate-200">Workspace Base | Series | This Video</strong> scope pill, promote timestamped notes into cascaded rules, and track tagged background jobs.
+          <p className="text-slate-700 dark:text-slate-400 text-sm sm:text-base leading-relaxed">
+            Explore the exact sidebar layout shipped with v3.1.0. Switch series and companion cuts, toggle the 3-way <strong className="text-slate-900 dark:text-slate-200">Workspace Base | Series | This Video</strong> scope pill, promote timestamped notes into cascaded rules, and track tagged background jobs.
           </p>
         </div>
 
@@ -184,10 +184,10 @@ export default function StudioPreviewSection() {
           {/* Interactive Studio Sidebar */}
           <div className="lg:col-span-7 relative glass-panel-elevated rounded-2xl overflow-hidden shadow-panel">
             {/* Top Header Switcher */}
-            <div className="px-4 py-3 bg-[#090d14]/95 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <div className="px-4 py-3 bg-elevated/80 dark:bg-[#090d14]/95 border-b border-hairline dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0 flex-1">
-                <div className="w-6 h-6 rounded-md bg-teal-500/20 border border-teal-400/40 flex items-center justify-center shrink-0">
-                  <span className="w-2 h-2 rounded-full bg-teal-400" />
+                <div className="w-6 h-6 rounded-md bg-teal-600/15 border border-teal-700/30 dark:bg-teal-500/20 dark:border-teal-400/40 flex items-center justify-center shrink-0">
+                  <span className="w-2 h-2 rounded-full bg-teal-700 dark:bg-teal-400" />
                 </div>
                 <label htmlFor="studio-video-switcher" className="sr-only">
                   Select active Series and Video
@@ -196,7 +196,7 @@ export default function StudioPreviewSection() {
                   id="studio-video-switcher"
                   value={selectedKey}
                   onChange={(e) => setSelectedKey(e.target.value)}
-                  className="bg-slate-900 border border-slate-700/90 hover:border-teal-400/50 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-100 min-w-0 flex-1 max-w-[300px]"
+                  className="bg-panel border border-slate-300 hover:border-teal-700/50 text-slate-900 dark:bg-slate-900 dark:border-slate-700/90 dark:hover:border-teal-400/50 rounded-lg px-2.5 py-1.5 text-xs font-mono dark:text-slate-100 min-w-0 flex-1 max-w-[300px]"
                 >
                   {SERIES_TREE.flatMap((series) =>
                     series.videos.map((video) => (
@@ -210,22 +210,22 @@ export default function StudioPreviewSection() {
 
               <div className="flex items-center gap-1.5 flex-wrap">
                 {provenance.series.extends && (
-                  <span className="px-1.5 py-0.5 rounded bg-violet-500/15 border border-violet-500/35 text-violet-300 font-mono text-[10px]">
+                  <span className="px-1.5 py-0.5 rounded bg-violet-600/10 border border-violet-700/25 text-violet-800 dark:bg-violet-500/15 dark:border-violet-500/35 dark:text-violet-300 font-mono text-[10px]">
                     extends:{provenance.series.extends}
                   </span>
                 )}
-                <span className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-300 font-mono text-[10px] tabular-nums">
+                <span className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-700/30 text-amber-800 dark:bg-amber-500/15 dark:border-amber-500/35 dark:text-amber-300 font-mono text-[10px] tabular-nums">
                   {overrideCount} ovr
                 </span>
                 {provenance.video.spawnedFrom && (
-                  <span className="px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/35 text-sky-300 font-mono text-[10px]">
+                  <span className="px-1.5 py-0.5 rounded bg-sky-600/10 border border-sky-700/25 text-sky-800 dark:bg-sky-500/15 dark:border-sky-500/35 dark:text-sky-300 font-mono text-[10px]">
                     cut
                   </span>
                 )}
                 <button
                   type="button"
                   onClick={() => setSpawnOpen(true)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-500/15 hover:bg-teal-500/25 border border-teal-400/40 text-teal-300 font-mono text-[10px] transition-colors"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-600/10 hover:bg-teal-600/20 border border-teal-700/30 text-teal-800 dark:bg-teal-500/15 dark:hover:bg-teal-500/25 dark:border-teal-400/40 dark:text-teal-300 font-mono text-[10px] transition-colors"
                 >
                   <GitFork className="w-3 h-3" />
                   Spawn Cut
@@ -234,7 +234,7 @@ export default function StudioPreviewSection() {
             </div>
 
             {/* 4 Primary Studio Tabs */}
-            <div role="tablist" aria-label="Studio workspace tabs" className="grid grid-cols-4 border-b border-slate-800 bg-[#0b1018]">
+            <div role="tablist" aria-label="Studio workspace tabs" className="grid grid-cols-4 border-b border-hairline dark:border-slate-800 bg-elevated/45 dark:bg-[#0b1018]">
               {TABS.map((tab, index) => {
                 const Icon = tab.icon;
                 const active = activeTab === tab.id;
@@ -252,8 +252,8 @@ export default function StudioPreviewSection() {
                     onKeyDown={(e) => handleTabKeyDown(e, index)}
                     className={`py-2.5 px-2 text-xs font-medium flex items-center justify-center gap-1.5 border-b-2 transition-colors ${
                       active
-                        ? 'border-teal-400 text-teal-300 bg-teal-500/5'
-                        : 'border-transparent text-slate-400 hover:text-slate-200'
+                        ? 'border-teal-700 text-teal-800 bg-teal-600/10 dark:border-teal-400 dark:text-teal-300 dark:bg-teal-500/5'
+                        : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -273,9 +273,9 @@ export default function StudioPreviewSection() {
               {toast && (
                 <div
                   role="status"
-                  className="rounded-lg border border-teal-500/40 bg-teal-500/10 px-3 py-2 text-xs font-mono text-teal-200 flex items-center gap-2"
+                  className="rounded-lg border border-teal-700/35 bg-teal-600/10 text-teal-900 dark:border-teal-500/40 dark:bg-teal-500/10 px-3 py-2 text-xs font-mono dark:text-teal-200 flex items-center gap-2"
                 >
-                  <CheckCircle2 className="w-3.5 h-3.5 text-teal-400 shrink-0" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400 shrink-0" />
                   <span className="truncate">{toast}</span>
                 </div>
               )}
@@ -287,7 +287,7 @@ export default function StudioPreviewSection() {
                     <div
                       role="radiogroup"
                       aria-label="Brand override scope"
-                      className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-950 border border-slate-800"
+                      className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-elevated dark:bg-slate-950 border border-hairline dark:border-slate-800"
                     >
                       {STUDIO_SCOPE_PILLS.map((pill, index) => {
                         const selected = activeScope === pill.id;
@@ -303,8 +303,8 @@ export default function StudioPreviewSection() {
                             onKeyDown={(e) => handleScopeKeyDown(e, index)}
                             className={`px-2 py-1.5 rounded-lg text-[11px] font-medium transition-colors truncate ${
                               selected
-                                ? 'bg-teal-500/20 text-teal-200 border border-teal-400/40'
-                                : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                                ? 'bg-panel text-teal-800 border border-teal-700/35 shadow-sm dark:bg-teal-500/20 dark:text-teal-200 dark:border-teal-400/40 dark:shadow-none'
+                                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200 border border-transparent'
                             }`}
                           >
                             {pill.label}
@@ -312,8 +312,8 @@ export default function StudioPreviewSection() {
                         );
                       })}
                     </div>
-                    <div className="text-[10px] font-mono text-slate-500 truncate px-1">
-                      target file: <span className="text-slate-300">{activeScopeMeta.path.replace('<seriesId>', provenance.series.id).replace('<videoId>', provenance.video.id)}</span>
+                    <div className="text-[10px] font-mono text-slate-600 dark:text-slate-500 truncate px-1">
+                      target file: <span className="text-slate-800 dark:text-slate-300">{activeScopeMeta.path.replace('<seriesId>', provenance.series.id).replace('<videoId>', provenance.video.id)}</span>
                     </div>
                   </div>
 
@@ -324,7 +324,7 @@ export default function StudioPreviewSection() {
                   <div
                     role="group"
                     aria-label="Brand configurator sections"
-                    className="flex flex-wrap gap-1.5 border-b border-slate-800/80 pb-2.5"
+                    className="flex flex-wrap gap-1.5 border-b border-hairline dark:border-slate-800/80 pb-2.5"
                   >
                     {STUDIO_BRAND_SUBTABS.map((sub) => {
                       const active = brandSubTab === sub.id;
@@ -336,8 +336,8 @@ export default function StudioPreviewSection() {
                           onClick={() => setBrandSubTab(sub.id)}
                           className={`px-2.5 py-1 rounded-md text-[11px] font-mono transition-colors ${
                             active
-                              ? 'bg-sky-500/20 text-sky-200 border border-sky-400/40'
-                              : 'bg-slate-900/70 text-slate-400 border border-slate-800 hover:text-slate-200'
+                              ? 'bg-sky-600/10 text-sky-800 border border-sky-700/30 dark:bg-sky-500/20 dark:text-sky-200 dark:border-sky-400/40'
+                              : 'bg-elevated/70 text-slate-700 border border-hairline hover:text-slate-900 dark:bg-slate-900/70 dark:text-slate-400 dark:border-slate-800 dark:hover:text-slate-200'
                           }`}
                         >
                           {sub.label}
@@ -355,17 +355,17 @@ export default function StudioPreviewSection() {
                   {STUDIO_SECTIONS.map((sec) => {
                     const isOpen = Boolean(openSections[sec.id]);
                     return (
-                      <div key={sec.id} className="rounded-xl border border-slate-800/90 bg-slate-950/60 overflow-hidden">
+                      <div key={sec.id} className="rounded-xl border border-hairline dark:border-slate-800/90 bg-elevated/45 dark:bg-slate-950/60 overflow-hidden">
                         <button
                           type="button"
                           onClick={() => toggleSection(sec.id)}
                           aria-expanded={isOpen}
                           aria-controls={`studio-section-panel-${sec.id}`}
-                          className="w-full px-3 py-2.5 flex items-center justify-between gap-2 hover:bg-slate-900/60 transition-colors"
+                          className="w-full px-3 py-2.5 flex items-center justify-between gap-2 hover:bg-elevated dark:hover:bg-slate-900/60 transition-colors"
                         >
-                          <span className="flex items-center gap-2 text-xs font-medium text-slate-100 truncate">
+                          <span className="flex items-center gap-2 text-xs font-medium text-slate-900 dark:text-slate-100 truncate">
                             {isOpen ? (
-                              <ChevronDown className="w-3.5 h-3.5 text-teal-400 shrink-0" />
+                              <ChevronDown className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400 shrink-0" />
                             ) : (
                               <ChevronRight className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                             )}
@@ -387,7 +387,7 @@ export default function StudioPreviewSection() {
                         {isOpen && (
                           <div
                             id={`studio-section-panel-${sec.id}`}
-                            className="px-3 pb-3 pt-1 border-t border-slate-800/70"
+                            className="px-3 pb-3 pt-1 border-t border-hairline dark:border-slate-800/70"
                           >
                             {sec.id === 'media-review' ? (
                               <MediaReviewPanel items={mediaItems} onUpdateStatus={handleMediaStatus} />
@@ -425,39 +425,39 @@ export default function StudioPreviewSection() {
               const Icon = item.icon;
               return (
                 <div key={item.title} className="glass-panel rounded-xl p-4 space-y-1.5">
-                  <h3 className="text-sm font-display font-semibold text-white flex items-center gap-2">
-                    <span className="w-7 h-7 rounded-lg bg-teal-500/15 border border-teal-400/30 flex items-center justify-center shrink-0">
-                      <Icon className="w-3.5 h-3.5 text-teal-300" />
+                  <h3 className="text-sm font-display font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                    <span className="w-7 h-7 rounded-lg bg-teal-600/10 border border-teal-700/25 dark:bg-teal-500/15 dark:border-teal-400/30 flex items-center justify-center shrink-0">
+                      <Icon className="w-3.5 h-3.5 text-teal-700 dark:text-teal-300" />
                     </span>
                     {item.title}
                   </h3>
-                  <p className="text-xs sm:text-sm text-slate-400 leading-relaxed pl-9">
+                  <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-400 leading-relaxed pl-9">
                     {item.desc}
                   </p>
                 </div>
               );
             })}
 
-            <div className="rounded-xl border border-slate-800 bg-[#090d14] p-4 font-mono text-[11px] space-y-2">
-              <div className="text-slate-400 uppercase tracking-wider text-[10px]">
+            <div className="rounded-xl border border-hairline dark:border-slate-800 bg-panel dark:bg-[#090d14] p-4 font-mono text-[11px] space-y-2 shadow-sm dark:shadow-none">
+              <div className="text-slate-600 dark:text-slate-400 uppercase tracking-wider text-[10px]">
                 Active Resolution Chain
               </div>
-              <div className="flex flex-wrap items-center gap-1.5 text-slate-200">
-                <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700">Base</span>
+              <div className="flex flex-wrap items-center gap-1.5 text-slate-800 dark:text-slate-200">
+                <span className="px-2 py-0.5 rounded bg-elevated border border-hairline dark:bg-slate-900 dark:border-slate-700">Base</span>
                 <span className="text-slate-500">→</span>
                 {provenance.parentChain.map((parent) => (
                   <React.Fragment key={parent.id}>
-                    <span className="px-2 py-0.5 rounded bg-violet-500/15 border border-violet-500/30 text-violet-300">
+                    <span className="px-2 py-0.5 rounded bg-violet-600/10 border border-violet-700/25 text-violet-800 dark:bg-violet-500/15 dark:border-violet-500/30 dark:text-violet-300">
                       {parent.id}
                     </span>
                     <span className="text-slate-500">→</span>
                   </React.Fragment>
                 ))}
-                <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300">
+                <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-700/30 text-amber-800 dark:bg-amber-500/15 dark:border-amber-500/30 dark:text-amber-300">
                   {provenance.series.id}
                 </span>
                 <span className="text-slate-500">→</span>
-                <span className="px-2 py-0.5 rounded bg-teal-500/15 border border-teal-500/30 text-teal-300">
+                <span className="px-2 py-0.5 rounded bg-teal-600/10 border border-teal-700/25 text-teal-800 dark:bg-teal-500/15 dark:border-teal-500/30 dark:text-teal-300">
                   {provenance.video.id}
                 </span>
               </div>

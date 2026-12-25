@@ -18,10 +18,10 @@ import {
 import { getScopeBadgeState } from './studioMockData.js';
 
 const BADGE_TONES = {
-  base: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
-  overridden: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-  'video-override': 'bg-violet-500/15 text-violet-300 border-violet-500/30',
-  inherited: 'bg-slate-800/80 text-slate-400 border-slate-700/80',
+  base: 'bg-sky-600/10 text-sky-800 border-sky-700/25 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/30',
+  overridden: 'bg-amber-500/15 text-amber-800 border-amber-700/30 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30',
+  'video-override': 'bg-violet-600/10 text-violet-800 border-violet-700/25 dark:bg-violet-500/15 dark:text-violet-300 dark:border-violet-500/30',
+  inherited: 'bg-slate-200/80 text-slate-700 border-slate-300 dark:bg-slate-800/80 dark:text-slate-400 dark:border-slate-700/80',
 };
 
 export function ScopeStatusBadge({ fieldProvenance, scope }) {
@@ -58,12 +58,12 @@ export function BrandScopeIntersectionPreview({ provenance, scope }) {
   const frameY = (128 - frameH) / 2;
 
   return (
-    <div className="rounded-xl border border-slate-800/90 bg-[#080c12] p-3">
+    <div className="rounded-xl border border-hairline dark:border-slate-800/90 bg-elevated/60 dark:bg-[#080c12] p-3">
       <div className="flex items-center justify-between gap-2 mb-2">
-        <span className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
+        <span className="text-[11px] font-mono uppercase tracking-wider text-slate-600 dark:text-slate-400">
           Effective Canvas Preview
         </span>
-        <span className="text-[10px] font-mono text-teal-300 tabular-nums">
+        <span className="text-[10px] font-mono text-teal-700 dark:text-teal-300 tabular-nums">
           {scope === 'workspace' ? 'Base' : scope === 'series' ? provenance.series.id : provenance.video.id}
         </span>
       </div>
@@ -72,7 +72,7 @@ export function BrandScopeIntersectionPreview({ provenance, scope }) {
         viewBox="0 0 220 128"
         role="img"
         aria-label={`Canvas preview for ${format.aspectRatio} aspect ratio with accent ${themeAccent}`}
-        className="w-full h-32 rounded-lg border border-slate-800/80 bg-[#05080d]"
+        className="w-full h-32 rounded-lg border border-slate-300 dark:border-slate-800/80 bg-[#05080d]"
       >
         <defs>
           <pattern id="studioSafeGrid" width="12" height="12" patternUnits="userSpaceOnUse">
@@ -120,21 +120,21 @@ export function BrandScopeIntersectionPreview({ provenance, scope }) {
       </svg>
 
       <div className="mt-2.5 grid grid-cols-3 gap-1.5 text-[10px] font-mono tabular-nums">
-        <div className="rounded-md bg-slate-900/90 border border-slate-800 px-2 py-1 text-slate-300 truncate">
+        <div className="rounded-md bg-panel dark:bg-slate-900/90 border border-hairline dark:border-slate-800 px-2 py-1 text-slate-700 dark:text-slate-300 truncate">
           {format.aspectRatio} · {format.fps}fps
         </div>
-        <div className="rounded-md bg-slate-900/90 border border-slate-800 px-2 py-1 text-teal-300 truncate">
+        <div className="rounded-md bg-panel dark:bg-slate-900/90 border border-hairline dark:border-slate-800 px-2 py-1 text-teal-700 dark:text-teal-300 truncate">
           {format.targetLufs} LUFS
         </div>
-        <div className="rounded-md bg-slate-900/90 border border-slate-800 px-2 py-1 text-sky-300 truncate">
+        <div className="rounded-md bg-panel dark:bg-slate-900/90 border border-hairline dark:border-slate-800 px-2 py-1 text-sky-700 dark:text-sky-300 truncate">
           {wpm} WPM
         </div>
       </div>
-      <div className="mt-1.5 flex items-center justify-between text-[10px] font-mono text-slate-400">
+      <div className="mt-1.5 flex items-center justify-between text-[10px] font-mono text-slate-600 dark:text-slate-400">
         <span className="truncate">medium: {mediumId}</span>
         <span className="flex items-center gap-1.5 shrink-0">
           <span
-            className="w-2.5 h-2.5 rounded-sm border border-white/20"
+            className="w-2.5 h-2.5 rounded-sm border border-slate-300 dark:border-white/20"
             style={{ backgroundColor: themeAccent }}
             aria-hidden="true"
           />
@@ -158,8 +158,8 @@ export function BrandSubTabPanel({ subTab, scope, provenance }) {
           : provenance.video.path;
     return (
       <div className="space-y-2">
-        <div className="text-[11px] font-mono text-slate-400">
-          6 Starter Bundles · Atomic seed into <span className="text-slate-200">{targetPath}</span>
+        <div className="text-[11px] font-mono text-slate-600 dark:text-slate-400">
+          6 Starter Bundles · Atomic seed into <span className="text-slate-900 dark:text-slate-200">{targetPath}</span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {STARTER_BUNDLES.map((bundle) => {
@@ -170,17 +170,17 @@ export function BrandSubTabPanel({ subTab, scope, provenance }) {
               <div
                 key={bundle.id}
                 className={`rounded-lg border p-2.5 transition-colors ${
-                  active ? 'border-teal-400/50 bg-teal-500/10' : 'border-slate-800/90 bg-slate-900/60'
+                  active ? 'border-teal-700/40 bg-teal-600/10 dark:border-teal-400/50 dark:bg-teal-500/10' : 'border-hairline dark:border-slate-800/90 bg-panel dark:bg-slate-900/60'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-slate-100 truncate">{bundle.name}</span>
-                  {active && <span className="text-[10px] font-mono text-teal-300 shrink-0">Active</span>}
+                  <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">{bundle.name}</span>
+                  {active && <span className="text-[10px] font-mono text-teal-700 dark:text-teal-300 shrink-0">Active</span>}
                 </div>
-                <p className="mt-1 text-[11px] text-slate-400 leading-snug line-clamp-2">{bundle.description}</p>
-                <div className="mt-2 flex flex-wrap gap-1 text-[10px] font-mono text-slate-300">
-                  <span className="px-1.5 py-0.5 rounded bg-slate-950/80 border border-slate-800">{bundle.format}</span>
-                  <span className="px-1.5 py-0.5 rounded bg-slate-950/80 border border-slate-800">{bundle.editorial}</span>
+                <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-400 leading-snug line-clamp-2">{bundle.description}</p>
+                <div className="mt-2 flex flex-wrap gap-1 text-[10px] font-mono text-slate-700 dark:text-slate-300">
+                  <span className="px-1.5 py-0.5 rounded bg-elevated dark:bg-slate-950/80 border border-hairline dark:border-slate-800">{bundle.format}</span>
+                  <span className="px-1.5 py-0.5 rounded bg-elevated dark:bg-slate-950/80 border border-hairline dark:border-slate-800">{bundle.editorial}</span>
                 </div>
               </div>
             );
@@ -195,8 +195,8 @@ export function BrandSubTabPanel({ subTab, scope, provenance }) {
     return (
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-mono text-slate-400 flex items-center gap-1.5">
-            <Monitor className="w-3.5 h-3.5 text-sky-400" />
+          <span className="text-[11px] font-mono text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
+            <Monitor className="w-3.5 h-3.5 text-sky-700 dark:text-sky-400" />
             Canvas Format &amp; Loudness
           </span>
           <ScopeStatusBadge fieldProvenance={provenance.provenance.format?.id} scope={scope} />
@@ -208,16 +208,16 @@ export function BrandSubTabPanel({ subTab, scope, provenance }) {
               <div
                 key={fmt.id}
                 className={`rounded-lg border px-2.5 py-2 flex items-center justify-between gap-2 ${
-                  selected ? 'border-sky-400/50 bg-sky-500/10' : 'border-slate-800 bg-slate-900/50'
+                  selected ? 'border-sky-700/35 bg-sky-600/10 dark:border-sky-400/50 dark:bg-sky-500/10' : 'border-hairline dark:border-slate-800 bg-panel dark:bg-slate-900/50'
                 }`}
               >
                 <div className="min-w-0">
-                  <div className="text-xs font-medium text-slate-100 truncate">{fmt.name}</div>
-                  <div className="text-[10px] font-mono text-slate-400 tabular-nums">
+                  <div className="text-xs font-medium text-slate-900 dark:text-slate-100 truncate">{fmt.name}</div>
+                  <div className="text-[10px] font-mono text-slate-600 dark:text-slate-400 tabular-nums">
                     {fmt.resolution} · {fmt.fps}fps · {fmt.targetLufs} LUFS
                   </div>
                 </div>
-                <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border shrink-0 ${selected ? 'border-sky-400/40 text-sky-300 bg-sky-500/10' : 'border-slate-700 text-slate-400'}`}>
+                <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border shrink-0 ${selected ? 'border-sky-700/30 text-sky-800 bg-sky-600/10 dark:border-sky-400/40 dark:text-sky-300 dark:bg-sky-500/10' : 'border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-400'}`}>
                   {fmt.aspectRatio}
                 </span>
               </div>
@@ -232,35 +232,35 @@ export function BrandSubTabPanel({ subTab, scope, provenance }) {
     return (
       <div className="space-y-2.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-mono text-slate-400 flex items-center gap-1.5">
-            <Palette className="w-3.5 h-3.5 text-violet-400" />
+          <span className="text-[11px] font-mono text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
+            <Palette className="w-3.5 h-3.5 text-violet-700 dark:text-violet-400" />
             Built-In + FRAME.md Themes
           </span>
           <ScopeStatusBadge fieldProvenance={provenance.provenance.theme?.accent} scope={scope} />
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {BUILTIN_THEMES.map((theme) => (
-            <div key={theme.id} className="rounded-lg border border-slate-800 bg-slate-900/60 p-2.5">
+            <div key={theme.id} className="rounded-lg border border-hairline dark:border-slate-800 bg-panel dark:bg-slate-900/60 p-2.5">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-100">{theme.name}</span>
-                <span className="text-[10px] font-mono text-teal-300">bundled</span>
+                <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">{theme.name}</span>
+                <span className="text-[10px] font-mono text-teal-700 dark:text-teal-300">bundled</span>
               </div>
               <div className="mt-2 flex items-center gap-1.5">
                 {[theme.colors.background, theme.colors.surface, theme.colors.accent, theme.colors.primary].map((hex) => (
-                  <span key={hex} className="w-4 h-4 rounded border border-white/15" style={{ backgroundColor: hex }} title={hex} />
+                  <span key={hex} className="w-4 h-4 rounded border border-slate-300 dark:border-white/15" style={{ backgroundColor: hex }} title={hex} />
                 ))}
               </div>
             </div>
           ))}
         </div>
-        <div className="rounded-lg border border-slate-800/90 bg-slate-950/70 p-2.5">
-          <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400 mb-2">
+        <div className="rounded-lg border border-hairline dark:border-slate-800/90 bg-elevated/55 dark:bg-slate-950/70 p-2.5">
+          <div className="text-[10px] font-mono uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-2">
             Installable HyperFrames FRAME.md ({HYPERFRAMES_FRAME_PRESETS.length})
           </div>
           <div className="flex flex-wrap gap-1.5">
             {HYPERFRAMES_FRAME_PRESETS.slice(0, 8).map((preset) => (
-              <span key={preset.id} className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md border border-slate-800 bg-slate-900/80 text-[10px] font-mono text-slate-300">
-                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: preset.swatches[2] || preset.swatches[0] }} aria-hidden="true" />
+              <span key={preset.id} className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md border border-hairline dark:border-slate-800 bg-panel dark:bg-slate-900/80 text-[10px] font-mono text-slate-700 dark:text-slate-300">
+                <span className="w-2 h-2 rounded-full border border-slate-300/60 dark:border-transparent" style={{ backgroundColor: preset.swatches[2] || preset.swatches[0] }} aria-hidden="true" />
                 {preset.id}
               </span>
             ))}
@@ -278,8 +278,8 @@ export function BrandSubTabPanel({ subTab, scope, provenance }) {
     return (
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-mono text-slate-400 flex items-center gap-1.5">
-            <Layers className="w-3.5 h-3.5 text-teal-400" />
+          <span className="text-[11px] font-mono text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
+            <Layers className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
             Medium &amp; Motion ({MEDIUMS.length} presets)
           </span>
           <ScopeStatusBadge fieldProvenance={provenance.provenance.medium?.id} scope={scope} />
@@ -288,15 +288,15 @@ export function BrandSubTabPanel({ subTab, scope, provenance }) {
           {featured.map((med) => {
             const active = med.id === activeMediumId;
             return (
-              <div key={med.id} className={`rounded-lg border px-2.5 py-2 flex items-center justify-between gap-2 ${active ? 'border-teal-400/50 bg-teal-500/10' : 'border-slate-800 bg-slate-900/50'}`}>
+              <div key={med.id} className={`rounded-lg border px-2.5 py-2 flex items-center justify-between gap-2 ${active ? 'border-teal-700/40 bg-teal-600/10 dark:border-teal-400/50 dark:bg-teal-500/10' : 'border-hairline dark:border-slate-800 bg-panel dark:bg-slate-900/50'}`}>
                 <div className="min-w-0">
-                  <div className="text-xs font-medium text-slate-100 truncate">{med.name}</div>
-                  <div className="text-[10px] font-mono text-slate-400 truncate">{med.engine} · {med.runtime}</div>
+                  <div className="text-xs font-medium text-slate-900 dark:text-slate-100 truncate">{med.name}</div>
+                  <div className="text-[10px] font-mono text-slate-600 dark:text-slate-400 truncate">{med.engine} · {med.runtime}</div>
                 </div>
                 {med.runtimeRequirements?.includes('webgpu-browser') ? (
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 shrink-0">WebGPU</span>
+                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-800 border border-amber-700/30 dark:text-amber-300 dark:border-amber-500/30 shrink-0">WebGPU</span>
                 ) : (
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 shrink-0">{active ? 'Active' : med.sourceFamily}</span>
+                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-elevated text-slate-700 dark:bg-slate-800 dark:text-slate-300 shrink-0">{active ? 'Active' : med.sourceFamily}</span>
                 )}
               </div>
             );
@@ -311,8 +311,8 @@ export function BrandSubTabPanel({ subTab, scope, provenance }) {
     return (
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-mono text-slate-400 flex items-center gap-1.5">
-            <MessageSquare className="w-3.5 h-3.5 text-amber-400" />
+          <span className="text-[11px] font-mono text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
+            <MessageSquare className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
             Voice &amp; Editorial ({EDITORIALS.length} presets)
           </span>
           <ScopeStatusBadge fieldProvenance={provenance.provenance.editorial?.targetWpm} scope={scope} />
@@ -321,12 +321,12 @@ export function BrandSubTabPanel({ subTab, scope, provenance }) {
           {EDITORIALS.map((ed) => {
             const active = ed.id === activeEditorialId;
             return (
-              <div key={ed.id} className={`rounded-lg border px-2.5 py-2 flex items-center justify-between gap-2 ${active ? 'border-amber-400/50 bg-amber-500/10' : 'border-slate-800 bg-slate-900/50'}`}>
+              <div key={ed.id} className={`rounded-lg border px-2.5 py-2 flex items-center justify-between gap-2 ${active ? 'border-amber-700/35 bg-amber-500/10 dark:border-amber-400/50 dark:bg-amber-500/10' : 'border-hairline dark:border-slate-800 bg-panel dark:bg-slate-900/50'}`}>
                 <div className="min-w-0">
-                  <div className="text-xs font-medium text-slate-100 truncate">{ed.name}</div>
-                  <div className="text-[10px] font-mono text-slate-400 truncate">{ed.tone} · {ed.hookStyle} · {ed.forbiddenCount} bans</div>
+                  <div className="text-xs font-medium text-slate-900 dark:text-slate-100 truncate">{ed.name}</div>
+                  <div className="text-[10px] font-mono text-slate-600 dark:text-slate-400 truncate">{ed.tone} · {ed.hookStyle} · {ed.forbiddenCount} bans</div>
                 </div>
-                <span className="text-[10px] font-mono text-amber-300 tabular-nums shrink-0">{ed.targetWpm} WPM</span>
+                <span className="text-[10px] font-mono text-amber-700 dark:text-amber-300 tabular-nums shrink-0">{ed.targetWpm} WPM</span>
               </div>
             );
           })}
@@ -338,22 +338,22 @@ export function BrandSubTabPanel({ subTab, scope, provenance }) {
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-mono text-slate-400 flex items-center gap-1.5">
-          <Film className="w-3.5 h-3.5 text-teal-400" />
+        <span className="text-[11px] font-mono text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
+          <Film className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
           Shot Recipes ({SHOT_RECIPES.length} reusable layouts)
         </span>
-        <span className="text-[10px] font-mono text-slate-400 tabular-nums">{provenance.video.shots.length} pinned</span>
+        <span className="text-[10px] font-mono text-slate-600 dark:text-slate-400 tabular-nums">{provenance.video.shots.length} pinned</span>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
         {SHOT_RECIPES.slice(0, 8).map((shot) => {
           const pinned = provenance.video.shots.includes(shot.id);
           return (
-            <div key={shot.id} className={`rounded-lg border px-2.5 py-2 ${pinned ? 'border-teal-400/45 bg-teal-500/10' : 'border-slate-800 bg-slate-900/50'}`}>
+            <div key={shot.id} className={`rounded-lg border px-2.5 py-2 ${pinned ? 'border-teal-700/35 bg-teal-600/10 dark:border-teal-400/45 dark:bg-teal-500/10' : 'border-hairline dark:border-slate-800 bg-panel dark:bg-slate-900/50'}`}>
               <div className="flex items-center justify-between gap-1.5">
-                <span className="text-[11px] font-mono text-slate-100 truncate">{shot.id}</span>
-                <span className="text-[10px] font-mono text-slate-400 tabular-nums shrink-0">{shot.defaultDurationSec}s</span>
+                <span className="text-[11px] font-mono text-slate-900 dark:text-slate-100 truncate">{shot.id}</span>
+                <span className="text-[10px] font-mono text-slate-600 dark:text-slate-400 tabular-nums shrink-0">{shot.defaultDurationSec}s</span>
               </div>
-              <div className="text-[10px] text-slate-400 truncate mt-0.5">{shot.name}</div>
+              <div className="text-[10px] text-slate-600 dark:text-slate-400 truncate mt-0.5">{shot.name}</div>
             </div>
           );
         })}

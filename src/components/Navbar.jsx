@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Menu, X, ExternalLink, Download, BookOpen } from 'lucide-react';
+import { Menu, X, ExternalLink, Download, BookOpen, Sun, Moon } from 'lucide-react';
 import { BUNDLED_VERSION } from '../data/siteContent.js';
 
 const NAV_ITEMS = Object.freeze([
@@ -40,10 +40,13 @@ export default function Navbar({
   currentPage = 'home',
   latestVersion = BUNDLED_VERSION,
   navigateTo,
+  theme = 'dark',
+  onToggleTheme,
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const scrollTimerRef = useRef(null);
   const menuToggleRef = useRef(null);
+  const isLight = theme === 'light';
 
   useEffect(() => {
     return () => {
@@ -101,28 +104,28 @@ export default function Navbar({
   };
 
   const navLinkClass =
-    'px-2.5 py-1.5 rounded-md text-xs xl:text-sm font-medium text-slate-300 hover:text-teal-300 hover:bg-elevated/70 transition-colors duration-150 whitespace-nowrap';
+    'px-2.5 py-1.5 rounded-md text-xs xl:text-sm font-medium text-slate-700 hover:text-teal-700 hover:bg-elevated dark:text-slate-300 dark:hover:text-teal-300 dark:hover:bg-elevated/70 transition-colors duration-150 whitespace-nowrap';
 
   return (
-    <header className="sticky top-0 z-50 border-b border-hairline bg-obsidian/85 backdrop-blur-xl">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+    <header className="sticky top-0 z-50 border-b border-hairline bg-obsidian/90 dark:bg-obsidian/85 backdrop-blur-xl">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-3">
         <button
           type="button"
           onClick={handleBrandClick}
-          className="flex items-center gap-2.5 text-left group shrink-0 rounded-lg focus-visible:outline-teal-400"
+          className="flex items-center gap-2 sm:gap-2.5 text-left group shrink-0 rounded-lg focus-visible:outline-teal"
         >
           <VctMark />
           <div className="leading-tight">
             <div className="flex items-center gap-2">
-              <span className="font-display font-semibold text-slate-100 text-sm sm:text-[15px] tracking-tight group-hover:text-teal-300 transition-colors">
+              <span className="font-display font-semibold text-slate-900 dark:text-slate-100 text-[13px] sm:text-[15px] tracking-tight group-hover:text-teal-700 dark:group-hover:text-teal-300 transition-colors">
                 Video Creation Toolkit
               </span>
-              <span className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-mono tabular-nums bg-teal-400/10 text-teal-300 border border-teal-400/30">
-                <span className="w-1.5 h-1.5 rounded-full bg-teal-400 animate-pulse-soft" aria-hidden="true" />
+              <span className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-mono tabular-nums bg-teal-600/10 text-teal-800 border border-teal-700/25 dark:bg-teal-400/10 dark:text-teal-300 dark:border-teal-400/30">
+                <span className="w-1.5 h-1.5 rounded-full bg-teal-700 dark:bg-teal-400 animate-pulse-soft" aria-hidden="true" />
                 v{latestVersion}
               </span>
             </div>
-            <div className="hidden sm:block text-[11px] font-mono text-slate-400">
+            <div className="hidden sm:block text-[11px] font-mono text-slate-600 dark:text-slate-400">
               Google Antigravity Console
             </div>
           </div>
@@ -148,8 +151,8 @@ export default function Navbar({
             aria-current={currentPage === 'changelog' ? 'page' : undefined}
             className={`px-2.5 py-1.5 rounded-md text-xs xl:text-sm font-medium flex items-center gap-1.5 whitespace-nowrap transition-colors duration-150 ${
               currentPage === 'changelog'
-                ? 'text-teal-300 bg-teal-400/10 border border-teal-400/25'
-                : 'text-slate-300 hover:text-teal-300 hover:bg-elevated/70'
+                ? 'text-teal-800 bg-teal-600/10 border border-teal-700/25 dark:text-teal-300 dark:bg-teal-400/10 dark:border-teal-400/25'
+                : 'text-slate-700 hover:text-teal-700 hover:bg-elevated dark:text-slate-300 dark:hover:text-teal-300 dark:hover:bg-elevated/70'
             }`}
           >
             <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -157,12 +160,12 @@ export default function Navbar({
           </button>
         </nav>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <a
             href="https://github.com/Domush/antigravity-plugin-video-creation-toolkit"
             target="_blank"
             rel="noopener noreferrer"
-            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-hairline bg-panel/90 hover:border-slate-500 text-xs font-mono text-slate-200 hover:text-white transition-colors whitespace-nowrap"
+            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-hairline bg-panel/90 hover:border-slate-400 dark:hover:border-slate-500 text-xs font-mono text-slate-700 hover:text-slate-900 dark:text-slate-200 dark:hover:text-white transition-colors whitespace-nowrap"
           >
             GitHub
             <ExternalLink className="w-3 h-3" aria-hidden="true" />
@@ -170,16 +173,30 @@ export default function Navbar({
           <button
             type="button"
             onClick={() => handleSectionClick('installation')}
-            className="bg-teal-400 hover:bg-teal-300 text-obsidian font-semibold px-3 py-1.5 rounded-lg text-xs sm:text-sm inline-flex items-center gap-1.5 transition-colors shadow-glow-teal whitespace-nowrap"
+            className="bg-teal-700 hover:bg-teal-800 text-white dark:bg-teal-400 dark:hover:bg-teal-300 dark:text-[#07090d] font-semibold px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm inline-flex items-center gap-1.5 transition-colors shadow-glow-teal whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             Install
           </button>
           <button
+            type="button"
+            onClick={onToggleTheme}
+            aria-label={isLight ? 'Switch to dark mode' : 'Switch to light mode'}
+            aria-pressed={isLight}
+            title={isLight ? 'Switch to dark mode' : 'Switch to light mode'}
+            className="p-2 rounded-lg border border-hairline bg-panel/90 text-slate-700 hover:text-slate-900 hover:border-slate-400 dark:text-slate-200 dark:hover:text-white dark:hover:border-slate-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal"
+          >
+            {isLight ? (
+              <Moon className="w-4 h-4 shrink-0" aria-hidden="true" />
+            ) : (
+              <Sun className="w-4 h-4 shrink-0 text-amber-400" aria-hidden="true" />
+            )}
+          </button>
+          <button
             ref={menuToggleRef}
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
-            className="lg:hidden p-2 rounded-lg border border-hairline bg-panel/80 text-slate-200 hover:text-white hover:border-slate-500 transition-colors"
+            className="lg:hidden p-2 rounded-lg border border-hairline bg-panel/90 text-slate-700 hover:text-slate-900 hover:border-slate-400 dark:bg-panel/80 dark:text-slate-200 dark:hover:text-white dark:hover:border-slate-500 transition-colors"
             aria-label="Toggle navigation menu"
             aria-expanded={mobileOpen}
             aria-controls="mobile-nav-menu"
@@ -195,10 +212,10 @@ export default function Navbar({
           aria-label="Mobile navigation"
           className="lg:hidden border-t border-hairline bg-obsidian/95 backdrop-blur-xl px-4 py-3 space-y-1"
         >
-          <div className="sm:hidden pb-2 mb-2 border-b border-hairline flex items-center justify-between text-xs font-mono text-slate-400">
+          <div className="sm:hidden pb-2 mb-2 border-b border-hairline flex items-center justify-between text-xs font-mono text-slate-600 dark:text-slate-400">
             <span>Google Antigravity Console</span>
-            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-teal-400/10 text-teal-300 border border-teal-400/30 tabular-nums">
-              <span className="w-1.5 h-1.5 rounded-full bg-teal-400" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-teal-600/10 text-teal-800 border border-teal-700/25 dark:bg-teal-400/10 dark:text-teal-300 dark:border-teal-400/30 tabular-nums">
+              <span className="w-1.5 h-1.5 rounded-full bg-teal-700 dark:bg-teal-400" aria-hidden="true" />
               v{latestVersion}
             </span>
           </div>
@@ -207,7 +224,7 @@ export default function Navbar({
               key={item.id}
               type="button"
               onClick={() => handleSectionClick(item.id)}
-              className="block w-full text-left py-2 px-3 rounded-lg text-sm font-medium text-slate-200 hover:bg-elevated hover:text-teal-300 transition-colors"
+              className="block w-full text-left py-2 px-3 rounded-lg text-sm font-medium text-slate-800 hover:bg-elevated hover:text-teal-700 dark:text-slate-200 dark:hover:bg-elevated dark:hover:text-teal-300 transition-colors"
             >
               {item.label}
             </button>
@@ -217,8 +234,8 @@ export default function Navbar({
             onClick={handleChangelogClick}
             className={`w-full text-left py-2 px-3 rounded-lg text-sm font-medium flex items-center gap-2 transition-colors ${
               currentPage === 'changelog'
-                ? 'bg-teal-400/10 text-teal-300'
-                : 'text-slate-200 hover:bg-elevated hover:text-teal-300'
+                ? 'bg-teal-600/10 text-teal-800 dark:bg-teal-400/10 dark:text-teal-300'
+                : 'text-slate-800 hover:bg-elevated hover:text-teal-700 dark:text-slate-200 dark:hover:bg-elevated dark:hover:text-teal-300'
             }`}
           >
             <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -228,7 +245,7 @@ export default function Navbar({
             href="https://github.com/Domush/antigravity-plugin-video-creation-toolkit"
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center justify-between py-2 px-3 rounded-lg text-sm font-mono text-slate-300 hover:bg-elevated hover:text-white transition-colors"
+            className="flex items-center justify-between py-2 px-3 rounded-lg text-sm font-mono text-slate-700 hover:bg-elevated hover:text-slate-900 dark:text-slate-300 dark:hover:bg-elevated dark:hover:text-white transition-colors"
           >
             <span>GitHub Repository</span>
             <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />

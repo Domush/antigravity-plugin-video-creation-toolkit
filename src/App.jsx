@@ -24,6 +24,25 @@ const MAIN_PKG_URL =
 const MAIN_CHANGELOG_URL =
   'https://raw.githubusercontent.com/Domush/antigravity-plugin-video-creation-toolkit/main/CHANGELOG.md';
 const FETCH_TIMEOUT_MS = 6000;
+const THEME_STORAGE_KEY = 'vct-theme';
+
+function getInitialTheme() {
+  if (typeof window === 'undefined') {
+    return 'dark';
+  }
+  try {
+    const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (stored === 'light' || stored === 'dark') {
+      return stored;
+    }
+  } catch (err) {
+    console.warn('Unable to read saved theme preference from localStorage.', err);
+  }
+  if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+    return 'light';
+  }
+  return 'dark';
+}
 
 const FALLBACK_CHANGELOG =
   Array.isArray(liveFallback?.changelog) && liveFallback.changelog.length > 0
@@ -37,6 +56,7 @@ const FALLBACK_VERSION =
   ) || BUNDLED_VERSION;
 
 export default function App() {
+  const [theme, setTheme] = useState(getInitialTheme);
   const [currentPage, setCurrentPage] = useState(() =>
     window.location.hash === '#changelog' ? 'changelog' : 'home'
   );
@@ -56,6 +76,36 @@ export default function App() {
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
+  }, []);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle('dark', theme === 'dark');
+    root.style.colorScheme = theme;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute('content', theme === 'dark' ? '#07090d' : '#f8fafc');
+    }
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch (err) {
+      console.warn('Unable to persist theme preference to localStorage.', err);
+    }
+  }, [theme]);
+
+  useEffect(() => {
+    const onStorage = (event) => {
+      if (event.key !== THEME_STORAGE_KEY) return;
+      if (event.newValue === 'light' || event.newValue === 'dark') {
+        setTheme(event.newValue);
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   }, []);
 
   useEffect(() => {
@@ -206,11 +256,13 @@ export default function App() {
   }, []);
 
   return (
-    <div className="min-h-screen control-grid-bg film-grain-overlay text-slate-100 flex flex-col overflow-x-clip">
+    <div className="min-h-screen control-grid-bg film-grain-overlay text-ink-primary flex flex-col overflow-x-clip">
       <Navbar
         currentPage={currentPage}
         latestVersion={latestVersion}
         navigateTo={navigateTo}
+        theme={theme}
+        onToggleTheme={toggleTheme}
       />
 
       <main className="flex-1 relative z-10">

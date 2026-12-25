@@ -78,7 +78,7 @@ function resolveAuditOutcome(fontName, auditMode) {
       isBundled: true,
       status: 'Bundled',
       resolved: `${fontName} (built-in)`,
-      badgeCls: 'bg-teal-400/15 text-teal-300 border-teal-400/35',
+      badgeCls: 'bg-teal-600/10 text-teal-800 border-teal-700/25 dark:bg-teal-400/15 dark:text-teal-300 dark:border-teal-400/35',
     };
   }
   if (auditMode === 'download-woff2') {
@@ -86,7 +86,7 @@ function resolveAuditOutcome(fontName, auditMode) {
       isBundled: false,
       status: 'WOFF2 Cached',
       resolved: `.vct/themes/${fontName.toLowerCase().replace(/\s+/g, '-')}.woff2`,
-      badgeCls: 'bg-sky-400/15 text-sky-300 border-sky-400/35',
+      badgeCls: 'bg-sky-600/10 text-sky-800 border-sky-700/25 dark:bg-sky-400/15 dark:text-sky-300 dark:border-sky-400/35',
     };
   }
   if (auditMode === 'map-bundled') {
@@ -95,14 +95,14 @@ function resolveAuditOutcome(fontName, auditMode) {
       isBundled: false,
       status: 'Mapped',
       resolved: `${fontName} → ${mapped}`,
-      badgeCls: 'bg-violet-400/15 text-violet-200 border-violet-400/35',
+      badgeCls: 'bg-violet-600/10 text-violet-800 border-violet-700/25 dark:bg-violet-400/15 dark:text-violet-200 dark:border-violet-400/35',
     };
   }
   return {
     isBundled: false,
     status: 'Exact Local',
     resolved: `${fontName} (system passthrough)`,
-    badgeCls: 'bg-amber-400/15 text-amber-300 border-amber-400/35',
+    badgeCls: 'bg-amber-500/15 text-amber-800 border-amber-700/30 dark:bg-amber-400/15 dark:text-amber-300 dark:border-amber-400/35',
   };
 }
 
@@ -130,17 +130,17 @@ export default function ThemeAndFontSection() {
   );
 
   return (
-    <section id="themes" className="py-16 sm:py-20 border-b border-hairline bg-panel/35">
+    <section id="themes" className="py-16 sm:py-20 border-b border-hairline bg-elevated/40 dark:bg-panel/35">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         <div className="max-w-3xl space-y-3">
-          <p className="text-xs font-mono uppercase tracking-[0.18em] text-amber-400">
+          <p className="text-xs font-mono uppercase tracking-[0.18em] text-amber-700 dark:text-amber-400">
             Native Theme Auto-Install &amp; Font Audit
           </p>
-          <h2 className="font-display text-3xl sm:text-4xl font-bold text-slate-50 tracking-tight">
+          <h2 className="font-display text-3xl sm:text-4xl font-bold text-slate-900 dark:text-slate-50 tracking-tight">
             Install Any FRAME.md or DESIGN.md Safely
           </h2>
-          <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
-            Pick one of 13 built-in HyperFrames <code className="font-mono text-teal-300 text-xs sm:text-sm">FRAME.md</code> presets or pull from <code className="font-mono text-violet-200 text-xs sm:text-sm">VoltAgent/awesome-design-md</code>. Every install runs through strict CSS sanitization, host allowlisting, and automated font auditing against the 18 bundled families.
+          <p className="text-slate-700 dark:text-slate-300 text-sm sm:text-base leading-relaxed">
+            Pick one of 13 built-in HyperFrames <code className="font-mono text-teal-700 dark:text-teal-300 text-xs sm:text-sm">FRAME.md</code> presets or pull from <code className="font-mono text-violet-700 dark:text-violet-200 text-xs sm:text-sm">VoltAgent/awesome-design-md</code>. Every install runs through strict CSS sanitization, host allowlisting, and automated font auditing against the 18 bundled families.
           </p>
         </div>
 
@@ -149,11 +149,11 @@ export default function ThemeAndFontSection() {
           {/* 13 HyperFrames FRAME.md Presets */}
           <div className="lg:col-span-7 glass-panel rounded-panel p-4 sm:p-5 space-y-4">
             <div className="flex items-center justify-between gap-2 border-b border-hairline pb-3">
-              <span className="inline-flex items-center gap-2 font-display font-semibold text-sm text-slate-100">
-                <Palette className="w-4 h-4 text-teal-400" aria-hidden="true" />
+              <span className="inline-flex items-center gap-2 font-display font-semibold text-sm text-slate-900 dark:text-slate-100">
+                <Palette className="w-4 h-4 text-teal-700 dark:text-teal-400" aria-hidden="true" />
                 13 HyperFrames FRAME.md Presets
               </span>
-              <span className="text-[11px] font-mono text-slate-400">Click to audit</span>
+              <span className="text-[11px] font-mono text-slate-600 dark:text-slate-400">Click to audit</span>
             </div>
 
             <div className="flex flex-wrap gap-2">
@@ -167,15 +167,15 @@ export default function ThemeAndFontSection() {
                     onClick={() => setSelectedPresetId(preset.id)}
                     className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-2 text-xs transition-colors ${
                       active
-                        ? 'border-teal-400/60 bg-teal-400/10 text-teal-100 font-semibold'
-                        : 'border-hairline bg-obsidian/80 text-slate-200 hover:border-slate-500'
+                        ? 'border-teal-700/45 bg-teal-600/10 text-teal-900 dark:border-teal-400/60 dark:bg-teal-400/10 dark:text-teal-100 font-semibold'
+                        : 'border-hairline bg-elevated/50 dark:bg-obsidian/80 text-slate-800 hover:border-slate-400 dark:text-slate-200 dark:hover:border-slate-500'
                     }`}
                   >
                     <span className="flex items-center -space-x-1" aria-hidden="true">
                       {preset.swatches.map((hex) => (
                         <span
                           key={hex}
-                          className="w-3 h-3 rounded-full border border-obsidian"
+                          className="w-3 h-3 rounded-full border border-slate-300 dark:border-obsidian"
                           style={{ backgroundColor: hex }}
                         />
                       ))}
@@ -187,19 +187,19 @@ export default function ThemeAndFontSection() {
             </div>
 
             {/* Selected Preset Preview */}
-            <div className="rounded-xl border border-hairline bg-obsidian/90 p-4 space-y-3">
+            <div className="rounded-xl border border-hairline bg-elevated/60 dark:bg-obsidian/90 p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="font-display font-semibold text-base text-slate-50">
+                  <h3 className="font-display font-semibold text-base text-slate-900 dark:text-slate-50">
                     {selectedPreset.name}
                   </h3>
-                  <p className="text-[11px] font-mono text-slate-400">{selectedPreset.id}</p>
+                  <p className="text-[11px] font-mono text-slate-600 dark:text-slate-400">{selectedPreset.id}</p>
                 </div>
                 <div className="flex items-center gap-1.5">
                   {selectedPreset.swatches.map((hex) => (
                     <div key={hex} className="text-center">
                       <div
-                        className="w-7 h-5 rounded border border-white/15"
+                        className="w-7 h-5 rounded border border-slate-300 dark:border-white/15"
                         style={{ backgroundColor: hex }}
                         title={hex}
                       />
@@ -207,10 +207,10 @@ export default function ThemeAndFontSection() {
                   ))}
                 </div>
               </div>
-              <p className="text-xs text-slate-300 leading-relaxed">
+              <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
                 {selectedPreset.summary}
               </p>
-              <div className="rounded-lg bg-panel border border-hairline px-3 py-2 font-mono text-[11px] text-teal-300 overflow-x-auto">
+              <div className="rounded-lg bg-panel border border-hairline px-3 py-2 font-mono text-[11px] text-teal-800 dark:text-teal-300 overflow-x-auto">
                 vct_brand(action: &quot;install_theme&quot;, preset: &quot;{selectedPreset.id}&quot;)
               </div>
             </div>
@@ -218,25 +218,25 @@ export default function ThemeAndFontSection() {
 
           {/* VoltAgent + 4 Guardrails */}
           <div className="lg:col-span-5 space-y-4">
-            <div className="glass-panel-elevated rounded-panel p-4 sm:p-5 border-violet-400/30 space-y-2.5">
+            <div className="glass-panel-elevated rounded-panel p-4 sm:p-5 border-violet-700/25 dark:border-violet-400/30 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-mono text-violet-300 uppercase tracking-wider">
+                <span className="text-xs font-mono text-violet-700 dark:text-violet-300 uppercase tracking-wider">
                   Dynamic Theme Catalog
                 </span>
                 <a
                   href="https://github.com/VoltAgent/awesome-design-md"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-mono text-violet-200 hover:text-white"
+                  className="inline-flex items-center gap-1 text-xs font-mono text-violet-800 hover:text-slate-900 dark:text-violet-200 dark:hover:text-white"
                 >
                   GitHub <ExternalLink className="w-3 h-3" aria-hidden="true" />
                 </a>
               </div>
-              <h3 className="font-display font-semibold text-base text-slate-50">
+              <h3 className="font-display font-semibold text-base text-slate-900 dark:text-slate-50">
                 VoltAgent/awesome-design-md
               </h3>
-              <p className="text-xs text-slate-300 leading-relaxed">
-                Browse and install community brand <code className="font-mono text-slate-100">DESIGN.md</code> sheets dynamically inside Studio or chat. All tokens pass the security guardrails below before touching <code className="font-mono text-teal-300">.vct/themes/</code>.
+              <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                Browse and install community brand <code className="font-mono text-slate-900 dark:text-slate-100">DESIGN.md</code> sheets dynamically inside Studio or chat. All tokens pass the security guardrails below before touching <code className="font-mono text-teal-700 dark:text-teal-300">.vct/themes/</code>.
               </p>
             </div>
 
@@ -244,12 +244,12 @@ export default function ThemeAndFontSection() {
               {THEME_GUARDRAILS.map((guard) => (
                 <div
                   key={guard.id}
-                  className="rounded-xl border border-hairline bg-obsidian/80 p-3 flex items-start gap-2.5"
+                  className="rounded-xl border border-hairline bg-panel dark:bg-obsidian/80 p-3 flex items-start gap-2.5"
                 >
-                  <Shield className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
+                  <Shield className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
                   <div className="space-y-0.5">
-                    <div className="text-xs font-semibold text-slate-100">{guard.title}</div>
-                    <p className="text-[11px] text-slate-400 leading-snug">{guard.detail}</p>
+                    <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">{guard.title}</div>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-snug">{guard.detail}</p>
                   </div>
                 </div>
               ))}
@@ -261,11 +261,11 @@ export default function ThemeAndFontSection() {
         <div className="glass-panel-elevated rounded-panel p-4 sm:p-6 space-y-5">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-hairline pb-4">
             <div className="space-y-1">
-              <h3 className="font-display font-semibold text-base sm:text-lg text-slate-50">
+              <h3 className="font-display font-semibold text-base sm:text-lg text-slate-900 dark:text-slate-50">
                 Interactive Font Audit Simulator
               </h3>
-              <p className="text-xs text-slate-300">
-                Auditing fonts for <span className="font-mono text-teal-300">{selectedPreset.name}</span> against HyperFrames&apos; 18 bundled families.
+              <p className="text-xs text-slate-700 dark:text-slate-300">
+                Auditing fonts for <span className="font-mono text-teal-700 dark:text-teal-300">{selectedPreset.name}</span> against HyperFrames&apos; 18 bundled families.
               </p>
             </div>
             <div
@@ -284,8 +284,8 @@ export default function ThemeAndFontSection() {
                     onClick={() => setAuditMode(mode.id)}
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-mono transition-colors ${
                       active
-                        ? 'bg-amber-400 text-obsidian border-amber-400 font-semibold'
-                        : 'bg-obsidian border-hairline text-slate-300 hover:border-slate-500 hover:text-white'
+                        ? 'bg-amber-700 text-white border-amber-700 dark:bg-amber-400 dark:text-[#07090d] dark:border-amber-400 font-semibold'
+                        : 'bg-elevated/70 dark:bg-obsidian border-hairline text-slate-700 hover:border-slate-400 hover:text-slate-900 dark:text-slate-300 dark:hover:border-slate-500 dark:hover:text-white'
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5" aria-hidden="true" />
@@ -297,8 +297,8 @@ export default function ThemeAndFontSection() {
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-            <p className="text-slate-300 max-w-3xl">{activeModeMeta.desc}</p>
-            <span className="shrink-0 px-2.5 py-1 rounded-full border border-teal-400/30 bg-teal-400/10 font-mono text-[11px] text-teal-300">
+            <p className="text-slate-700 dark:text-slate-300 max-w-3xl">{activeModeMeta.desc}</p>
+            <span className="shrink-0 px-2.5 py-1 rounded-full border border-teal-700/25 bg-teal-600/10 text-teal-800 dark:border-teal-400/30 dark:bg-teal-400/10 font-mono text-[11px] dark:text-teal-300">
               {activeModeMeta.offlineTag}
             </span>
           </div>
@@ -307,10 +307,10 @@ export default function ThemeAndFontSection() {
             {auditRows.map((row) => (
               <div
                 key={row.fontName}
-                className="rounded-xl border border-hairline bg-obsidian/85 p-3.5 space-y-2"
+                className="rounded-xl border border-hairline bg-elevated/60 dark:bg-obsidian/85 p-3.5 space-y-2"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-display font-semibold text-sm text-slate-100">
+                  <span className="font-display font-semibold text-sm text-slate-900 dark:text-slate-100">
                     {row.fontName}
                   </span>
                   <span
@@ -324,7 +324,7 @@ export default function ThemeAndFontSection() {
                     {row.status}
                   </span>
                 </div>
-                <div className="text-[11px] font-mono text-slate-300 truncate" title={row.resolved}>
+                <div className="text-[11px] font-mono text-slate-700 dark:text-slate-300 truncate" title={row.resolved}>
                   {row.resolved}
                 </div>
               </div>
@@ -335,10 +335,10 @@ export default function ThemeAndFontSection() {
         {/* All 18 Bundled Fonts Grid */}
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="font-display font-semibold text-base text-slate-100">
+            <h3 className="font-display font-semibold text-base text-slate-900 dark:text-slate-100">
               18 Bundled HyperFrames Fonts
             </h3>
-            <span className="text-[11px] font-mono text-teal-300 tabular-nums">
+            <span className="text-[11px] font-mono text-teal-700 dark:text-teal-300 tabular-nums">
               {BUNDLED_FONTS.length} / {BUNDLED_FONTS.length} zero-network ready
             </span>
           </div>
@@ -349,16 +349,16 @@ export default function ThemeAndFontSection() {
               return (
                 <div
                   key={font}
-                  className="rounded-xl border border-hairline bg-panel/90 px-3 py-2.5 space-y-1 hover:border-teal-400/35 transition-colors"
+                  className="rounded-xl border border-hairline bg-panel/90 px-3 py-2.5 space-y-1 hover:border-teal-700/35 dark:hover:border-teal-400/35 transition-colors shadow-sm dark:shadow-none"
                 >
-                  <div className="flex items-center justify-between text-[10px] font-mono text-slate-400 tabular-nums">
+                  <div className="flex items-center justify-between text-[10px] font-mono text-slate-600 dark:text-slate-400 tabular-nums">
                     <span>{String(idx + 1).padStart(2, '0')}</span>
-                    <span className="text-slate-300">{meta.cat}</span>
+                    <span className="text-slate-700 dark:text-slate-300">{meta.cat}</span>
                   </div>
-                  <div className={`text-xl font-semibold text-slate-100 leading-none ${meta.cls}`}>
+                  <div className={`text-xl font-semibold text-slate-900 dark:text-slate-100 leading-none ${meta.cls}`}>
                     Aa
                   </div>
-                  <div className="text-[11px] font-medium text-slate-200 truncate" title={font}>
+                  <div className="text-[11px] font-medium text-slate-800 dark:text-slate-200 truncate" title={font}>
                     {font}
                   </div>
                 </div>
