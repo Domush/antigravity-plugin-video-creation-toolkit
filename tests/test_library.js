@@ -375,7 +375,7 @@ test("vct_library (all 14 actions, read-only non-creation) and vct_brand 3-way s
     try {
       const { vct_library } = createLibraryTools({ store, readStore: store, getCwd: () => workspace });
       const { vct_brand } = createBrandTools({ store, readStore: store, getCwd: () => workspace, getSessionId: () => "test" });
-      assert.equal(LIBRARY_ACTIONS.length, 14);
+      assert.equal(LIBRARY_ACTIONS.length, 15);
 
       assert.equal((await vct_library({ action: "series_create", id: "tech", name: "Tech Series", profileOverrides: { format: { fps: 24 } } })).series.id, "tech");
       assert.equal((await vct_library({ action: "series_create", id: "shorts", name: "Shorts Series", extends: "tech" })).series.extends, "tech");

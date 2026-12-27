@@ -108,7 +108,8 @@ test("createTools - 5-axis profile, learn, storyboard, research, probe, and qa w
     const qa = await tools.vct_qa({ videoPath: "sample.mp4", sampleCount: 2 });
     assert.equal(qa.passed, true);
     assert.equal(qa.framePaths.length, 2);
-    assert.equal(qa.audioVolume.meanDb, -16.4);
+    assert.equal(qa.loudness.integratedLufs, -16.1);
+    assert.equal(qa.loudness.truePeakDb, -1.5);
 
     const yt = await tools.vct_research({ mode: "video", url: "https://youtu.be/dfGifpSSCfM", save: true });
     assert.equal(fs.existsSync(yt.savedPath), true);

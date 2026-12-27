@@ -68,8 +68,17 @@ export function createTestToolsEnv(prefix, { binaryRunner, youtubeFetcher } = {}
         stderr: ""
       };
     }
-    if (args.includes("volumedetect")) {
-      return { stdout: "", stderr: "mean_volume: -16.4 dB\nmax_volume: -1.2 dB\n" };
+    if (args.some((a) => String(a).includes("loudnorm="))) {
+      return {
+        stdout: "",
+        stderr: JSON.stringify({
+          input_i: "-16.10",
+          input_tp: "-1.50",
+          input_lra: "6.40",
+          input_thresh: "-26.20",
+          target_offset: "0.10"
+        })
+      };
     }
     if (args[0] && String(args[0]).endsWith("contact_sheet.mjs")) {
       const outIdx = args.indexOf("--out");

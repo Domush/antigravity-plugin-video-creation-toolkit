@@ -9,7 +9,7 @@ import { formatToolResultMarkdown } from "../lib/format.js";
 import { createFakeFfmpegShims, findPython3, MINIMAL_PNG } from "./helpers/fake_ffmpeg.js";
 import { createPipelineTestEnv } from "./helpers/group-b-helpers.js";
 
-test("TOOL_DEFINITIONS exposes all 15 vct_* tools including vct_library, vct_transcribe, vct_beat_sync, vct_route, vct_render, vct_script, and vct_voiceover", () => {
+test("TOOL_DEFINITIONS exposes all 18 vct_* tools including vct_library, vct_transcribe, vct_beat_sync, vct_route, vct_render, vct_script, vct_voiceover, vct_audio_mix, vct_thumbnail, and vct_timeline", () => {
   const EXPECTED_TOOLS = [
     "vct_doctor",
     "vct_brand",
@@ -25,7 +25,10 @@ test("TOOL_DEFINITIONS exposes all 15 vct_* tools including vct_library, vct_tra
     "vct_render",
     "vct_status",
     "vct_script",
-    "vct_voiceover"
+    "vct_voiceover",
+    "vct_audio_mix",
+    "vct_thumbnail",
+    "vct_timeline"
   ];
   const names = TOOL_DEFINITIONS.map((t) => t.name);
   assert.equal(names.length, EXPECTED_TOOLS.length);

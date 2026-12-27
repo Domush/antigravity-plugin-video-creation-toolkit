@@ -31,7 +31,7 @@ test("MCP Server - JSON-RPC handshake, tools/list, and core vct_* tool calls", a
     send({ jsonrpc: "2.0", id: 2, method: "tools/list" });
     const listRes = await waitForResponse(2);
     const toolNames = listRes.result.tools.map((t) => t.name);
-    assert.equal(toolNames.length, 15, `Expected exactly 15 MCP tools, got ${toolNames.length}: ${toolNames.join(", ")}`);
+    assert.equal(toolNames.length, 18, `Expected exactly 18 MCP tools, got ${toolNames.length}: ${toolNames.join(", ")}`);
     const expectedTools = [
       "vct_doctor",
       "vct_brand",
@@ -47,7 +47,10 @@ test("MCP Server - JSON-RPC handshake, tools/list, and core vct_* tool calls", a
       "vct_qa",
       "vct_route",
       "vct_render",
-      "vct_status"
+      "vct_status",
+      "vct_audio_mix",
+      "vct_thumbnail",
+      "vct_timeline"
     ];
     for (const expected of expectedTools) {
       assert.ok(toolNames.includes(expected), `Missing tool ${expected}`);
@@ -68,7 +71,8 @@ test("MCP Server - JSON-RPC handshake, tools/list, and core vct_* tool calls", a
       "video_move",
       "video_spawn_cut",
       "video_archive",
-      "resolve_profile"
+      "resolve_profile",
+      "sync"
     ]);
     const learnTool = listRes.result.tools.find((t) => t.name === "vct_learn");
     assert.deepEqual(learnTool.inputSchema.properties.action.enum, ["add", "list", "update", "remove"]);
