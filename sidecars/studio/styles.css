@@ -167,10 +167,13 @@ option { background: var(--vct-panel); color: var(--vct-text); }
 .topbar-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
 .brand-logo { flex-shrink: 0; border-radius: 5px; }
 .workspace-meta { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
-.workspace-row { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
-.workspace-name { font-size: 13px; font-weight: 700; color: var(--vct-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-row { display: flex; align-items: baseline; gap: 6px; min-width: 0; overflow: hidden; }
+.workspace-name { font-size: 13px; font-weight: 700; color: var(--vct-text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#studio-version { white-space: nowrap; flex-shrink: 0; }
 .workspace-sub { display: flex; align-items: center; gap: 6px; font-size: 11px; min-width: 0; overflow: hidden; }
-.engine-tag { font-family: var(--vct-font-mono); font-size: 10.5px; color: var(--vct-accent-text); white-space: nowrap; }
+.workspace-sub .sep { white-space: nowrap; flex-shrink: 0; }
+.engine-tag { font-family: var(--vct-font-mono); font-size: 10.5px; color: var(--vct-accent-text); white-space: nowrap; flex-shrink: 0; }
+#status-message { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .topbar-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
 .icon-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 7px; border: 1px solid var(--vct-border-strong); background: var(--vct-card); color: var(--vct-text); font-size: 11px; cursor: pointer; }
 .icon-chip:hover { border-color: var(--vct-accent); }

@@ -142,7 +142,10 @@
 
   function setStatusText(text) {
     const statusEl = document.getElementById("status-message");
-    if (statusEl) statusEl.textContent = text;
+    if (statusEl) {
+      statusEl.textContent = text;
+      statusEl.title = text || "";
+    }
   }
 
   function setTabBadge(id, count) {

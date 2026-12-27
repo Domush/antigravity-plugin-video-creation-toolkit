@@ -2,7 +2,7 @@
   "name": "video-creation-toolkit",
   "displayName": "Video Creation Toolkit",
   "description": "End-to-end AI video creation and editing toolkit for Antigravity: multi-video and series library with inherited brand variations and companion cuts, 5-axis creative profiles (Format, Theme, Medium & Motion, Voice & Editorial, and Shot Recipes) with an interactive Studio visual configurator, native FRAME.md and DESIGN.md theme auto-install with font auditing, per-axis YouTube research and style cloning, natural multilingual script authoring, local neural voiceovers, Whisper rough cuts, HyperFrames motion graphics with 400+ ready-made blocks and components, Blender 3D, FFmpeg mastering, librosa beat sync, and visual QA.",
-  "version": "3.2.0",
+  "version": "3.2.1",
   "author": "Phillip Webber <github@webbsense.com>",
   "repository": {
     "type": "git",

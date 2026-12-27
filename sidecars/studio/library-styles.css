@@ -2,6 +2,7 @@
 
 /* Topbar Series / Video Switcher Pill */
 .lib-switcher-mount { position: relative; display: inline-flex; align-items: center; min-width: 0; max-width: 260px; flex: 0 1 auto; }
+.lib-switcher-mount:empty { display: none; }
 .lib-switcher-btn {
   display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-width: 0;
   padding: 4px 8px; border-radius: 7px; border: 1px solid var(--vct-border-strong);
@@ -155,16 +156,21 @@
   max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
-/* Responsive Topbar Adjustments for Sidebar Widths (~480px) */
-@media (max-width: 600px) {
+/* Responsive Topbar Adjustments for Sidebar & Narrow Pane Widths */
+@media (max-width: 780px) {
   .topbar { flex-wrap: wrap; }
-  .lib-switcher-mount { max-width: 100%; order: 3; width: 100%; }
-  .lib-switcher-btn { width: 100%; justify-content: space-between; }
-  .lib-switcher-series { max-width: 40%; }
-  .lib-switcher-video { max-width: 46%; }
+  .lib-switcher-mount { max-width: none; order: 3; width: 100%; }
+  .lib-switcher-btn { width: 100%; justify-content: flex-start; }
+  .lib-switcher-series { max-width: 45%; min-width: 0; }
+  .lib-switcher-video { max-width: 48%; min-width: 0; }
+  .lib-caret { margin-left: auto; }
   .lib-popover { left: 0; right: auto; width: 100%; }
   .note-row { flex-direction: column; align-items: stretch; }
   .job-actions { flex-wrap: wrap; }
+}
+
+@media (max-width: 440px) {
+  .workspace-sub .sep, #status-message { display: none; }
 }
 
 @media (forced-colors: active) {

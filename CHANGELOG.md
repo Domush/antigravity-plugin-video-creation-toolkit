@@ -2,6 +2,11 @@
 
 All notable changes to `antigravity-plugin-video-creation-toolkit` will be documented in this file.
 
+## [3.2.1] - 2026-12-27
+
+### Fixed
+- **Studio Header Layout on Side-Pane Widths:** Improved the **Video Creation Studio** header layout so the project name, version, engine, and sync status stay cleanly aligned on side-pane widths, with the series and video switcher wrapping to its own row when space is tight.
+
 ## [3.2.0] - 2026-12-25
 
 ### Added
