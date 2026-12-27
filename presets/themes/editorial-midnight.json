@@ -1,0 +1,42 @@
+{
+  "id": "editorial-midnight",
+  "name": "Editorial Midnight",
+  "description": "Deep navy editorial canvas with warm ivory serif headlines and a burnished gold accent.",
+  "source": "builtin",
+  "colors": {
+    "background": "#0B1020",
+    "surface": "#141B31",
+    "primary": "#F4F1EA",
+    "accent": "#E5B567",
+    "text": "#F8F6F2",
+    "muted": "#9AA4BE",
+    "border": "#26304F"
+  },
+  "fonts": {
+    "heading": "Playfair Display",
+    "body": "Inter",
+    "mono": "IBM Plex Mono"
+  },
+  "captions": {
+    "style": "bold-highlight",
+    "highlightColor": "#F2C97D",
+    "position": "safe-lower",
+    "maxWordsPerLine": 5
+  },
+  "borders": {
+    "radius": "6px",
+    "width": "1px",
+    "style": "solid"
+  },
+  "surfaces": {
+    "elevation": "subtle",
+    "backdrop": "solid",
+    "grainOpacity": 0.03
+  },
+  "fontAudit": {
+    "status": "bundled",
+    "missingFonts": [],
+    "checkedAt": null,
+    "notes": "Uses HyperFrames bundled families only."
+  }
+}

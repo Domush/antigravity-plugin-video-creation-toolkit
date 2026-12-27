@@ -100,9 +100,9 @@ test("createRouteTools (vct_route) - 5-axis list_presets, get_preset, and recomm
     ctx.store.saveProfile(ctx.worktree, profile, { writeFiles: true });
 
     const allPresets = await ctx.routeTools.vct_route({ action: "list_presets", category: "all" });
-    assert.equal(allPresets.presets.length, 60);
+    assert.equal(allPresets.presets.length, 63);
     assert.equal((await ctx.routeTools.vct_route({ action: "list_presets", category: "format" })).presets.length, 6);
-    assert.equal((await ctx.routeTools.vct_route({ action: "list_presets", category: "theme" })).presets.length, 2);
+    assert.equal((await ctx.routeTools.vct_route({ action: "list_presets", category: "theme" })).presets.length, 5);
     assert.equal((await ctx.routeTools.vct_route({ action: "list_presets", category: "medium" })).presets.length, 25);
     assert.equal((await ctx.routeTools.vct_route({ action: "list_presets", category: "editorial" })).presets.length, 6);
     assert.equal((await ctx.routeTools.vct_route({ action: "list_presets", category: "bundle" })).presets.length, 6);

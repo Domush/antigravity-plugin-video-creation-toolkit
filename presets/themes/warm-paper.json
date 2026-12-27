@@ -1,0 +1,42 @@
+{
+  "id": "warm-paper",
+  "name": "Warm Paper",
+  "description": "Tactile cream archival sheet with espresso ink typography and a terracotta editorial accent.",
+  "source": "builtin",
+  "colors": {
+    "background": "#F7F2E8",
+    "surface": "#FFFDF8",
+    "primary": "#241E1A",
+    "accent": "#C2593F",
+    "text": "#241E1A",
+    "muted": "#6E6257",
+    "border": "#DDD2C0"
+  },
+  "fonts": {
+    "heading": "EB Garamond",
+    "body": "Lato",
+    "mono": "Space Mono"
+  },
+  "captions": {
+    "style": "clean",
+    "highlightColor": "#C2593F",
+    "position": "bottom-center",
+    "maxWordsPerLine": 6
+  },
+  "borders": {
+    "radius": "4px",
+    "width": "1px",
+    "style": "solid"
+  },
+  "surfaces": {
+    "elevation": "flat",
+    "backdrop": "solid",
+    "grainOpacity": 0.04
+  },
+  "fontAudit": {
+    "status": "bundled",
+    "missingFonts": [],
+    "checkedAt": null,
+    "notes": "Uses HyperFrames bundled families only."
+  }
+}

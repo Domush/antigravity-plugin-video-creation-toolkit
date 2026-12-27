@@ -44,7 +44,7 @@ function tryCreateSymlink(target, linkPath, type = "file") {
 test("DEF-02: vct_learn inputSchema allows null timestamp to clear timestamp_ref", () => {
   const learnTool = TOOL_DEFINITIONS.find((t) => t.name === "vct_learn");
   assert.ok(learnTool, "Expected vct_learn tool definition");
-  assert.deepEqual(learnTool.inputSchema.properties.action.enum, ["add", "list", "update", "remove"]);
+  assert.deepEqual(learnTool.inputSchema.properties.action.enum, ["add", "list", "update", "remove", "audit", "dedup"]);
   assert.deepEqual(learnTool.inputSchema.properties.timestamp.type, ["string", "null"]);
   assert.deepEqual(learnTool.inputSchema.properties.scope.enum, ["project", "series", "global", "all"]);
 });

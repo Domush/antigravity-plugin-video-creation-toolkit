@@ -125,7 +125,7 @@ function makeGif(width, height, sig = "GIF89a") {
 // ---------------------------------------------------------------------------
 test("ffmpeg-resolver: collectFfmpegCandidates orders env overrides and deduplicates", (t) => {
   const dir = makeTempDir(t);
-  const exeName = process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg";
+  const exeName = "ffmpeg";
   const pathBin = path.join(dir, exeName);
   fs.writeFileSync(pathBin, "stub");
   const candidates = collectFfmpegCandidates({

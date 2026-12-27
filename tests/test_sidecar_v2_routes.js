@@ -69,7 +69,7 @@ test("startStudioServer - 5-axis routes, themes, fonts CSS/woff2, voice audition
     const axes = await axesRes.json();
     assert.equal(axes.schemaVersion, 2);
     assert.equal(axes.formats.length, 6);
-    assert.equal(axes.builtinThemes.length, 2);
+    assert.equal(axes.builtinThemes.length, 5);
     assert.equal(axes.mediums.length, 25);
     assert.equal(axes.editorials.length, 6);
     assert.equal(axes.bundles.length, 6);

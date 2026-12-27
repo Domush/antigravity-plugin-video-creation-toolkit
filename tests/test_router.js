@@ -74,13 +74,19 @@ test("lib/presets.js - 5-axis catalog counts, defensive clones, and lookups", ()
   const shots = listShots();
 
   assert.equal(formats.length, 6);
-  assert.equal(themes.length, 2);
+  assert.equal(themes.length, 5);
   assert.equal(mediums.length, 25);
   assert.equal(editorials.length, 6);
   assert.equal(bundles.length, 6);
   assert.equal(shots.length, 15);
 
-  assert.deepEqual(themes.map((item) => item.id).sort(), ["neutral-dark", "neutral-light"]);
+  assert.deepEqual(themes.map((item) => item.id).sort(), [
+    "editorial-midnight",
+    "neutral-dark",
+    "neutral-light",
+    "terminal-slate",
+    "warm-paper"
+  ]);
   assert.deepEqual(
     bundles.map((item) => item.id).sort(),
     ["creator", "dev-technical", "documentary", "neutral", "shorts-vertical", "tech-promo"]

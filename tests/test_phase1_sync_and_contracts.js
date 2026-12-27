@@ -228,7 +228,7 @@ test("syncLibraryFromDisk reports circular inheritance, id mismatches, and malfo
   });
 });
 
-test("ASYNC_CAPABLE_TOOLS registers exact 11 async tools and EXTRA_TOOL_DEFINITIONS exports 3 tools", () => {
+test("ASYNC_CAPABLE_TOOLS registers exact 12 async tools and EXTRA_TOOL_DEFINITIONS exports 3 tools", () => {
   const asyncTools = TOOL_DEFINITIONS
     .filter((t) => t?.inputSchema?.properties?.async?.type === "boolean")
     .map((t) => t.name)
@@ -237,6 +237,7 @@ test("ASYNC_CAPABLE_TOOLS registers exact 11 async tools and EXTRA_TOOL_DEFINITI
     "vct_audio_mix",
     "vct_beat_sync",
     "vct_brand",
+    "vct_publish",
     "vct_qa",
     "vct_render",
     "vct_research",
@@ -246,7 +247,7 @@ test("ASYNC_CAPABLE_TOOLS registers exact 11 async tools and EXTRA_TOOL_DEFINITI
     "vct_transcribe",
     "vct_voiceover"
   ]);
-  assert.equal(asyncTools.length, 11);
+  assert.equal(asyncTools.length, 12);
   assert.deepEqual(EXTRA_TOOL_DEFINITIONS.map((t) => t.name), [
     "vct_audio_mix",
     "vct_thumbnail",

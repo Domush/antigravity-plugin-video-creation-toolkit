@@ -1,0 +1,42 @@
+{
+  "id": "terminal-slate",
+  "name": "Terminal Slate",
+  "description": "Crisp slate monospace workspace with cool silver foreground text and phosphor green highlights.",
+  "source": "builtin",
+  "colors": {
+    "background": "#0E1419",
+    "surface": "#162029",
+    "primary": "#DCE6EF",
+    "accent": "#34D399",
+    "text": "#E6EEF5",
+    "muted": "#7D93A6",
+    "border": "#263645"
+  },
+  "fonts": {
+    "heading": "Space Mono",
+    "body": "IBM Plex Mono",
+    "mono": "JetBrains Mono"
+  },
+  "captions": {
+    "style": "boxed",
+    "highlightColor": "#6EE7B7",
+    "position": "bottom-center",
+    "maxWordsPerLine": 5
+  },
+  "borders": {
+    "radius": "2px",
+    "width": "1px",
+    "style": "solid"
+  },
+  "surfaces": {
+    "elevation": "flat",
+    "backdrop": "solid",
+    "grainOpacity": 0
+  },
+  "fontAudit": {
+    "status": "bundled",
+    "missingFonts": [],
+    "checkedAt": null,
+    "notes": "Uses HyperFrames bundled families only."
+  }
+}
