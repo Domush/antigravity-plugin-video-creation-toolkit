@@ -472,3 +472,19 @@ test("B4: vct_learn audit/dedup enforces limit bounds (1..500) and reports trunc
   const audit = await vct_learn({ action: "audit", scope: "project", limit: 10 });
   assert.equal(audit.truncated, false);
 });
+
+test("language_conflict ignores quoted, parenthetical, and negated examples but catches real conflicts", () => {
+  const realConflict = auditLearnedRules([
+    { id: 1, scope: "project", rule_text: "Write all narration in English." },
+    { id: 2, scope: "project", rule_text: "Write all narration in Spanish." }
+  ]);
+  assert.equal(realConflict.contradictions.length, 1);
+  assert.equal(realConflict.contradictions[0].kind, "language_conflict");
+
+  const falsePositives = auditLearnedRules([
+    { id: 15, scope: "project", rule_text: 'Never use the phrase "plain-English" or "plain English" (or refer to English specifically) in narration, on-screen copy, or CTAs.' },
+    { id: 67, scope: "project", rule_text: 'Never join unrelated facts with contrastive conjunctions (for example, never write "screenshots show Chinese UI labels, though it adds no extra runtime dependencies").' },
+    { id: 78, scope: "project", rule_text: "Drop the caveats beat when hasMaterialDrawbacks is false (e.g., never treat non-English README screenshots as a caveat when the plugin supports English)." }
+  ]);
+  assert.equal(falsePositives.contradictions.length, 0);
+});
