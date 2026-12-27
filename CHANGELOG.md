@@ -2,6 +2,26 @@
 
 All notable changes to `antigravity-plugin-video-creation-toolkit` will be documented in this file.
 
+## [3.4.0] - 2026-12-27
+
+### Added
+- **YouTube Publishing & OAuth2:** Added direct YouTube publishing with race-safe upload ordering (private upload, processing wait, thumbnail check, playlist assignment, and final privacy or schedule), automatic metadata and chapter drafting, chunked live status sync with dry-run support, and a loopback OAuth2 helper with secret scrubbing.
+- **Learned Rule Auditing & Deduplication:** Audit saved editing rules for duplicates, overlaps, and contradictions (ignoring quoted, parenthetical, or negated language examples) and deduplicate rules with explicit confirmation.
+- **Three New Built-In Offline Themes:** Added `editorial-midnight`, `warm-paper`, and `terminal-slate`, bringing the built-in offline theme collection to 5.
+- **Pluggable TTS Providers & Scoped Governance:** Added a pluggable text-to-speech provider registry with provider-scoped voice caching, scoped forbidden phrases, optional `branding` and `publishing` profile sections, optional per-video media review mode, clean workspace profile reset, and opt-in cloned medium matching.
+- **Production Hardening:** Added automatic `libx264`-capable FFmpeg discovery with actionable setup hints, animated WebP-to-PNG poster conversion, SSRF-safe media fetching with dimension validation, smart GPU error detection with automatic CPU fallback retry, safe single-pass HTML entity decoding, atomic symlink-safe file operations, layered technical pronunciation hints with version-safe decimal rules, canonical-to-Whisper dynamic-programming caption alignment, pre-voice editorial quality and anti-duplication checks, SHA-256-verified offline font and vendor bundling, opt-in decoupled Frame-0 cover overlays, and stricter router guards.
+- **Studio Backend Helpers:** Added backend helpers for publish drafting and learned-rule auditing in **Video Creation Studio**.
+
+## [3.3.0] - 2026-12-27
+
+### Added
+- **Audio Mastering, SFX, Thumbnails, Timeline & Voice Library Tools:** Exposed audio mastering, procedural tactile SFX pack generation, smart thumbnail frame scoring, frame-accurate timeline and caption resolution, and global voice profile library management directly as toolkit tools (18 tools, 11 background-capable at this release).
+- **Upgraded Media QA & Async Routing:** Upgraded media quality checks to EBU R128 integrated loudness, true peak, BT.709 color space, and duration bounds with preflight mode and background execution support, alongside async background execution for routing and registry CLI operations.
+- **Render Preflight, Shot Patching & Library Sync:** Added preflight checks, storyboard staleness warnings, and optional audio mastering flags to rendering, plus single-shot patching and disk-to-database library synchronization.
+
+### Changed
+- **Unified Validation & Configurable Defaults:** Unified resolution validation, externalized default jargon terms into a configurable preset, and expanded public SDK exports.
+
 ## [3.2.1] - 2026-12-27
 
 ### Fixed
