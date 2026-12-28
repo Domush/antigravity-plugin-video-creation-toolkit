@@ -177,7 +177,7 @@ export default function FiveAxisSection() {
 
           {activeTab === 'theme' && (
             <div className="space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {BUILTIN_THEMES.map((theme) => (
                   <article key={theme.id} className="rounded-xl border border-hairline bg-panel/90 p-4 space-y-3">
                     <div className="flex items-center justify-between gap-2">
@@ -185,7 +185,9 @@ export default function FiveAxisSection() {
                         <h3 className="font-display font-semibold text-base text-slate-900 dark:text-slate-100">{theme.name}</h3>
                         <span className="text-[11px] font-mono text-teal-700 dark:text-teal-300">built-in · {theme.id}</span>
                       </div>
-                      <span className="px-2 py-0.5 rounded-full text-[11px] font-mono bg-teal-600/10 text-teal-800 border border-teal-700/25 dark:bg-teal-400/10 dark:text-teal-300 dark:border-teal-400/30">Bundled Fonts</span>
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-mono bg-teal-600/10 text-teal-800 border border-teal-700/25 dark:bg-teal-400/10 dark:text-teal-300 dark:border-teal-400/30">
+                        {theme.isNewIn4 ? 'New · Offline' : 'Bundled Fonts'}
+                      </span>
                     </div>
                     <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">{theme.description}</p>
                     <div className="grid grid-cols-5 gap-1.5">

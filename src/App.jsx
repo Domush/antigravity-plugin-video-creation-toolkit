@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import Navbar from './components/Navbar.jsx';
 import HeroSection from './components/HeroSection.jsx';
 import FiveAxisSection from './components/FiveAxisSection.jsx';
@@ -11,8 +11,11 @@ import PipelineAndSkillsSection from './components/PipelineAndSkillsSection.jsx'
 import WorkflowWalkthroughSection from './components/WorkflowWalkthroughSection.jsx';
 import McpToolsSection from './components/McpToolsSection.jsx';
 import InstallAndFaqSection from './components/InstallAndFaqSection.jsx';
-import ChangelogView from './components/ChangelogView.jsx';
+import WhatsNewSection from './components/WhatsNewSection.jsx';
 import Footer from './components/Footer.jsx';
+
+const ChangelogView = lazy(() => import('./components/ChangelogView.jsx'));
+const WhatsNewView = lazy(() => import('./components/WhatsNewView.jsx'));
 import liveFallback from './data/liveFallback.json';
 import { BUNDLED_CHANGELOG, BUNDLED_VERSION } from './data/siteContent.js';
 import { compareSemver, parseMarkdownToChangelog, pickHighestVersion } from './utils/changelog.js';
@@ -55,11 +58,16 @@ const FALLBACK_VERSION =
     FALLBACK_CHANGELOG?.[0]?.version
   ) || BUNDLED_VERSION;
 
+function resolvePageFromHash() {
+  const hash = window.location.hash;
+  if (hash === '#changelog') return 'changelog';
+  if (hash === '#whats-new') return 'whats-new';
+  return 'home';
+}
+
 export default function App() {
   const [theme, setTheme] = useState(getInitialTheme);
-  const [currentPage, setCurrentPage] = useState(() =>
-    window.location.hash === '#changelog' ? 'changelog' : 'home'
-  );
+  const [currentPage, setCurrentPage] = useState(resolvePageFromHash);
   const [copiedText, setCopiedText] = useState('');
   const [changelogData, setChangelogData] = useState(FALLBACK_CHANGELOG);
   const [latestVersion, setLatestVersion] = useState(FALLBACK_VERSION);
@@ -69,8 +77,8 @@ export default function App() {
 
   const navigateTo = useCallback((page) => {
     setCurrentPage(page);
-    if (page === 'changelog') {
-      window.location.hash = 'changelog';
+    if (page === 'changelog' || page === 'whats-new') {
+      window.location.hash = page;
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -110,7 +118,7 @@ export default function App() {
 
   useEffect(() => {
     const onHash = () => {
-      setCurrentPage(window.location.hash === '#changelog' ? 'changelog' : 'home');
+      setCurrentPage(resolvePageFromHash());
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
@@ -267,13 +275,33 @@ export default function App() {
 
       <main className="flex-1 relative z-10">
         {currentPage === 'changelog' ? (
-          <ChangelogView
-            changelogData={changelogData}
-            latestVersion={latestVersion}
-            loading={loadingChangelog}
-            sourceLabel={changelogSource}
-            onBackHome={() => navigateTo('home')}
-          />
+          <Suspense fallback={<div className="py-24 text-center font-mono text-xs text-slate-500">Loading changelog…</div>}>
+            <ChangelogView
+              changelogData={changelogData}
+              latestVersion={latestVersion}
+              loading={loadingChangelog}
+              sourceLabel={changelogSource}
+              onBackHome={() => navigateTo('home')}
+              onOpenWhatsNew={() => navigateTo('whats-new')}
+            />
+          </Suspense>
+        ) : currentPage === 'whats-new' ? (
+          <Suspense fallback={<div className="py-24 text-center font-mono text-xs text-slate-500">Loading What&apos;s New in 4.0…</div>}>
+            <WhatsNewView
+              latestVersion={latestVersion}
+              copiedText={copiedText}
+              onCopy={handleCopy}
+              onBackHome={() => navigateTo('home')}
+              onOpenChangelog={() => navigateTo('changelog')}
+              onJumpToTools={() => {
+                navigateTo('home');
+                setTimeout(() => {
+                  const el = document.getElementById('mcp-tools');
+                  if (el) el.scrollIntoView({ behavior: 'smooth' });
+                }, 80);
+              }}
+            />
+          </Suspense>
         ) : (
           <>
             <HeroSection
@@ -281,6 +309,10 @@ export default function App() {
               navigateTo={navigateTo}
               copiedText={copiedText}
               onCopy={handleCopy}
+            />
+            <WhatsNewSection
+              onOpenWhatsNew={() => navigateTo('whats-new')}
+              onOpenChangelog={() => navigateTo('changelog')}
             />
             <FiveAxisSection />
             <SeriesLibrarySection />
@@ -299,6 +331,7 @@ export default function App() {
       <Footer
         latestVersion={latestVersion}
         navigateTo={navigateTo}
+        onOpenWhatsNew={() => navigateTo('whats-new')}
         onOpenChangelog={() => navigateTo('changelog')}
       />
     </div>

@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Menu, X, ExternalLink, Download, BookOpen, Sun, Moon } from 'lucide-react';
+import { Menu, X, ExternalLink, Download, BookOpen, Sparkles, Sun, Moon } from 'lucide-react';
 import { BUNDLED_VERSION } from '../data/siteContent.js';
 
 const NAV_ITEMS = Object.freeze([
@@ -96,6 +96,13 @@ export default function Navbar({
     }
   };
 
+  const handleWhatsNewClick = () => {
+    setMobileOpen(false);
+    if (typeof navigateTo === 'function') {
+      navigateTo('whats-new');
+    }
+  };
+
   const handleBrandClick = () => {
     setMobileOpen(false);
     if (typeof navigateTo === 'function') {
@@ -104,7 +111,7 @@ export default function Navbar({
   };
 
   const navLinkClass =
-    'px-2.5 py-1.5 rounded-md text-xs xl:text-sm font-medium text-slate-700 hover:text-teal-700 hover:bg-elevated dark:text-slate-300 dark:hover:text-teal-300 dark:hover:bg-elevated/70 transition-colors duration-150 whitespace-nowrap';
+    'px-2 py-1.5 rounded-md text-xs xl:text-sm font-medium text-slate-700 hover:text-teal-700 hover:bg-elevated dark:text-slate-300 dark:hover:text-teal-300 dark:hover:bg-elevated/70 transition-colors duration-150 whitespace-nowrap';
 
   return (
     <header className="sticky top-0 z-50 border-b border-hairline bg-obsidian/90 dark:bg-obsidian/85 backdrop-blur-xl">
@@ -147,9 +154,22 @@ export default function Navbar({
           ))}
           <button
             type="button"
+            onClick={handleWhatsNewClick}
+            aria-current={currentPage === 'whats-new' ? 'page' : undefined}
+            className={`px-2 py-1.5 rounded-md text-xs xl:text-sm font-medium flex items-center gap-1 whitespace-nowrap transition-colors duration-150 ${
+              currentPage === 'whats-new'
+                ? 'text-rose-800 bg-rose-600/10 border border-rose-700/30 dark:text-rose-200 dark:bg-rose-500/15 dark:border-rose-400/35'
+                : 'text-rose-800 hover:bg-rose-600/10 dark:text-rose-300 dark:hover:bg-rose-500/15'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            4.0 New
+          </button>
+          <button
+            type="button"
             onClick={handleChangelogClick}
             aria-current={currentPage === 'changelog' ? 'page' : undefined}
-            className={`px-2.5 py-1.5 rounded-md text-xs xl:text-sm font-medium flex items-center gap-1.5 whitespace-nowrap transition-colors duration-150 ${
+            className={`px-2 py-1.5 rounded-md text-xs xl:text-sm font-medium flex items-center gap-1 whitespace-nowrap transition-colors duration-150 ${
               currentPage === 'changelog'
                 ? 'text-teal-800 bg-teal-600/10 border border-teal-700/25 dark:text-teal-300 dark:bg-teal-400/10 dark:border-teal-400/25'
                 : 'text-slate-700 hover:text-teal-700 hover:bg-elevated dark:text-slate-300 dark:hover:text-teal-300 dark:hover:bg-elevated/70'
@@ -229,6 +249,18 @@ export default function Navbar({
               {item.label}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={handleWhatsNewClick}
+            className={`w-full text-left py-2 px-3 rounded-lg text-sm font-medium flex items-center gap-2 transition-colors ${
+              currentPage === 'whats-new'
+                ? 'bg-rose-600/10 text-rose-800 dark:bg-rose-500/15 dark:text-rose-200'
+                : 'text-rose-800 hover:bg-rose-600/10 dark:text-rose-300 dark:hover:bg-rose-500/15'
+            }`}
+          >
+            <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
+            What&apos;s New in 4.0
+          </button>
           <button
             type="button"
             onClick={handleChangelogClick}

@@ -1,5 +1,5 @@
 /**
- * v3.1.0 Onboarding Steps and 4 End-to-End Production Workflows.
+ * v4.0.0 Onboarding Steps and 4 End-to-End Production Workflows.
  */
 
 export const ONBOARDING_STEPS = Object.freeze([
@@ -7,7 +7,7 @@ export const ONBOARDING_STEPS = Object.freeze([
     step: '01',
     title: 'Install Plugin & Check Runtimes',
     cmd: 'npx antigravity-plugin-video-creation-toolkit install',
-    desc: 'Installs all 15 MCP tools, 6 skills, and the Studio sidecar into Google Antigravity App. Run vct_doctor to probe Node, FFmpeg, Python, Chrome, HyperFrames, Blender, and audio.cpp.',
+    desc: 'Installs all 10 consolidated MCP tools, 6 skills, and the Studio sidecar into Google Antigravity App. Run vct_system(action: "doctor") to probe Node, FFmpeg, Python, Chrome, HyperFrames, Blender, and audio.cpp.',
   },
   {
     step: '02',
@@ -32,7 +32,7 @@ export const ONBOARDING_STEPS = Object.freeze([
 export const EXAMPLE_WORKFLOWS = Object.freeze([
   {
     id: 'series-companion-cut',
-    badge: 'v3.1.0 Flagship',
+    badge: 'Series + Rules',
     title: 'Series Launch + Vertical Companion Short',
     duration: '16:9 (8:12) → 9:16 (0:58)',
     engine: 'HyperFrames + FFmpeg',
@@ -58,10 +58,10 @@ export const EXAMPLE_WORKFLOWS = Object.freeze([
         detail: 'Links directly to original footage and Whisper transcript on disk while creating independent draft script and storyboard copies.',
       },
       {
-        tool: 'vct_learn',
-        label: 'Save series-scoped pacing rule',
-        cmd: 'vct_learn(action: "add", scope: "series", seriesId: "reviews-shorts", timestamp: "0:03", category: "pacing", rule: "Open vertical companion cuts with the headline verdict frame inside 2.5s.")',
-        detail: 'Merges cleanly with Global LUFS rules, Workspace caption rules, and parent Tech Reviews visual rules.',
+        tool: 'vct_brand',
+        label: 'Save & audit series-scoped pacing rule',
+        cmd: 'vct_brand(action: "rule_add", scope: "series", seriesId: "reviews-shorts", timestamp: "0:03", category: "pacing", rule: "Open vertical companion cuts with the headline verdict frame inside 2.5s.")',
+        detail: 'Merges cleanly with Global, Workspace, and parent series rules. Run rule_audit anytime to catch duplicates or contradictions.',
       },
     ],
   },
@@ -89,13 +89,13 @@ export const EXAMPLE_WORKFLOWS = Object.freeze([
       {
         tool: 'vct_brand',
         label: 'Export live composition variables',
-        cmd: 'vct_brand(action: "export_hyperframes", seriesId: "updates", videoId: "upd-v310")',
+        cmd: 'vct_brand(action: "export_hyperframes", seriesId: "updates", videoId: "upd-v400")',
         detail: 'Writes data-composition-variables so Studio\'s Variables panel edits Theme tokens live without rebuilding markup.',
       },
       {
         tool: 'vct_storyboard',
         label: 'Verify contact sheet',
-        cmd: 'vct_storyboard(action: "contact_sheet", seriesId: "updates", videoId: "upd-v310", async: true)',
+        cmd: 'vct_storyboard(action: "contact_sheet", seriesId: "updates", videoId: "upd-v400", async: true)',
         detail: 'Confirms contrast, hairline borders, and safe-zone clearances before full rendering.',
       },
     ],
@@ -110,28 +110,28 @@ export const EXAMPLE_WORKFLOWS = Object.freeze([
       'Combine local zero-shot voiceover synthesis with multilingual Whisper silence/retake removal and librosa beat markers for crisp, zero-cloud talking-head or narrated tutorials.',
     steps: [
       {
-        tool: 'vct_voiceover',
+        tool: 'vct_audio',
         label: 'Synthesize local narration',
-        cmd: 'vct_voiceover(action: "synthesize", targetLufs: -16, syncStoryboard: true, async: true)',
-        detail: 'Uses Higgs Audio v3 (audio.cpp) with SHA-256 per-segment caching and exact duration sync back to storyboard shots.',
+        cmd: 'vct_audio(action: "synthesize", targetLufs: -16, syncStoryboard: true, async: true)',
+        detail: 'Uses Higgs Audio v3 (audio.cpp) via the pluggable TTS provider registry with SHA-256 segment caching and duration sync back to storyboard shots.',
       },
       {
-        tool: 'vct_transcribe',
+        tool: 'vct_audio',
         label: 'Detect silences & repeated takes',
-        cmd: 'vct_transcribe(inputPath: "footage/a-roll.mp4", detectSilences: true, detectRetakes: true, async: true)',
-        detail: 'Produces word-level timestamps for karaoke captions alongside trim candidates.',
+        cmd: 'vct_audio(action: "transcribe", inputPath: "footage/a-roll.mp4", detectSilences: true, detectRetakes: true, async: true)',
+        detail: 'Produces word-level timestamps for DP-aligned karaoke captions alongside trim candidates.',
       },
       {
-        tool: 'vct_beat_sync',
-        label: 'Extract music downbeats',
-        cmd: 'vct_beat_sync(audioPath: "audio/bed.wav", fps: 30, sensitivity: 0.65, async: true)',
-        detail: 'Emits BPM and onset markers so lower-thirds and spotlight zooms snap to musical transients.',
+        tool: 'vct_audio',
+        label: 'Extract music downbeats & master',
+        cmd: 'vct_audio(action: "beat_sync", audioPath: "audio/bed.wav", fps: 30, sensitivity: 0.65, async: true)',
+        detail: 'Emits BPM and onset markers for rhythmic cuts, then pair with vct_audio(action: "master") for two-pass EBU R128 loudness.',
       },
       {
         tool: 'vct_qa',
-        label: 'Audit loudness & frames',
-        cmd: 'vct_qa(videoPath: "renders/final.mp4", sampleCount: 6)',
-        detail: 'Verifies integrated loudness, black/frozen frame checks, and stream integrity.',
+        label: 'Audit loudness, color & frames',
+        cmd: 'vct_qa(action: "qa", videoPath: "renders/final.mp4", targetLufs: -16, includePreflight: true)',
+        detail: 'Verifies EBU R128 integrated loudness, true peak, BT.709 color space, duration bounds, and stream integrity.',
       },
     ],
   },
@@ -145,15 +145,15 @@ export const EXAMPLE_WORKFLOWS = Object.freeze([
       'Pair Shiki-powered code morphing and annotated diffs with headless Blender Cycles exploded hardware renders, respecting runtime availability and automatic fallbacks.',
     steps: [
       {
-        tool: 'vct_route',
+        tool: 'vct_storyboard',
         label: 'Route mixed-media medium',
-        cmd: 'vct_route(action: "recommend", contentType: "code-tutorial", aesthetic: "shiki diff magic move", aspectRatio: "21:9")',
+        cmd: 'vct_storyboard(action: "route_recommend", contentType: "code-tutorial", aesthetic: "shiki diff magic move", aspectRatio: "21:9")',
         detail: 'Selects code-morph-cinema on HyperFrames with compatible shots annotated-terminal, changelog-diff, and particle-reveal.',
       },
       {
-        tool: 'vct_route',
+        tool: 'vct_storyboard',
         label: 'Install ready-made blocks',
-        cmd: 'vct_route(action: "registry_add", names: ["code-magic-move", "terminal-spotlight"])',
+        cmd: 'vct_storyboard(action: "registry_add", names: ["code-magic-move", "terminal-spotlight"])',
         detail: 'Adds editable source blocks from the 400+ HyperFrames component registry.',
       },
       {
@@ -163,9 +163,9 @@ export const EXAMPLE_WORKFLOWS = Object.freeze([
         detail: 'Verifies pacing, transitions, and WebGL/Cycles output on a short slice before the full export.',
       },
       {
-        tool: 'vct_status',
+        tool: 'vct_system',
         label: 'Track tagged background jobs',
-        cmd: 'vct_status(action: "list", seriesId: "updates", videoId: "upd-v310")',
+        cmd: 'vct_system(action: "job_list", seriesId: "updates", videoId: "upd-v400")',
         detail: 'Monitors detached worker progress, log tails, and cancellation per Video ID.',
       },
     ],

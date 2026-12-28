@@ -16,13 +16,13 @@ const INSTALL_COMMANDS = [
     id: 'global',
     label: 'Global Plugin Install (Recommended)',
     cmd: 'npx antigravity-plugin-video-creation-toolkit install',
-    note: 'Installs all 15 MCP tools, 6 skills, PreToolUse hook, and Video Creation Studio sidecar globally.',
+    note: 'Installs all 10 consolidated MCP tools, 6 skills, PreToolUse hook, and Video Creation Studio sidecar globally.',
   },
   {
     id: 'update',
     label: 'Upgrade Existing Install',
     cmd: 'npx antigravity-plugin-video-creation-toolkit@latest install',
-    note: 'Updates safely to v3.1.0; existing .vct/ workspaces auto-migrate into .vct/series/default/videos/default/.',
+    note: 'Updates safely to v4.0.0; existing .vct/ workspaces auto-migrate into .vct/series/default/videos/default/.',
   },
   {
     id: 'workspace',
@@ -63,7 +63,7 @@ export default function InstallAndFaqSection({ copiedText = '', onCopy }) {
             Installation, Prerequisites &amp; FAQ
           </h2>
           <p className="text-slate-700 dark:text-slate-400 text-sm sm:text-base leading-relaxed">
-            Run one command to install v3.1.0 into Google Antigravity App. No cloud subscriptions or API keys required for local rendering, voiceovers, or transcription.
+            Run one command to install v4.0.0 into Google Antigravity App. No cloud subscriptions or API keys required for local rendering, voiceovers, mastering, or transcription.
           </p>
         </div>
 
@@ -104,7 +104,7 @@ export default function InstallAndFaqSection({ copiedText = '', onCopy }) {
               <h3 className="text-sm font-display font-semibold text-slate-900 dark:text-white">
                 Prerequisite Matrix
               </h3>
-              <span className="font-mono text-[10px] text-slate-600 dark:text-slate-400">Probed by vct_doctor</span>
+              <span className="font-mono text-[10px] text-slate-600 dark:text-slate-400">Probed by vct_system(doctor)</span>
             </div>
             <div className="divide-y divide-hairline dark:divide-slate-800/75">
               {PREREQUISITES.map((req) => (

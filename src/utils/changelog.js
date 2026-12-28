@@ -106,14 +106,16 @@ export function pickHighestVersion(...versions) {
 
 /**
  * Resolve a markdown level-3 subheading into a changelog bucket key.
- * Maps Added -> added, Changed -> changed, Fixed -> fixed, and any other
- * heading (e.g. Improved, Security) -> added so entries are never dropped.
+ * Maps Breaking Changes -> breaking, Added -> added, Changed -> changed,
+ * Fixed -> fixed, and any other heading (e.g. Improved, Security) -> added
+ * so entries are never dropped.
  *
  * @param {string} headingText
- * @returns {'added' | 'changed' | 'fixed'}
+ * @returns {'breaking' | 'added' | 'changed' | 'fixed'}
  */
 function resolveSectionBucket(headingText) {
   const normalized = headingText.trim().toLowerCase();
+  if (normalized.startsWith('breaking')) return 'breaking';
   if (normalized.startsWith('added')) return 'added';
   if (normalized.startsWith('changed')) return 'changed';
   if (normalized.startsWith('fixed')) return 'fixed';
@@ -131,6 +133,7 @@ function resolveSectionBucket(headingText) {
  *   version: string,
  *   date: string,
  *   isLatest: boolean,
+ *   breaking: Array<{ title: string, desc: string }>,
  *   added: Array<{ title: string, desc: string }>,
  *   changed: Array<{ title: string, desc: string }>,
  *   fixed: Array<{ title: string, desc: string }>
@@ -158,6 +161,7 @@ export function parseMarkdownToChangelog(markdown) {
         version: verMatch[1].trim().replace(/^v/i, ''),
         date: verMatch[2] ? verMatch[2].trim() : '',
         isLatest: false,
+        breaking: [],
         added: [],
         changed: [],
         fixed: [],
@@ -174,7 +178,7 @@ export function parseMarkdownToChangelog(markdown) {
       continue;
     }
 
-    const richBulletMatch = line.match(/^[-*]\s+\*\*([^*]+?)\*\*\s*:\s*(.+)$/);
+    const richBulletMatch = line.match(/^[-*]\s+\*\*([^*]+?)(?::\*\*|\*\*\s*:)\s*(.+)$/);
     if (richBulletMatch) {
       current[mode].push({
         title: richBulletMatch[1].trim(),

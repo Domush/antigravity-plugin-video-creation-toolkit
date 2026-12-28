@@ -1,36 +1,200 @@
 {
-  "version": "3.1.0",
+  "version": "4.0.0",
   "changelog": [
+    {
+      "version": "4.0.0",
+      "date": "2026-12-27",
+      "isLatest": true,
+      "breaking": [
+        {
+          "title": "Consolidated MCP Tool Surface (19 → 10)",
+          "desc": "Streamlined the toolkit from 19 individual MCP tools down to 10 domain-aligned tools with **no legacy alias tools**, reducing per-turn schema overhead while keeping all SDK capabilities and production workflows intact:"
+        },
+        {
+          "title": "System & Jobs",
+          "desc": "Diagnostics and background job tracking merged into a single system tool (`doctor`, `job_get`, `job_list`, `job_logs`, `job_cancel`)."
+        },
+        {
+          "title": "Brand & Learned Rules",
+          "desc": "Editing rule management (`rule_add`, `rule_list`, `rule_update`, `rule_remove`, `rule_audit`, `rule_dedup`) merged into the brand tool."
+        },
+        {
+          "title": "Script & Timeline",
+          "desc": "Timeline resolution, word alignment, and caption chunking (`timeline_resolve`, `align_words`, `caption_chunks`) merged into the script tool."
+        },
+        {
+          "title": "Unified Audio Hub",
+          "desc": "Voiceover synthesis, voice library management, speech transcription, beat sync, audio mastering, and procedural SFX generation merged into a single audio tool."
+        },
+        {
+          "title": "Storyboard, Routing & Thumbnails",
+          "desc": "Engine routing, preset browsing, HyperFrames registry search/install, and thumbnail frame scoring merged into the storyboard tool."
+        },
+        {
+          "title": "QA & Media Inspection",
+          "desc": "Media probing and preflight checks (`probe`, `qa`, `preflight`) merged into the QA tool."
+        },
+        {
+          "title": "Unchanged Dedicated Tools",
+          "desc": "Library, research, rendering, and YouTube publishing remain dedicated tools."
+        },
+        {
+          "title": "Background-Capable Tools (7)",
+          "desc": "Brand style cloning, research downloads, audio operations, storyboard/registry/thumbnail tasks, media QA, rendering, and publishing all support detached background execution polled through the unified system tool."
+        }
+      ],
+      "added": [],
+      "changed": [],
+      "fixed": []
+    },
+    {
+      "version": "3.4.0",
+      "date": "2026-12-27",
+      "isLatest": false,
+      "breaking": [],
+      "added": [
+        {
+          "title": "YouTube Publishing & OAuth2",
+          "desc": "Added direct YouTube publishing with race-safe upload ordering (private upload, processing wait, thumbnail check, playlist assignment, and final privacy or schedule), automatic metadata and chapter drafting, chunked live status sync with dry-run support, and a loopback OAuth2 helper with secret scrubbing."
+        },
+        {
+          "title": "Learned Rule Auditing & Deduplication",
+          "desc": "Audit saved editing rules for duplicates, overlaps, and contradictions (ignoring quoted, parenthetical, or negated language examples) and deduplicate rules with explicit confirmation."
+        },
+        {
+          "title": "Three New Built-In Offline Themes",
+          "desc": "Added `editorial-midnight`, `warm-paper`, and `terminal-slate`, bringing the built-in offline theme collection to 5."
+        },
+        {
+          "title": "Pluggable TTS Providers & Scoped Governance",
+          "desc": "Added a pluggable text-to-speech provider registry with provider-scoped voice caching, scoped forbidden phrases, optional `branding` and `publishing` profile sections, optional per-video media review mode, clean workspace profile reset, and opt-in cloned medium matching."
+        },
+        {
+          "title": "Production Hardening",
+          "desc": "Added automatic `libx264`-capable FFmpeg discovery with actionable setup hints, animated WebP-to-PNG poster conversion, SSRF-safe media fetching with dimension validation, smart GPU error detection with automatic CPU fallback retry, safe single-pass HTML entity decoding, atomic symlink-safe file operations, layered technical pronunciation hints with version-safe decimal rules, canonical-to-Whisper dynamic-programming caption alignment, pre-voice editorial quality and anti-duplication checks, SHA-256-verified offline font and vendor bundling, opt-in decoupled Frame-0 cover overlays, and stricter router guards."
+        },
+        {
+          "title": "Studio Backend Helpers",
+          "desc": "Added backend helpers for publish drafting and learned-rule auditing in **Video Creation Studio**."
+        }
+      ],
+      "changed": [],
+      "fixed": []
+    },
+    {
+      "version": "3.3.0",
+      "date": "2026-12-27",
+      "isLatest": false,
+      "breaking": [],
+      "added": [
+        {
+          "title": "Audio Mastering, SFX, Thumbnails, Timeline & Voice Library Tools",
+          "desc": "Exposed audio mastering, procedural tactile SFX pack generation, smart thumbnail frame scoring, frame-accurate timeline and caption resolution, and global voice profile library management directly as toolkit tools (18 tools, 11 background-capable at this release)."
+        },
+        {
+          "title": "Upgraded Media QA & Async Routing",
+          "desc": "Upgraded media quality checks to EBU R128 integrated loudness, true peak, BT.709 color space, and duration bounds with preflight mode and background execution support, alongside async background execution for routing and registry CLI operations."
+        },
+        {
+          "title": "Render Preflight, Shot Patching & Library Sync",
+          "desc": "Added preflight checks, storyboard staleness warnings, and optional audio mastering flags to rendering, plus single-shot patching and disk-to-database library synchronization."
+        }
+      ],
+      "changed": [
+        {
+          "title": "Unified Validation & Configurable Defaults",
+          "desc": "Unified resolution validation, externalized default jargon terms into a configurable preset, and expanded public SDK exports."
+        }
+      ],
+      "fixed": []
+    },
+    {
+      "version": "3.2.1",
+      "date": "2026-12-27",
+      "isLatest": false,
+      "breaking": [],
+      "added": [],
+      "changed": [],
+      "fixed": [
+        {
+          "title": "Studio Header Layout on Side-Pane Widths",
+          "desc": "Improved the **Video Creation Studio** header layout so the project name, version, engine, and sync status stay cleanly aligned on side-pane widths, with the series and video switcher wrapping to its own row when space is tight."
+        }
+      ]
+    },
+    {
+      "version": "3.2.0",
+      "date": "2026-12-25",
+      "isLatest": false,
+      "breaking": [],
+      "added": [
+        {
+          "title": "Inline Learned Rule Editing, Copy & Removal",
+          "desc": "Edit saved editing rule text, category, and timestamp references inline inside **Video Creation Studio → Brand → Learned Editing Rules**, copy rules cleanly, and remove rules with inline confirmation—automatically keeping workspace and series rule Markdown files synchronized."
+        },
+        {
+          "title": "Learned Rule Updates",
+          "desc": "Update existing global, workspace, or series editing rules in place while preserving unchanged fields and recording modification timestamps."
+        }
+      ],
+      "changed": [],
+      "fixed": [
+        {
+          "title": "Reliable Studio Copy Controls",
+          "desc": "Unified clipboard handling across **Video Creation Studio** so copying learned rules, revision patch prompts, job output paths, and theme color swatches works reliably inside embedded sidebar views and standalone browsers, with selectable fallback text if clipboard access is blocked."
+        }
+      ]
+    },
+    {
+      "version": "3.1.1",
+      "date": "2026-12-25",
+      "isLatest": false,
+      "breaking": [],
+      "added": [],
+      "changed": [
+        {
+          "title": "Adaptive Studio Theme Support",
+          "desc": "**Video Creation Studio** automatically follows your Antigravity light, dark, and high-contrast theme settings with accessible text contrast and adaptive preview cards across all tabs and approval views."
+        }
+      ],
+      "fixed": [
+        {
+          "title": "Custom Brand Color Preservation on Profile Upgrades",
+          "desc": "Automatic workspace profile upgrades preserve custom brand color tokens, fonts, safe zones, dimensions, and duration limits alongside standard palette colors so existing brand styles migrate intact."
+        }
+      ]
+    },
     {
       "version": "3.1.0",
       "date": "2026-12-25",
-      "isLatest": true,
+      "isLatest": false,
+      "breaking": [],
       "added": [
         {
-          "title": "**Multi-Video & Series Library:** Organize workspaces into multiple series and videos. Series can inherit settings from a parent series and carry sparse 4-axis brand overrides over the workspace base profile, letting format cuts (such as vertical Shorts from horizontal reviews) and distinct visual styles coexist cleanly in one workspace.",
-          "desc": ""
+          "title": "Multi-Video & Series Library",
+          "desc": "Organize workspaces into multiple series and videos. Series can inherit settings from a parent series and carry sparse 4-axis brand overrides over the workspace base profile, letting format cuts (such as vertical Shorts from horizontal reviews) and distinct visual styles coexist cleanly in one workspace."
         },
         {
-          "title": "**Per-Video Brand Overrides & 3-Way Studio Scope Pill:** Customize any 4-axis setting for an individual video without altering its parent series or workspace defaults. **Video Creation Studio → Brand** now includes a 3-way **Workspace Base | Series | This Video** scope pill with `Inherited` / `Overridden` badges and one-click override reset.",
-          "desc": ""
+          "title": "Per-Video Brand Overrides & 3-Way Studio Scope Pill",
+          "desc": "Customize any 4-axis setting for an individual video without altering its parent series or workspace defaults. **Video Creation Studio → Brand** now includes a 3-way **Workspace Base | Series | This Video** scope pill with `Inherited` / `Overridden` badges and one-click override reset."
         },
         {
           "title": "**Companion Cuts (**Spawn Cut**):** Spawn a derivative video cut directly from an existing video, linking lineage and referencing the original footage and transcript without duplicating large media files. Optionally copy the draft script and storyboard as an independent starting point.",
           "desc": ""
         },
         {
-          "title": "**Series-Scoped Learned Rules:** Save and promote editing rules to **Global**, **Workspace**, or **This Series** inside **Video Creation Studio → Review** and through learned-rule tools, merging rules automatically from global through workspace and parent series down to the active series.",
-          "desc": ""
+          "title": "Series-Scoped Learned Rules",
+          "desc": "Save and promote editing rules to **Global**, **Workspace**, or **This Series** inside **Video Creation Studio → Review** and through learned-rule tools, merging rules automatically from global through workspace and parent series down to the active series."
         },
         {
-          "title": "**Studio Series / Video Switcher & Activity Job Tags:** Switch active series and videos directly from the **Video Creation Studio** top header, reassign videos safely across series when no jobs are running, and track concurrent background jobs per video with series and video tags in the **Activity** panel.",
-          "desc": ""
+          "title": "Studio Series / Video Switcher & Activity Job Tags",
+          "desc": "Switch active series and videos directly from the **Video Creation Studio** top header, reassign videos safely across series when no jobs are running, and track concurrent background jobs per video with series and video tags in the **Activity** panel."
         }
       ],
       "changed": [
         {
-          "title": "**Automatic Library Migration:** Existing single-video workspaces migrate atomically into the nested library layout (`default` series and `default` video) while keeping shared workspace profiles and assets at the root.",
-          "desc": ""
+          "title": "Automatic Library Migration",
+          "desc": "Existing single-video workspaces migrate atomically into the nested library layout (`default` series and `default` video) while keeping shared workspace profiles and assets at the root."
         }
       ],
       "fixed": []
@@ -39,36 +203,37 @@
       "version": "3.0.0",
       "date": "2026-12-25",
       "isLatest": false,
+      "breaking": [],
       "added": [
         {
-          "title": "**5-Axis Creative Profile Architecture:** Organized project styling into five independent axes—**Format** (6 aspect/frame-rate/loudness formats), **Theme** (colors, typography, captions, and surfaces), **Medium & Motion** (25 rendering and motion presets), **Voice & Editorial** (6 language, audience, script, voiceover, pacing, and SFX presets), and **Shot Recipes** (15 reusable per-scene layouts)—paired with 6 one-click **Starter Bundles** so any axis can be swapped cleanly without duplicating settings.",
-          "desc": ""
+          "title": "5-Axis Creative Profile Architecture",
+          "desc": "Organized project styling into five independent axes—**Format** (6 aspect/frame-rate/loudness formats), **Theme** (colors, typography, captions, and surfaces), **Medium & Motion** (25 rendering and motion presets), **Voice & Editorial** (6 language, audience, script, voiceover, pacing, and SFX presets), and **Shot Recipes** (15 reusable per-scene layouts)—paired with 6 one-click **Starter Bundles** so any axis can be swapped cleanly without duplicating settings."
         },
         {
-          "title": "**Interactive Studio Visual Configurator (`Brand` Tab):** Turned the **Video Creation Studio** `Brand` tab into a live visual configurator featuring a pinned intersection preview (aspect ratio, safe zones, palette, fonts, runtime badge, and caption preview) and 6 dedicated sub-tabs (`Bundles`, `Format`, `Theme`, `Medium & Motion`, `Voice & Editorial`, `Shot Recipes`) with a single-step Studio handoff from chat.",
-          "desc": ""
+          "title": "Interactive Studio Visual Configurator (`Brand` Tab)",
+          "desc": "Turned the **Video Creation Studio** `Brand` tab into a live visual configurator featuring a pinned intersection preview (aspect ratio, safe zones, palette, fonts, runtime badge, and caption preview) and 6 dedicated sub-tabs (`Bundles`, `Format`, `Theme`, `Medium & Motion`, `Voice & Editorial`, `Shot Recipes`) with a single-step Studio handoff from chat."
         },
         {
-          "title": "**Native `FRAME.md` & `awesome-design-md` Theme Auto-Install with Font Audit:** Discover and install HyperFrames `frame-presets`, VoltAgent `awesome-design-md` themes, or local `FRAME.md` / `DESIGN.md` files directly into your workspace with safety validation, caching, and automatic font auditing (offering on-demand font downloads, bundled-font mapping, or exact font names).",
-          "desc": ""
+          "title": "Native `FRAME.md` & `awesome-design-md` Theme Auto-Install with Font Audit",
+          "desc": "Discover and install HyperFrames `frame-presets`, VoltAgent `awesome-design-md` themes, or local `FRAME.md` / `DESIGN.md` files directly into your workspace with safety validation, caching, and automatic font auditing (offering on-demand font downloads, bundled-font mapping, or exact font names)."
         },
         {
-          "title": "**Expanded 25-Preset Medium & Motion Catalog:** Added 11 new motion and rendering mediums—including vector character animation, WebGPU liquid-glass UI (with automatic compatibility warnings and fallback guidance), animated data atlases, cinematic code morphs, paper collage cutouts, tactile stop-motion, blueprint vector draw-ons, atmospheric shader transitions, dedicated talking-head framing, 3D product turntables, and beat-locked montages.",
-          "desc": ""
+          "title": "Expanded 25-Preset Medium & Motion Catalog",
+          "desc": "Added 11 new motion and rendering mediums—including vector character animation, WebGPU liquid-glass UI (with automatic compatibility warnings and fallback guidance), animated data atlases, cinematic code morphs, paper collage cutouts, tactile stop-motion, blueprint vector draw-ons, atmospheric shader transitions, dedicated talking-head framing, 3D product turntables, and beat-locked montages."
         },
         {
-          "title": "**Per-Axis YouTube Research & Selective Style Cloning:** Reference-video analysis and style cloning now extract structured insights per axis (Format, Theme palette, Medium & Motion hints, and Editorial pacing), letting you adopt only selected axes from a reference clip while keeping the rest of your creative profile intact.",
-          "desc": ""
+          "title": "Per-Axis YouTube Research & Selective Style Cloning",
+          "desc": "Reference-video analysis and style cloning now extract structured insights per axis (Format, Theme palette, Medium & Motion hints, and Editorial pacing), letting you adopt only selected axes from a reference clip while keeping the rest of your creative profile intact."
         },
         {
-          "title": "**Live-Editable HyperFrames Brand Variables:** Export active Theme colors, caption highlights, and font choices into starter HyperFrames compositions so colors and typography remain editable directly in HyperFrames Studio.",
-          "desc": ""
+          "title": "Live-Editable HyperFrames Brand Variables",
+          "desc": "Export active Theme colors, caption highlights, and font choices into starter HyperFrames compositions so colors and typography remain editable directly in HyperFrames Studio."
         }
       ],
       "changed": [
         {
-          "title": "**Automatic Workspace Profile Upgrade:** Earlier workspace profiles automatically upgrade to the 5-axis creative profile format on load.",
-          "desc": ""
+          "title": "Automatic Workspace Profile Upgrade",
+          "desc": "Earlier workspace profiles automatically upgrade to the 5-axis creative profile format on load."
         }
       ],
       "fixed": []
@@ -77,10 +242,11 @@
       "version": "2.1.0",
       "date": "2026-12-23",
       "isLatest": false,
+      "breaking": [],
       "added": [
         {
-          "title": "**HyperFrames Block & Component Registry Integration:** Search and install over 400 ready-made HyperFrames video blocks and effect components—including transitions, overlays, lower thirds, kinetic titles, captions, charts, maps, and 3D scenes—directly into your project workspace through guided video routing or the command-line tool, with variable customization and explicit opt-in support for on-device semantic search.",
-          "desc": ""
+          "title": "HyperFrames Block & Component Registry Integration",
+          "desc": "Search and install over 400 ready-made HyperFrames video blocks and effect components—including transitions, overlays, lower thirds, kinetic titles, captions, charts, maps, and 3D scenes—directly into your project workspace through guided video routing or the command-line tool, with variable customization and explicit opt-in support for on-device semantic search."
         }
       ],
       "changed": [],
@@ -90,15 +256,16 @@
       "version": "2.0.0",
       "date": "2026-12-14",
       "isLatest": false,
+      "breaking": [],
       "added": [],
       "changed": [
         {
-          "title": "**User-First Creative Control & Streamlined Production Standards:** Organized the toolkit's production guidelines and guided workflows around user direction—supporting full customization of visual style, audio levels, voiceover speed, pacing, and video length across both horizontal and vertical formats.",
-          "desc": ""
+          "title": "User-First Creative Control & Streamlined Production Standards",
+          "desc": "Organized the toolkit's production guidelines and guided workflows around user direction—supporting full customization of visual style, audio levels, voiceover speed, pacing, and video length across both horizontal and vertical formats."
         },
         {
-          "title": "**Custom Target Audiences & Multilingual Script Authoring:** Expanded brand profiles, script authoring, and speech alignment to support any custom audience alongside the four starter profiles, with language-aware word and sentence timing across Latin and non-Latin scripts and natural, grammatical script checks without rigid word-count or phrasing constraints.",
-          "desc": ""
+          "title": "Custom Target Audiences & Multilingual Script Authoring",
+          "desc": "Expanded brand profiles, script authoring, and speech alignment to support any custom audience alongside the four starter profiles, with language-aware word and sentence timing across Latin and non-Latin scripts and natural, grammatical script checks without rigid word-count or phrasing constraints."
         }
       ],
       "fixed": []
@@ -107,12 +274,13 @@
       "version": "1.1.1",
       "date": "2026-12-13",
       "isLatest": false,
+      "breaking": [],
       "added": [],
       "changed": [],
       "fixed": [
         {
-          "title": "**Studio Inline Script Editing (`Save (mark stale)`):** Aligned storyboard timeline scenes with their matching script segments so saving edited narration in Video Creation Studio updates the intended segment and marks it stale, while blocking empty edits and displaying clear error details.",
-          "desc": ""
+          "title": "Studio Inline Script Editing (`Save (mark stale)`)",
+          "desc": "Aligned storyboard timeline scenes with their matching script segments so saving edited narration in Video Creation Studio updates the intended segment and marks it stale, while blocking empty edits and displaying clear error details."
         }
       ]
     },
@@ -120,10 +288,11 @@
       "version": "1.1.0",
       "date": "2026-12-13",
       "isLatest": false,
+      "breaking": [],
       "added": [
         {
-          "title": "**Interactive Target Audience Profiles:** Brand onboarding, script authoring, script checks, and Studio overview cards now prompt for and track your intended viewer depth (**General Public**, **End-Users** by default, **Technical**, or **Experts**), automatically checking non-technical scripts for dense jargon and acronyms so spoken narration and on-screen graphics stay clear and approachable.",
-          "desc": ""
+          "title": "Interactive Target Audience Profiles",
+          "desc": "Brand onboarding, script authoring, script checks, and Studio overview cards now prompt for and track your intended viewer depth (**General Public**, **End-Users** by default, **Technical**, or **Experts**), automatically checking non-technical scripts for dense jargon and acronyms so spoken narration and on-screen graphics stay clear and approachable."
         }
       ],
       "changed": [],
@@ -133,25 +302,26 @@
       "version": "1.0.0",
       "date": "2026-12-13",
       "isLatest": false,
+      "breaking": [],
       "added": [],
       "changed": [
         {
-          "title": "**Focused Three-Engine Architecture (`HyperFrames`, `FFmpeg`, `Blender`):** Standardized all video routing, curated style/shot presets, brand templates, runtime diagnostics, and Studio sidebar controls around **HyperFrames** for HTML/CSS/SVG/GSAP/Canvas motion graphics, **FFmpeg** for rough cuts and broadcast audio/video processing, and **Blender** for offline 3D CGI scenes.",
-          "desc": ""
+          "title": "Focused Three-Engine Architecture (`HyperFrames`, `FFmpeg`, `Blender`)",
+          "desc": "Standardized all video routing, curated style/shot presets, brand templates, runtime diagnostics, and Studio sidebar controls around **HyperFrames** for HTML/CSS/SVG/GSAP/Canvas motion graphics, **FFmpeg** for rough cuts and broadcast audio/video processing, and **Blender** for offline 3D CGI scenes."
         },
         {
-          "title": "**Zero-Intrusion Sessions & Explicit Workspace Initialization:** Removed pre-session and mid-session prompt injection hooks so unrelated Antigravity chats stay completely clean, and ensured `.vct/` directories and workspace databases are only created once a project explicitly starts or saves video production artifacts.",
-          "desc": ""
+          "title": "Zero-Intrusion Sessions & Explicit Workspace Initialization",
+          "desc": "Removed pre-session and mid-session prompt injection hooks so unrelated Antigravity chats stay completely clean, and ensured `.vct/` directories and workspace databases are only created once a project explicitly starts or saves video production artifacts."
         },
         {
-          "title": "**Streamlined Studio Sidebar & Presets:** Updated the Studio runtime health panel, Brand overview specs, and all 35 brand, style, and shot presets around HyperFrames, FFmpeg, and Blender workflows.",
-          "desc": ""
+          "title": "Streamlined Studio Sidebar & Presets",
+          "desc": "Updated the Studio runtime health panel, Brand overview specs, and all 35 brand, style, and shot presets around HyperFrames, FFmpeg, and Blender workflows."
         }
       ],
       "fixed": [
         {
-          "title": "**Stage Monitor Continuous Video Playback & A/B Compare:** Switched Sidecar audio and video loading to bounded chunked range requests with `Vary: Range` cache isolation and automatic stream-stall recovery, eliminated duplicate A/B candidates for repeated renders of the same file, and sequenced timestamp seeking before playback resumption when toggling A/B Compare.",
-          "desc": ""
+          "title": "Stage Monitor Continuous Video Playback & A/B Compare",
+          "desc": "Switched Sidecar audio and video loading to bounded chunked range requests with `Vary: Range` cache isolation and automatic stream-stall recovery, eliminated duplicate A/B candidates for repeated renders of the same file, and sequenced timestamp seeking before playback resumption when toggling A/B Compare."
         }
       ]
     },
@@ -159,16 +329,17 @@
       "version": "0.4.3",
       "date": "2026-12-13",
       "isLatest": false,
+      "breaking": [],
       "added": [
         {
-          "title": "**Workspace Store & Storyboard Integration Exports:** Exposed workspace storage and storyboard persistence helpers through the toolkit package entry point for external studio-synced production pipelines.",
-          "desc": ""
+          "title": "Workspace Store & Storyboard Integration Exports",
+          "desc": "Exposed workspace storage and storyboard persistence helpers through the toolkit package entry point for external studio-synced production pipelines."
         }
       ],
       "changed": [
         {
-          "title": "**Faster Deterministic Canvas Rendering:** Switched browser frame capture for deterministic HTML canvas rendering to high-quality JPEG by default while preserving targeted PNG verification on quality-assurance sample frames, dramatically reducing full-length video render times.",
-          "desc": ""
+          "title": "Faster Deterministic Canvas Rendering",
+          "desc": "Switched browser frame capture for deterministic HTML canvas rendering to high-quality JPEG by default while preserving targeted PNG verification on quality-assurance sample frames, dramatically reducing full-length video render times."
         }
       ],
       "fixed": []
@@ -177,12 +348,13 @@
       "version": "0.4.2",
       "date": "2026-12-12",
       "isLatest": false,
+      "breaking": [],
       "added": [],
       "changed": [],
       "fixed": [
         {
-          "title": "**Voiceover Server Shutdown Event-Loop Stability:** Kept the graceful shutdown escalation timer referenced while awaiting server stop so mocked and background daemon terminations reliably complete instead of allowing Node.js to exit early with a pending Promise.",
-          "desc": ""
+          "title": "Voiceover Server Shutdown Event-Loop Stability",
+          "desc": "Kept the graceful shutdown escalation timer referenced while awaiting server stop so mocked and background daemon terminations reliably complete instead of allowing Node.js to exit early with a pending Promise."
         }
       ]
     },
@@ -190,12 +362,13 @@
       "version": "0.4.1",
       "date": "2026-12-12",
       "isLatest": false,
+      "breaking": [],
       "added": [],
       "changed": [],
       "fixed": [
         {
-          "title": "**Cross-Platform Hardware Probe Path Handling:** Used platform-explicit Windows and Linux path formatting when probing Windows Vulkan drivers and Linux GPU memory entries so hardware detection and cross-platform tests pass consistently regardless of host OS.",
-          "desc": ""
+          "title": "Cross-Platform Hardware Probe Path Handling",
+          "desc": "Used platform-explicit Windows and Linux path formatting when probing Windows Vulkan drivers and Linux GPU memory entries so hardware detection and cross-platform tests pass consistently regardless of host OS."
         }
       ]
     },
@@ -203,36 +376,37 @@
       "version": "0.4.0",
       "date": "2026-12-12",
       "isLatest": false,
+      "breaking": [],
       "added": [
         {
-          "title": "**Headless CLI & Reusable Node SDK:** Exposed a standalone command-line tool (`vct`) and programmatic Node package entry point covering script quality checks, timeline resolution, broadcast audio mastering, deterministic HTML template rendering, media QA verification, tactile sound-effect generation, reusable voice profile management, preflight validation, audio waveform extraction, and smart cover thumbnail selection.",
-          "desc": ""
+          "title": "Headless CLI & Reusable Node SDK",
+          "desc": "Exposed a standalone command-line tool (`vct`) and programmatic Node package entry point covering script quality checks, timeline resolution, broadcast audio mastering, deterministic HTML template rendering, media QA verification, tactile sound-effect generation, reusable voice profile management, preflight validation, audio waveform extraction, and smart cover thumbnail selection."
         },
         {
-          "title": "**Deterministic Template Rendering & Layout Verification:** Promoted the HTML canvas template engine to a first-class render target with direct video frame piping, injected episode data payloads, safe-zone overlay validation (`shorts`, `reels`, or custom margins), clipped/overlapping layout checks, web animation scrubbing, and BT.709 web/mobile color tagging.",
-          "desc": ""
+          "title": "Deterministic Template Rendering & Layout Verification",
+          "desc": "Promoted the HTML canvas template engine to a first-class render target with direct video frame piping, injected episode data payloads, safe-zone overlay validation (`shorts`, `reels`, or custom margins), clipped/overlapping layout checks, web animation scrubbing, and BT.709 web/mobile color tagging."
         },
         {
-          "title": "**Broadcast Two-Pass Audio Mastering & Tactile SFX Pack:** Added automated voice polish, sidechain-ducked background music, timestamped sound-effect mixing, two-pass linear loudness normalization, silence-trimmed segment concatenation, and a built-in generator for 9 clean procedural UI/telemetry sound effects.",
-          "desc": ""
+          "title": "Broadcast Two-Pass Audio Mastering & Tactile SFX Pack",
+          "desc": "Added automated voice polish, sidechain-ducked background music, timestamped sound-effect mixing, two-pass linear loudness normalization, silence-trimmed segment concatenation, and a built-in generator for 9 clean procedural UI/telemetry sound effects."
         },
         {
-          "title": "**Reusable Global Voice Library & Technical Lexicon:** Added 6 curated voice archetypes stored globally for cross-project consistency, interactive auditioning, boundary-safe technical pronunciation hints, and improved speech alignment with optional VAD bypass and initial prompt guidance.",
-          "desc": ""
+          "title": "Reusable Global Voice Library & Technical Lexicon",
+          "desc": "Added 6 curated voice archetypes stored globally for cross-project consistency, interactive auditioning, boundary-safe technical pronunciation hints, and improved speech alignment with optional VAD bypass and initial prompt guidance."
         },
         {
-          "title": "**Anti-Slop Craft & Developer Presets:** Added anti-cliché narration linting, a new `Developer Technical` brand template, `Editorial Dark UI`, `Dev Editorial Telemetry`, and `Print Paper Essay` visual styles, plus `Annotated Terminal`, `Score Verdict Dial`, and `Changelog Diff` shot recipes while tuning pacing and motion curves for crisp developer content.",
-          "desc": ""
+          "title": "Anti-Slop Craft & Developer Presets",
+          "desc": "Added anti-cliché narration linting, a new `Developer Technical` brand template, `Editorial Dark UI`, `Dev Editorial Telemetry`, and `Print Paper Essay` visual styles, plus `Annotated Terminal`, `Score Verdict Dial`, and `Changelog Diff` shot recipes while tuning pacing and motion curves for crisp developer content."
         },
         {
-          "title": "**Preflight & Smart Thumbnail Extraction:** Added pre-render checks for missing assets, stale voiceover segments, Shorts duration budgets, and missing fonts, alongside automated sharpest-frame cover image extraction.",
-          "desc": ""
+          "title": "Preflight & Smart Thumbnail Extraction",
+          "desc": "Added pre-render checks for missing assets, stale voiceover segments, Shorts duration budgets, and missing fonts, alongside automated sharpest-frame cover image extraction."
         }
       ],
       "changed": [
         {
-          "title": "**Studio Preview Pane 4-Tab QC Workspace:** Redesigned the Studio sidecar around a compact top header, on-demand Runtime Health drawer, pinned video QC monitor (`MM:SS:FF` readout, frame stepping, playback speed toggle, safe-zone grid overlay, A/B compare, and timestamped revision notes), and 4 focused tabs (`Timeline`, `Review`, `Brand`, `Activity`) backed by live SSE updates, adaptive fallback polling, inline segment editing, waveform visualizations, voice selection, and approve/reject review actions.",
-          "desc": ""
+          "title": "Studio Preview Pane 4-Tab QC Workspace",
+          "desc": "Redesigned the Studio sidecar around a compact top header, on-demand Runtime Health drawer, pinned video QC monitor (`MM:SS:FF` readout, frame stepping, playback speed toggle, safe-zone grid overlay, A/B compare, and timestamped revision notes), and 4 focused tabs (`Timeline`, `Review`, `Brand`, `Activity`) backed by live SSE updates, adaptive fallback polling, inline segment editing, waveform visualizations, voice selection, and approve/reject review actions."
         }
       ],
       "fixed": []
@@ -241,24 +415,25 @@
       "version": "0.3.1",
       "date": "2026-12-07",
       "isLatest": false,
+      "breaking": [],
       "added": [],
       "changed": [],
       "fixed": [
         {
-          "title": "**Studio Sidebar Config & Workspace Resilience:** Prevented malformed configuration files, missing `.vct/` directories, or concurrent workspace switches from breaking Studio sidebar loading, while surfacing actionable config warnings directly in Runtime Health.",
-          "desc": ""
+          "title": "Studio Sidebar Config & Workspace Resilience",
+          "desc": "Prevented malformed configuration files, missing `.vct/` directories, or concurrent workspace switches from breaking Studio sidebar loading, while surfacing actionable config warnings directly in Runtime Health."
         },
         {
-          "title": "**Working `Open` & `Open Preview` Buttons:** Fixed `Open Preview` and job log `Open` buttons inside the Antigravity sidebar so approved media files and HTML comparison sheets open reliably in the system viewer or default browser.",
-          "desc": ""
+          "title": "Working `Open` & `Open Preview` Buttons",
+          "desc": "Fixed `Open Preview` and job log `Open` buttons inside the Antigravity sidebar so approved media files and HTML comparison sheets open reliably in the system viewer or default browser."
         },
         {
-          "title": "**Inline HTML Preview & `Media & Asset Approval`:** Fixed inline HTML preview rendering (displaying relative images and audio inside dark-themed preview cards instead of blank white frames) and expanded `media-review.json` candidate discovery.",
-          "desc": ""
+          "title": "Inline HTML Preview & `Media & Asset Approval`",
+          "desc": "Fixed inline HTML preview rendering (displaying relative images and audio inside dark-themed preview cards instead of blank white frames) and expanded `media-review.json` candidate discovery."
         },
         {
-          "title": "**Automatic Video Preview Refresh:** Fixed `Latest Rendered Video` staying pinned to a previously played clip so newer renders and smoke tests appear automatically.",
-          "desc": ""
+          "title": "Automatic Video Preview Refresh",
+          "desc": "Fixed `Latest Rendered Video` staying pinned to a previously played clip so newer renders and smoke tests appear automatically."
         }
       ]
     },
@@ -266,6 +441,7 @@
       "version": "0.3.0",
       "date": "2026-12-07",
       "isLatest": false,
+      "breaking": [],
       "added": [
         {
           "title": "Detached Async Job Worker & Upgraded `vct_status`",
@@ -309,6 +485,7 @@
       "version": "0.2.2",
       "date": "2026-12-06",
       "isLatest": false,
+      "breaking": [],
       "added": [],
       "changed": [
         {
@@ -335,6 +512,7 @@
       "version": "0.2.1",
       "date": "2026-12-06",
       "isLatest": false,
+      "breaking": [],
       "added": [],
       "changed": [],
       "fixed": [
@@ -348,6 +526,7 @@
       "version": "0.2.0",
       "date": "2026-12-06",
       "isLatest": false,
+      "breaking": [],
       "added": [
         {
           "title": "Brand-Aware Script Authoring",
@@ -390,6 +569,7 @@
       "version": "0.1.0",
       "date": "2026-12-05",
       "isLatest": false,
+      "breaking": [],
       "added": [
         {
           "title": "Command-Line Installer & Uninstaller",

@@ -1,12 +1,20 @@
 import React from 'react';
-import { ExternalLink, BookOpen } from 'lucide-react';
+import { ExternalLink, BookOpen, Sparkles } from 'lucide-react';
 
-export default function Footer({ latestVersion = '3.1.0', navigateTo, onOpenChangelog }) {
+export default function Footer({ latestVersion = '4.0.0', navigateTo, onOpenWhatsNew, onOpenChangelog }) {
   const openChangelog = () => {
     if (typeof onOpenChangelog === 'function') {
       onOpenChangelog();
     } else if (typeof navigateTo === 'function') {
       navigateTo('changelog');
+    }
+  };
+
+  const openWhatsNew = () => {
+    if (typeof onOpenWhatsNew === 'function') {
+      onOpenWhatsNew();
+    } else if (typeof navigateTo === 'function') {
+      navigateTo('whats-new');
     }
   };
 
@@ -35,6 +43,14 @@ export default function Footer({ latestVersion = '3.1.0', navigateTo, onOpenChan
         </div>
 
         <nav aria-label="Footer navigation" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-mono text-slate-600 dark:text-slate-400">
+          <button
+            type="button"
+            onClick={openWhatsNew}
+            className="inline-flex items-center gap-1.5 text-rose-700 hover:text-rose-900 dark:text-rose-300 dark:hover:text-rose-200 transition-colors"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            What&apos;s New 4.0
+          </button>
           <button
             type="button"
             onClick={openChangelog}

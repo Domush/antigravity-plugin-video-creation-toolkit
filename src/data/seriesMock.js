@@ -1,5 +1,5 @@
 /**
- * Realistic v3.1.0 Multi-Video & Series Library model for interactive provenance demos.
+ * Realistic v4.0.0 Multi-Video & Series Library model for interactive provenance demos.
  * Demonstrates Workspace Base -> Parent Series -> Series -> This Video inheritance,
  * companion cuts (Spawn Cut without duplicating media), and the 4-tier rule cascade.
  */
@@ -108,13 +108,13 @@ export const SERIES_TREE = Object.freeze([
     },
     videos: [
       {
-        id: 'upd-v310',
-        title: 'v3.1.0 Multi-Video & Series Walkthrough',
+        id: 'upd-v400',
+        title: 'v4.0.0 Release Walkthrough',
         status: 'storyboard',
         durationSec: 215,
         spawnedFrom: null,
         sharedMedia: false,
-        path: '.vct/series/updates/videos/upd-v310/video.json',
+        path: '.vct/series/updates/videos/upd-v400/video.json',
         overrides: {
           theme: { captionStyle: 'boxed' },
         },

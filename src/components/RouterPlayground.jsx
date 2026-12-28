@@ -62,7 +62,7 @@ export default function RouterPlayground() {
     if (engineConstraint !== 'auto' && base.primaryEngine.id !== engineConstraint) {
       return {
         ...base,
-        constraintNotice: `Constraint "${ENGINES[engineConstraint].label}" overrides auto-picked "${base.primaryEngine.label}". Re-run vct_route with engine: "${engineConstraint}" to lock compatible presets.`,
+        constraintNotice: `Constraint "${ENGINES[engineConstraint].label}" overrides auto-picked "${base.primaryEngine.label}". Re-run vct_storyboard(action: "route_recommend") with engine: "${engineConstraint}" to lock compatible presets.`,
       };
     }
     return { ...base, constraintNotice: '' };
@@ -77,13 +77,13 @@ export default function RouterPlayground() {
         <div className="max-w-3xl mb-10 space-y-3">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-sky-700/25 bg-sky-600/10 text-sky-800 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-300 font-mono text-xs">
             <Cpu className="w-3.5 h-3.5" />
-            v3.1.0 · 5-Axis + 25-Medium Smart Router
+            v4.0.0 · 5-Axis + 25-Medium Smart Router
           </div>
           <h2 className="text-3xl sm:text-4xl font-display font-bold tracking-tight text-slate-900 dark:text-white">
             Deterministic Engine &amp; Medium Router
           </h2>
           <p className="text-slate-700 dark:text-slate-400 text-sm sm:text-base leading-relaxed">
-            Test how <code className="text-teal-700 dark:text-teal-300">vct_route</code> matches a prompt and aspect ratio across 3 local engines and 25 mediums—complete with automatic runtime checks, <strong className="text-amber-700 dark:text-amber-300">WebGPU Required</strong> fallback guards, compatible Shot Recipes, and Starter Bundle recommendations.
+            Test how <code className="text-teal-700 dark:text-teal-300">vct_storyboard(action: &quot;route_recommend&quot;)</code> matches a prompt and aspect ratio across 3 local engines and 25 mediums—complete with automatic runtime checks, <strong className="text-amber-700 dark:text-amber-300">WebGPU Required</strong> fallback guards, compatible Shot Recipes, and Starter Bundle recommendations.
           </p>
         </div>
 
@@ -319,7 +319,7 @@ export default function RouterPlayground() {
             <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-elevated/80 dark:bg-[#06090e] p-3.5 space-y-1.5">
               <div className="text-[10px] font-mono uppercase tracking-wider text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
                 <Sparkles className="w-3 h-3 text-sky-700 dark:text-sky-400" />
-                Simulated vct_route Plan
+                Simulated vct_storyboard Routing Plan
               </div>
               {result.steps.map((step, idx) => (
                 <div key={step} className="font-mono text-[11px] text-slate-800 dark:text-slate-300 flex items-start gap-2">

@@ -9,7 +9,7 @@ const ORDERED_BUNDLES = BUNDLE_ORDER.map((id) => STARTER_BUNDLES.find((b) => b.i
 
 const CAPTION_SAMPLE_BY_EDITORIAL = Object.freeze({
   'creator-casual': 'Here is why local cuts beat cloud queues.',
-  'dev-changelog': 'v3.1.0 ships inheriting series profiles.',
+  'dev-changelog': 'v4.0.0 ships 10 consolidated MCP tools.',
   'doc-narrator': 'Every frame obeys deterministic timing.',
   'news-brief': 'Stop duplicating 4K source footage.',
   'product-pitch': 'One workspace. Every aspect ratio.',
@@ -146,18 +146,20 @@ export default function HeroSection({ latestVersion = BUNDLED_VERSION, navigateT
             </p>
 
             <div className="flex flex-wrap items-center gap-3">
-              <a
-                href="#five-axis"
+              <button
+                type="button"
+                onClick={() => navigateTo && navigateTo('whats-new')}
                 className="inline-flex items-center gap-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white dark:bg-teal-400 dark:hover:bg-teal-300 dark:text-[#07090d] font-semibold px-5 py-2.5 text-sm transition-colors shadow-glow-teal"
               >
-                <Sliders className="w-4 h-4" aria-hidden="true" />
-                Explore 5-Axis System
-              </a>
+                <Sparkles className="w-4 h-4" aria-hidden="true" />
+                What&apos;s New in 4.0
+              </button>
               <a
-                href="#series"
+                href="#five-axis"
                 className="inline-flex items-center gap-2 rounded-xl border border-violet-700/30 bg-violet-600/10 hover:bg-violet-600/15 text-violet-800 dark:border-violet-400/35 dark:bg-violet-400/10 dark:hover:bg-violet-400/20 dark:text-violet-200 font-semibold px-5 py-2.5 text-sm transition-colors"
               >
-                Series Library
+                <Sliders className="w-4 h-4" aria-hidden="true" />
+                Explore 5-Axis
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </a>
               <button

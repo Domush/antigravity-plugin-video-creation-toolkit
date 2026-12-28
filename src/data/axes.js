@@ -1,5 +1,5 @@
 /**
- * Exact 5-Axis Creative Profile catalogs synced from antigravity-plugin-video-creation-toolkit v3.1.0.
+ * Exact 5-Axis Creative Profile catalogs synced from antigravity-plugin-video-creation-toolkit v4.0.0.
  * Zero invented IDs: every format, theme, frame preset, medium, editorial, bundle, shot recipe, and font
  * corresponds directly to presets JSON files, lib/hyperframes-variables.js, and HyperFrames frame-presets.
  */
@@ -118,6 +118,54 @@ export const BUILTIN_THEMES = Object.freeze([
     surfaces: { elevation: 'subtle', backdrop: 'solid', grainOpacity: 0 },
     fontAudit: { status: 'bundled', missingFonts: [], notes: 'Uses HyperFrames bundled families only.' },
   },
+  {
+    id: 'editorial-midnight',
+    name: 'Editorial Midnight',
+    description: 'Deep navy editorial canvas with warm ivory serif headlines and a burnished gold accent.',
+    source: 'builtin',
+    isNewIn4: true,
+    colors: {
+      background: '#0B1020', surface: '#141B31', primary: '#F4F1EA',
+      accent: '#E5B567', text: '#F8F6F2', muted: '#9AA4BE', border: '#26304F',
+    },
+    fonts: { heading: 'Playfair Display', body: 'Inter', mono: 'IBM Plex Mono' },
+    captions: { style: 'bold-highlight', highlightColor: '#F2C97D', position: 'safe-lower', maxWordsPerLine: 5 },
+    borders: { radius: '6px', width: '1px', style: 'solid' },
+    surfaces: { elevation: 'subtle', backdrop: 'solid', grainOpacity: 0.03 },
+    fontAudit: { status: 'bundled', missingFonts: [], notes: 'Uses HyperFrames bundled families only.' },
+  },
+  {
+    id: 'warm-paper',
+    name: 'Warm Paper',
+    description: 'Tactile cream archival sheet with espresso ink typography and a terracotta editorial accent.',
+    source: 'builtin',
+    isNewIn4: true,
+    colors: {
+      background: '#F7F2E8', surface: '#FFFDF8', primary: '#241E1A',
+      accent: '#C2593F', text: '#241E1A', muted: '#6E6257', border: '#DDD2C0',
+    },
+    fonts: { heading: 'EB Garamond', body: 'Lato', mono: 'Space Mono' },
+    captions: { style: 'clean', highlightColor: '#C2593F', position: 'bottom-center', maxWordsPerLine: 6 },
+    borders: { radius: '4px', width: '1px', style: 'solid' },
+    surfaces: { elevation: 'flat', backdrop: 'solid', grainOpacity: 0.04 },
+    fontAudit: { status: 'bundled', missingFonts: [], notes: 'Uses HyperFrames bundled families only.' },
+  },
+  {
+    id: 'terminal-slate',
+    name: 'Terminal Slate',
+    description: 'Crisp slate monospace workspace with cool silver foreground text and phosphor green highlights.',
+    source: 'builtin',
+    isNewIn4: true,
+    colors: {
+      background: '#0E1419', surface: '#162029', primary: '#DCE6EF',
+      accent: '#34D399', text: '#E6EEF5', muted: '#7D93A6', border: '#263645',
+    },
+    fonts: { heading: 'Space Mono', body: 'IBM Plex Mono', mono: 'JetBrains Mono' },
+    captions: { style: 'boxed', highlightColor: '#6EE7B7', position: 'bottom-center', maxWordsPerLine: 5 },
+    borders: { radius: '2px', width: '1px', style: 'solid' },
+    surfaces: { elevation: 'flat', backdrop: 'solid', grainOpacity: 0 },
+    fontAudit: { status: 'bundled', missingFonts: [], notes: 'Uses HyperFrames bundled families only.' },
+  },
 ]);
 
 export const HYPERFRAMES_FRAME_PRESETS = Object.freeze([
@@ -197,7 +245,7 @@ export const MEDIUMS = Object.freeze([
     id: 'kinetic-beat-montage', name: 'Kinetic Beat Montage', sourceFamily: 'hyperframes-motion',
     engine: 'ffmpeg', compatibleEngines: ['ffmpeg', 'hyperframes'], runtime: 'ffmpeg-filter',
     runtimeRequirements: ['ffmpeg'], fallbackMediumId: null,
-    description: 'Audio-first pacing medium driving frame-accurate cuts, speed ramps, and micro-zooms locked to vct_beat_sync markers.',
+    description: 'Audio-first pacing medium driving frame-accurate cuts, speed ramps, and micro-zooms locked to vct_audio(action: "beat_sync") markers.',
     aestheticTags: ['beat-sync', 'montage', 'music', 'fast', 'shorts', 'reels', 'ffmpeg', 'audio-first'],
     compatibleShots: ['beat-montage', 'word-screen', 'score-verdict-dial', 'split-versus'],
   },

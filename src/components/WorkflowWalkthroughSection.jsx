@@ -38,7 +38,7 @@ export default function WorkflowWalkthroughSection({ copiedText = '', onCopy }) 
             From Fresh Workspace to Mastered Multi-Cut Series
           </h2>
           <p className="text-slate-700 dark:text-slate-400 text-sm sm:text-base leading-relaxed">
-            Start in four steps, then explore real v3.1.0 call sequences spanning Series Companion Cuts, native <code className="text-slate-900 dark:text-slate-200">FRAME.md</code> theme installs, Higgs Audio v3 rough cuts, and mixed-media Blender CGI.
+            Start in four steps, then explore real v4.0.0 call sequences spanning Series Companion Cuts, native <code className="text-slate-900 dark:text-slate-200">FRAME.md</code> theme installs, unified audio rough cuts, and mixed-media Blender CGI.
           </p>
         </div>
 

@@ -1,5 +1,5 @@
 /**
- * Focused 3-engine router (HyperFrames, FFmpeg, Blender) powered by the exact v3.1.0
+ * Focused 3-engine router (HyperFrames, FFmpeg, Blender) powered by the exact v4.0.0
  * 5-axis catalog in ./axes.js.
  */
 import {
@@ -232,7 +232,7 @@ function evaluateRequirements(medium, runtimes) {
 }
 
 /**
- * Deterministic client-side simulator mirroring vct_route across all 25 mediums,
+ * Deterministic client-side simulator mirroring vct_storyboard(action: "route_recommend") across all 25 mediums,
  * 3 engines, runtime requirements (incl. liquid-glass-ui WebGPU warning & fallback),
  * compatible shot recipes, and suggested starter bundles.
  */
@@ -278,7 +278,7 @@ export function simulateRoute({
 
   const steps = [
     `vct_brand(action: "get") -> resolve effective ${format.aspectRatio} (${format.resolution} @ ${format.fps}fps) profile`,
-    `vct_route(action: "recommend", contentType: "${contentType}", aspectRatio: "${format.aspectRatio}")`,
+    `vct_storyboard(action: "route_recommend", contentType: "${contentType}", aspectRatio: "${format.aspectRatio}")`,
     runtimeAvailable
       ? `Bind medium "${medium.id}" on ${primaryEngineMeta.label} (runtime: ${medium.runtime})`
       : fallbackMedium

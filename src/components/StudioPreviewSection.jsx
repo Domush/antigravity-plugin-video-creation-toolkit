@@ -170,13 +170,13 @@ export default function StudioPreviewSection() {
         <div className="max-w-3xl mb-10 space-y-3">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-teal-700/25 bg-teal-600/10 text-teal-800 dark:border-teal-500/30 dark:bg-teal-500/10 dark:text-teal-300 font-mono text-xs">
             <Palette className="w-3.5 h-3.5" />
-            Video Creation Studio · v3.1.0 Interactive Preview
+            Video Creation Studio · v4.0.0 Interactive Preview
           </div>
           <h2 className="text-3xl sm:text-4xl font-display font-bold tracking-tight text-slate-900 dark:text-white">
             Visual Control Room Inside Your Workspace
           </h2>
           <p className="text-slate-700 dark:text-slate-400 text-sm sm:text-base leading-relaxed">
-            Explore the exact sidebar layout shipped with v3.1.0. Switch series and companion cuts, toggle the 3-way <strong className="text-slate-900 dark:text-slate-200">Workspace Base | Series | This Video</strong> scope pill, promote timestamped notes into cascaded rules, and track tagged background jobs.
+            Explore the sidebar layout shipped with v4.0.0—adaptive to Antigravity light, dark, and high-contrast themes. Switch series and companion cuts, toggle the 3-way <strong className="text-slate-900 dark:text-slate-200">Workspace Base | Series | This Video</strong> scope pill, edit and audit cascaded editing rules inline, and track tagged background jobs.
           </p>
         </div>
 

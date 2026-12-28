@@ -2,15 +2,15 @@ import liveFallback from './liveFallback.json';
 import { AXIS_SUMMARY } from './axes.js';
 import { MCP_TOOL_SUMMARY } from './tools.js';
 
-export const BUNDLED_VERSION = '3.1.0';
+export const BUNDLED_VERSION = '4.0.0';
 export const BUNDLED_CHANGELOG = Object.freeze(
   Array.isArray(liveFallback?.changelog) ? liveFallback.changelog : []
 );
 
 export const HERO_METRICS = Object.freeze([
-  { value: String(MCP_TOOL_SUMMARY.totalTools), label: 'MCP Tools', detail: `${MCP_TOOL_SUMMARY.libraryActions} library · ${MCP_TOOL_SUMMARY.brandActions} brand actions` },
+  { value: String(MCP_TOOL_SUMMARY.totalTools), label: 'MCP Tools', detail: '19→10 consolidated · 7 async' },
   { value: String(AXIS_SUMMARY.mediums), label: 'Motion Mediums', detail: '3 focused local engines' },
-  { value: '13 + 2', label: 'Themes & Frames', detail: 'FRAME.md & built-in presets' },
+  { value: `13 + ${AXIS_SUMMARY.builtinThemes}`, label: 'Themes & Frames', detail: 'FRAME.md & offline presets' },
   { value: '400+', label: 'Registry Blocks', detail: 'HyperFrames editable source' },
 ]);
 
@@ -19,37 +19,37 @@ export const PIPELINE_STAGES = Object.freeze([
     num: '01',
     title: 'Research & Brand-Aware Script',
     tool: 'vct_research / vct_script',
-    desc: 'Scan YouTube outliers, extract per-axis style clues, grade hooks, and author natural narration segments with WPM pacing, pauseAfterMs parity, and forbidden-phrase linting.',
+    desc: 'Scan YouTube outliers, extract per-axis style clues, author natural narration segments, resolve frame-accurate timelines, and align display captions with dynamic programming.',
   },
   {
     num: '02',
-    title: '5-Axis Creative Profile & Series Library',
+    title: '5-Axis Profiles, Themes & Rule Governance',
     tool: 'vct_library / vct_brand',
-    desc: 'Organize videos into inheriting series, configure Format, Theme, Medium & Motion, Voice & Editorial, and Shot Recipes visually in Studio, and install native FRAME.md or DESIGN.md themes.',
+    desc: 'Organize inheriting series, configure 5 axes visually in Studio, pick from 5 built-in offline themes or FRAME.md presets, and audit or deduplicate learned editing rules.',
   },
   {
     num: '03',
-    title: 'Higgs Audio v3 & Whisper Rough Cut',
-    tool: 'vct_voiceover / vct_transcribe',
-    desc: 'Synthesize local neural narration with paired zero-shot cloning and SHA-256 caching, then strip silences and repeated takes using local multilingual Whisper.',
+    title: 'Unified Audio, Mastering & Whisper Cuts',
+    tool: 'vct_audio',
+    desc: 'Synthesize local Higgs Audio v3 narration through a pluggable TTS registry, manage global voice profiles, strip silences with Whisper, master to EBU R128, and generate tactile SFX.',
   },
   {
     num: '04',
-    title: '3-Engine Router & 25 Mediums',
-    tool: 'vct_route',
-    desc: 'Route deterministically across HyperFrames (400+ registry blocks), FFmpeg, and Blender using 25 Medium & Motion presets and 15 reusable Shot Recipes with automatic fallback guards.',
+    title: '3-Engine Router, Registry & Thumbnails',
+    tool: 'vct_storyboard',
+    desc: 'Route deterministically across HyperFrames (400+ registry blocks), FFmpeg, and Blender using 25 Medium & Motion presets, 15 Shot Recipes, and smart thumbnail frame scoring.',
   },
   {
     num: '05',
     title: 'Beat Sync & Series-Tagged Jobs',
-    tool: 'vct_beat_sync / vct_status',
-    desc: 'Lock cuts and zooms to librosa BPM/onset markers while running 7 long-running tools in detached async: true workers tagged by Series and Video ID.',
+    tool: 'vct_audio / vct_system',
+    desc: 'Lock cuts and zooms to librosa BPM/onset markers while tracking 7 detached async:true workers, tailing logs, and cancelling active jobs through vct_system.',
   },
   {
     num: '06',
-    title: 'Storyboard, Asset Approval & Rule Cascade',
-    tool: 'vct_storyboard / vct_qa / vct_learn',
-    desc: 'Stage candidate media in Studio, inspect aspect-aware contact sheets before full renders, audit EBU R128 loudness, and promote dated rules across Global, Workspace, and Series scopes.',
+    title: 'Preflight, QA & YouTube Publishing',
+    tool: 'vct_qa / vct_render / vct_publish',
+    desc: 'Audit EBU R128 loudness, true peak, BT.709 color space, and duration bounds, render with automatic GPU→CPU fallback, and upload safely to YouTube via OAuth2 PKCE.',
   },
 ]);
 
@@ -57,7 +57,7 @@ export const SKILLS = Object.freeze([
   {
     id: 'video-creation-toolkit',
     title: 'Master 6-Stage Orchestrator',
-    desc: 'Coordinates diagnostics, per-axis research, 5-axis creative profiles with Studio handoff, Whisper rough cuts, motion routing, async jobs, and storyboard QA.',
+    desc: 'Coordinates diagnostics, per-axis research, 5-axis creative profiles with Studio handoff, unified audio, motion routing, async jobs, QA, and publishing.',
   },
   {
     id: 'yt-research',
@@ -82,7 +82,7 @@ export const SKILLS = Object.freeze([
   {
     id: 'visual-qa-learner',
     title: 'Storyboard, QA & Rule Cascade',
-    desc: 'Enforces pre-render contact sheets, post-render frame and loudness QA, surgical timestamped shot patching, and persistent Global/Workspace/Series rules.',
+    desc: 'Enforces pre-render contact sheets, EBU R128/BT.709 QA, surgical timestamped shot patching, and audited Global/Workspace/Series editing rules.',
   },
 ]);
 
@@ -100,7 +100,7 @@ export const PRODUCTION_GATES = Object.freeze([
   {
     id: 'brand-first',
     title: 'Brand-First 5-Axis Gate',
-    desc: 'Resolves Workspace Base -> Parent Series -> Series -> This Video inheritance via vct_brand(action: "get") or vct_library(action: "resolve_profile") before authoring.',
+    desc: 'Resolves Workspace Base → Parent Series → Series → This Video inheritance via vct_brand(action: "get") or vct_library(action: "resolve_profile") before authoring.',
   },
   {
     id: 'script-voice',
@@ -124,34 +124,34 @@ export const PRODUCTION_GATES = Object.freeze([
   },
   {
     id: 'rule-persistence',
-    title: 'Timestamped Patch & Rule Cascade',
-    desc: 'On revision notes (for example, "at 0:23 center text"), patches only the affected shot or segment and persists dated rules to Global, Workspace, or Series scope.',
+    title: 'Timestamped Patch & Audited Rule Cascade',
+    desc: 'On revision notes (for example, "at 0:23 center text"), patches only the affected shot or segment and persists audited rules via vct_brand across Global, Workspace, or Series scope.',
   },
 ]);
 
 export const FAQ_ITEMS = Object.freeze([
   {
-    q: 'What changed in v3.1.0 compared to earlier releases?',
-    a: 'v3.1.0 introduces the Multi-Video & Series Library (inheriting series hierarchies, sparse 4-axis overrides, companion Spawn Cut lineage without duplicating media, Series-scoped learned rules, and Studio top-header switching with tagged Activity jobs), building directly on v3.0.0\'s 5-axis creative profile architecture, 25 mediums, 15 shot recipes, and native FRAME.md / DESIGN.md theme installer.',
+    q: 'What changed in v4.0.0 compared to v3.1.0 and v2.1.0?',
+    a: 'v4.0.0 consolidates the MCP tool surface from 19 individual tools down to 10 domain-aligned tools with zero legacy aliases, lowering per-turn schema overhead while keeping every capability intact. Since v3.1.0, the toolkit also added direct YouTube publishing with OAuth2 PKCE, 3 new built-in offline themes (Editorial Midnight, Warm Paper, Terminal Slate), audio mastering and procedural SFX packs, a pluggable TTS provider registry, global voice profiles, DP caption alignment, smart thumbnail scoring, learned rule auditing/deduplication, inline Studio rule editing, EBU R128/BT.709 QA, disk-to-DB library sync, and broad production hardening. Since v2.1.0, it also includes the full v3.0 5-axis model and v3.1 multi-series library.',
   },
   {
-    q: 'How do 5-axis creative profiles and inheritance work?',
-    a: 'Projects separate styling into Format (6 presets), Theme (2 built-in + 13 installable HyperFrames FRAME.md presets + VoltAgent awesome-design-md), Medium & Motion (25 presets), Voice & Editorial (6 presets), and Shot Recipes (15 reusable layouts). Each workspace defines a base .vct/profile.json, while Series, child Series, and individual Videos store sparse overrides resolved with leaf-level provenance.',
+    q: 'Where did legacy tools like vct_doctor, vct_voiceover, vct_route, or vct_learn go?',
+    a: 'They are merged cleanly into 10 domain tools with no legacy aliases: vct_doctor and vct_status live in vct_system; vct_learn lives in vct_brand (rule_* actions); vct_timeline lives in vct_script; vct_voiceover, vct_voice, vct_transcribe, vct_beat_sync, vct_master, and vct_sfx live in vct_audio; vct_route and vct_thumbnail live in vct_storyboard; and vct_probe lives in vct_qa.',
+  },
+  {
+    q: 'How do 5-axis creative profiles and the 5 built-in offline themes work?',
+    a: 'Projects separate styling into Format (6 presets), Theme (5 built-in offline themes—Neutral Dark, Neutral Light, Editorial Midnight, Warm Paper, Terminal Slate—plus 13 installable HyperFrames FRAME.md presets and VoltAgent awesome-design-md), Medium & Motion (25 presets), Voice & Editorial (6 presets), and Shot Recipes (15 reusable layouts). Series and individual Videos store sparse overrides resolved with leaf-level provenance.',
+  },
+  {
+    q: 'How does direct YouTube publishing stay safe?',
+    a: 'vct_publish uses loopback OAuth2 PKCE with secret scrubbing, supports dry-run plans, and enforces race-safe upload ordering: uploads privately first, waits for processing, verifies thumbnail upload, assigns playlists, and only then applies your final privacy status or schedule.',
   },
   {
     q: 'How do companion cuts (Spawn Cut) avoid duplicating large video files?',
     a: 'Calling vct_library(action: "video_spawn_cut") or clicking Spawn Cut in Studio creates a derivative video linked to the parent footage and transcript in place—such as spinning a 9:16 vertical Short from a 16:9 review—while optionally cloning the draft script and storyboard as an independent editing starting point.',
   },
   {
-    q: 'Which rendering engines are supported in v3.1.0?',
-    a: 'The toolkit focuses cleanly on 3 local engines: HyperFrames (deterministic HTML/CSS/GSAP/Canvas/SVG/WebGL/WebGPU motion graphics with 400+ editable registry blocks), FFmpeg (Whisper rough cuts, talking-head edits, beat-locked montages, and EBU R128 loudness mastering), and Blender (headless Cycles PBR 3D turntables and exploded hardware CGI).',
-  },
-  {
-    q: 'How does theme font auditing handle custom fonts?',
-    a: 'Every installed FRAME.md or DESIGN.md theme is audited against the 18 font families bundled with HyperFrames. Missing fonts trigger one of three safe modes: download verified WOFF2 files into .vct/themes/, map to a bundled font family, or pass through exact family names when available locally.',
-  },
-  {
     q: 'Does it require cloud APIs or external subscriptions?',
-    a: 'No. Research, 5-axis configuration, script authoring, Higgs Audio v3 neural voiceovers, Whisper transcription, librosa beat sync, HyperFrames/Blender/FFmpeg rendering, visual QA, and Studio run locally on your machine. Remote fetches occur only when you explicitly install themes from the allowlisted GitHub/Google Fonts hosts or analyze a YouTube URL.',
+    a: 'No. Research, 5-axis configuration, script authoring, Higgs Audio v3 neural voiceovers, Whisper transcription, librosa beat sync, mastering, SFX packs, HyperFrames/Blender/FFmpeg rendering, visual QA, and Studio run locally on your machine. Remote fetches occur only when you explicitly install external themes, analyze a YouTube URL, or publish to YouTube.',
   },
 ]);

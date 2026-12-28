@@ -1,5 +1,5 @@
 /**
- * Refreshed v3.1.0 Video Creation Studio mock state.
+ * Refreshed v4.0.0 Video Creation Studio mock state.
  * Mirrors the real Studio sidecar: Series/Video switcher, 3-way Brand scope pill
  * (Workspace Base | Series | This Video), 6 Brand sub-tabs, Review timestamped notes
  * with Global/Workspace/This Series rule promotion, and Series/Video-tagged Activity jobs.
@@ -239,7 +239,7 @@ export const PIPELINE_JOBS = Object.freeze([
     id: 'job_7fa2',
     tool: 'vct_storyboard',
     seriesId: 'updates',
-    videoId: 'upd-v310',
+    videoId: 'upd-v400',
     status: 'completed',
     progress: 100,
     detail: '3×2 contact sheet saved · 4 shot recipes verified',
@@ -247,7 +247,7 @@ export const PIPELINE_JOBS = Object.freeze([
   },
   {
     id: 'job_63e9',
-    tool: 'vct_voiceover',
+    tool: 'vct_audio',
     seriesId: 'reviews',
     videoId: 'rev-ep01',
     status: 'completed',
