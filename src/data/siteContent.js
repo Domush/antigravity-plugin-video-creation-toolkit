@@ -2,7 +2,7 @@ import liveFallback from './liveFallback.json';
 import { AXIS_SUMMARY } from './axes.js';
 import { MCP_TOOL_SUMMARY } from './tools.js';
 
-export const BUNDLED_VERSION = '4.0.0';
+export const BUNDLED_VERSION = '4.0.1';
 export const BUNDLED_CHANGELOG = Object.freeze(
   Array.isArray(liveFallback?.changelog) ? liveFallback.changelog : []
 );

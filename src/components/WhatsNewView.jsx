@@ -149,6 +149,49 @@ export default function WhatsNewView({
           ))}
         </div>
 
+        {/* Official Deep Dive Video */}
+        <div className="glass-panel rounded-2xl p-5 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 font-mono text-xs text-teal-700 dark:text-teal-300">
+                <Youtube className="w-3.5 h-3.5" aria-hidden="true" />
+                BUILT END-TO-END WITH VCT v4.0
+              </div>
+              <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
+                Watch the Official v4.0 Deep Dive
+              </h2>
+            </div>
+            <div className="flex flex-wrap gap-2 text-xs font-mono">
+              <a
+                href="https://youtu.be/PvFGmZqlEb0"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-600 text-white hover:bg-teal-500 transition-colors"
+              >
+                16:9 Deep Dive (7:02)
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </a>
+              <a
+                href="https://youtube.com/shorts/R49ZLnStsQQ"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-teal-600/50 dark:hover:border-teal-400/50 transition-colors"
+              >
+                9:16 Teaser Short (0:54)
+              </a>
+            </div>
+          </div>
+          <div className="aspect-video w-full overflow-hidden rounded-xl border border-slate-300 dark:border-slate-800 bg-black">
+            <iframe
+              className="w-full h-full"
+              src="https://www.youtube.com/embed/PvFGmZqlEb0"
+              title="Video Creation Toolkit v4.0 Deep Dive"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+            />
+          </div>
+        </div>
+
         {/* Release Journey Timeline */}
         <div className="space-y-4">
           <h2 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
