@@ -2,6 +2,14 @@
 
 All notable changes to `antigravity-plugin-video-creation-toolkit` will be documented in this file.
 
+## [4.1.1] - 2026-12-28
+
+### Added
+- **Fast FFmpeg Caption & Audio-Only Patch Mode:** Added `lib/caption-patch.js`, `lib/caption-ass.js`, `tools/node/vct_cli_captions.mjs`, and the `vct patch-captions` CLI subcommand (with SDK exports in `lib/index.js`). Supports zero-re-encode `-c:v copy` audio-only swaps on any rendered MP4 and resolution-scaled ASS subtitle burn-in with per-word active highlighting, zero underlines, override-tag escaping, and Windows quote-safe path escaping (use clean base MP4s without prior burned-in captions for caption replacement).
+
+### Fixed
+- **Raw-Overwrite Collision Guard:** Tightened `lib/caption-realign.js:447` so `--out-srt` can never overwrite top-level `words.json`, even when falling back from missing `transcripts/words.json`.
+
 ## [4.1.0] - 2026-12-28
 
 ### Added

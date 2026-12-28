@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
+import { readJsonFile, writeJsonAtomic } from "../../lib/fs-safe.js";
 import { resolveTimeline } from "../../lib/timeline-resolver.js";
 import { masterAudioMix } from "../../lib/media-audio.js";
 import { runMediaQa } from "../../lib/qa-media.js";
@@ -17,16 +17,14 @@ import { installHyperframesRegistryItem, searchHyperframesRegistry } from "../..
 import { exportHyperframesBrandTemplate } from "../../lib/hyperframes-variables.js";
 import { formatRoute } from "../../lib/format-render.js";
 import { realignVoiceoverCaptions } from "../../lib/caption-realign.js";
+import { handlePatchCaptions } from "./vct_cli_captions.mjs";
 
 function readJson(filePath) {
-  return JSON.parse(fs.readFileSync(path.resolve(filePath), "utf8"));
+  return readJsonFile(filePath, "CLI input");
 }
 
 function writeJson(filePath, data) {
-  const abs = path.resolve(filePath);
-  fs.mkdirSync(path.dirname(abs), { recursive: true });
-  fs.writeFileSync(abs, JSON.stringify(data, null, 2) + "\n", "utf8");
-  return abs;
+  return writeJsonAtomic(filePath, data);
 }
 
 function printUsage() {
@@ -47,7 +45,8 @@ function printUsage() {
       "  registry-search  [--query <text>] [--type block|component] [--tag <tag>] [--on-device] [--limit 25] [--cwd <dir>] [--json]",
       "  registry-add     --names <a,b> [--vars <json>] [--force] [--cwd <dir>] [--json]",
       "  export-hyperframes (--profile <json> | --theme <json>) [--out <index.html>] [--title <text>] [--composition-id <id>] [--duration <sec>] [--cwd <dir>] [--json]",
-      "  realign-captions --voiceover-dir <dir> [--script <json>] [--manifest <json>] [--raw-words <json>] [--out-words <json>] [--out-srt <srt>]"
+      "  realign-captions --voiceover-dir <dir> [--script <json>] [--manifest <json>] [--raw-words <json>] [--out-words <json>] [--out-srt <srt>]",
+      "  patch-captions   --input <mp4> --output <mp4> [--captions <srt> | --words <json>] [--audio <wav/mp3>] [--no-burn] [--font <name>] [--font-size <n>] [--margin-v <n>] [--primary-color <#hex>] [--highlight-color <#hex>] (burns on top of input; use clean base MP4 for caption replacement, or audio-only swap on any MP4)"
     ].join("\n") + "\n"
   );
 }
@@ -449,6 +448,11 @@ async function main() {
       outSrtPath: optionalFlag(values["out-srt"], "out-srt")
     });
     process.stdout.write(JSON.stringify(res, null, 2) + "\n");
+    return;
+  }
+
+  if (cmd === "patch-captions") {
+    await handlePatchCaptions(rest);
     return;
   }
 

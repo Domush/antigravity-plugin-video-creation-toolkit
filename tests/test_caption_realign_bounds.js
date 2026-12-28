@@ -89,6 +89,18 @@ test("DEF-01/DEF-02: missing explicit manifestPath, raw collision, symlink/file 
   // Top-level words.json snapshot into transcripts/words.json when absent
   const snapRoot = makeTempDir(t, "vct-def02-snap-");
   const snap = seedBasicVoiceover(snapRoot, { withTranscript: false });
+
+  // P2 guard: outSrtPath must not overwrite top-level words.json in fellBackToTopWords mode
+  assert.throws(
+    () =>
+      realignVoiceoverCaptions({
+        voiceoverDir: snap.voDir,
+        scriptPath: snap.scriptPath,
+        outSrtPath: snap.rawPath
+      }),
+    /Refusing to overwrite raw Whisper words source/i
+  );
+
   const snapRes = realignVoiceoverCaptions({ voiceoverDir: snap.voDir, scriptPath: snap.scriptPath });
   const snapshotPath = path.join(snap.voDir, "transcripts", "words.json");
   assert.equal(snapRes.ok, true);
