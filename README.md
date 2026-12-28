@@ -8,7 +8,7 @@
 
 **Antigravity Video Creation Toolkit** unifies an end-to-end, local-first AI video production workflow into a single **Google Antigravity App** plugin. Instead of juggling disconnected prompts and brittle manual steps, it combines competitor research, interactive brand design systems, local speech rough-cutting, code-driven motion graphics engines, audio beat synchronization, storyboard-first visual verification, and self-learning editing rules.
 
-<img width="996" height="867" alt="image_b84f87a208073ef2" src="https://github.com/user-attachments/assets/300d1e7b-f5d6-4c23-b2ad-16877cdeea5b" />
+<img width="999" height="824" alt="image_cf21ccd27d721de2" src="https://github.com/user-attachments/assets/877531c5-3895-404e-a292-756e1afbc71a" />
 
 ---
 
@@ -28,7 +28,7 @@ Restart or open the **Google Antigravity App**, and Video Creation Toolkit loads
 
 ---
 
-<img width="999" height="824" alt="image_6e75a7a4ae94c8ae" src="https://github.com/user-attachments/assets/5e0548f6-1eec-4fea-be5a-04188a82eac4" />
+<img width="993" height="893" alt="image_23b554373d72f7dc" src="https://github.com/user-attachments/assets/c3f9bb62-5418-4d07-b16f-ac64e992ff49" />
 
 ---
 ## Coherent 6-Stage Production Pipeline
@@ -58,7 +58,7 @@ Restart or open the **Google Antigravity App**, and Video Creation Toolkit loads
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
-<img width="993" height="893" alt="image_f9081dda2fcd2208" src="https://github.com/user-attachments/assets/c036feda-e19d-4f97-a873-644e0c2a0881" />
+<img width="1003" height="683" alt="image_44f3f7fd69a73b06" src="https://github.com/user-attachments/assets/def31831-4758-4859-8bbe-e6d6a4d24ec7" />
 
 ---
 
@@ -78,7 +78,7 @@ Video Creation Toolkit organizes the workflows, skills, and open-source tools fr
 
 ---
 
-<img width="1003" height="683" alt="image_7925592dcdb54503" src="https://github.com/user-attachments/assets/3dcfbaa2-5b6e-4222-85df-400d54e10bbe" />
+<img width="996" height="867" alt="image_f286bf32c16ac8b4" src="https://github.com/user-attachments/assets/ca40f903-f372-4d94-adce-83417e5d3f00" />
 
 ## Core Capabilities
 
