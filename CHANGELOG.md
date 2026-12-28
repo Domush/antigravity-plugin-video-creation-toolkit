@@ -2,6 +2,19 @@
 
 All notable changes to `antigravity-plugin-video-creation-toolkit` will be documented in this file.
 
+## [4.1.0] - 2026-12-28
+
+### Added
+- **Script-to-Whisper DP Caption Alignment in Synthesis:** Wired exact canonical script-to-Whisper dynamic-programming caption alignment directly into `vct_audio` voiceover synthesis, preserving raw Whisper outputs under `voiceover/transcripts/` while writing canonical `voiceover/words.json` and `voiceover/captions.srt` with multi-segment `"dot"` / `"point"` semantic version collapse and `initialPrompt` guidance.
+- **`realign-captions` CLI & Exported Helpers:** Added a reusable `realign-captions` CLI subcommand in `tools/node/vct_cli.mjs` (`--voiceover-dir`, optional `--script`, `--manifest`, `--raw-words`, `--out-words`, `--out-srt`) alongside exported caption-realignment helpers in `lib/caption-realign.js`.
+- **Expanded Technical Pronunciation Dictionary (349 Entries):** Expanded `presets/pronunciation-tech.json` to 349 entries covering `FFmpeg`/`ffmpeg`, `AGY`/`agy`, `npm`, video/audio codecs, ML/audio/video terms, network protocols, CLI/infrastructure/database tools, and developer apps.
+
+### Changed
+- **`"dot"` Version Pronunciation:** Spoken version strings now pronounce separators as `"dot"` while decimal scores continue to pronounce `"point"`.
+
+### Fixed
+- **Literal Replacement & Atomic Validation Hardening:** Hardened pronunciation hint replacement to be `$`-safe for literal text and enforced atomic writes and fail-fast validation across caption realignment and voiceover helpers.
+
 ## [4.0.1] - 2026-12-27
 
 ### Fixed

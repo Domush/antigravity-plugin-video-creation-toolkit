@@ -199,7 +199,7 @@ test("buildPronunciationHints and applyPronunciationHints: non-word boundaries a
   }
   assert.equal(buildPronunciationHints("version 2.15", {})["2.15"], "two point one five");
   assert.equal(buildPronunciationHints("score 9.8.", {})["9.8"], "nine point eight");
-  assert.deepEqual(buildPronunciationHints("v2.15", {}), { "v2.15": "version two point one five" });
+  assert.deepEqual(buildPronunciationHints("v2.15", {}), { "v2.15": "version two dot one five" });
   assert.deepEqual(buildPronunciationHints("v1.2.3 dev2.15", {}), {});
 });
 

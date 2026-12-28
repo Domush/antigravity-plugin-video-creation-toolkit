@@ -16,6 +16,7 @@ import { extractSmartThumbnail } from "../../lib/thumbnail.js";
 import { installHyperframesRegistryItem, searchHyperframesRegistry } from "../../lib/hyperframes-registry.js";
 import { exportHyperframesBrandTemplate } from "../../lib/hyperframes-variables.js";
 import { formatRoute } from "../../lib/format-render.js";
+import { realignVoiceoverCaptions } from "../../lib/caption-realign.js";
 
 function readJson(filePath) {
   return JSON.parse(fs.readFileSync(path.resolve(filePath), "utf8"));
@@ -45,7 +46,8 @@ function printUsage() {
       "  thumbnail        --video <mp4> --out <cover.png> [--samples 8]",
       "  registry-search  [--query <text>] [--type block|component] [--tag <tag>] [--on-device] [--limit 25] [--cwd <dir>] [--json]",
       "  registry-add     --names <a,b> [--vars <json>] [--force] [--cwd <dir>] [--json]",
-      "  export-hyperframes (--profile <json> | --theme <json>) [--out <index.html>] [--title <text>] [--composition-id <id>] [--duration <sec>] [--cwd <dir>] [--json]"
+      "  export-hyperframes (--profile <json> | --theme <json>) [--out <index.html>] [--title <text>] [--composition-id <id>] [--duration <sec>] [--cwd <dir>] [--json]",
+      "  realign-captions --voiceover-dir <dir> [--script <json>] [--manifest <json>] [--raw-words <json>] [--out-words <json>] [--out-srt <srt>]"
     ].join("\n") + "\n"
   );
 }
@@ -412,6 +414,41 @@ async function main() {
       ];
       process.stdout.write(summary.join("\n") + "\n");
     }
+    return;
+  }
+
+  if (cmd === "realign-captions") {
+    const { values } = parseArgs({
+      args: rest,
+      options: {
+        "voiceover-dir": { type: "string" },
+        script: { type: "string" },
+        manifest: { type: "string" },
+        "raw-words": { type: "string" },
+        "out-words": { type: "string" },
+        "out-srt": { type: "string" }
+      },
+      strict: true
+    });
+    const optionalFlag = (raw, name) => {
+      if (raw === undefined) return null;
+      if (typeof raw !== "string" || !raw.trim()) {
+        throw new TypeError(`realign-captions --${name} must be a non-empty path string`);
+      }
+      return raw.trim();
+    };
+    if (!values["voiceover-dir"] || !values["voiceover-dir"].trim()) {
+      throw new TypeError("realign-captions requires --voiceover-dir <dir>");
+    }
+    const res = realignVoiceoverCaptions({
+      voiceoverDir: values["voiceover-dir"].trim(),
+      scriptPath: optionalFlag(values.script, "script"),
+      manifestPath: optionalFlag(values.manifest, "manifest"),
+      rawWordsPath: optionalFlag(values["raw-words"], "raw-words"),
+      outWordsPath: optionalFlag(values["out-words"], "out-words"),
+      outSrtPath: optionalFlag(values["out-srt"], "out-srt")
+    });
+    process.stdout.write(JSON.stringify(res, null, 2) + "\n");
     return;
   }
 
