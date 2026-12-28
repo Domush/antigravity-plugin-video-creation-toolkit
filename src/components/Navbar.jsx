@@ -163,7 +163,7 @@ export default function Navbar({
             }`}
           >
             <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            4.0 New
+            v4 New
           </button>
           <button
             type="button"
@@ -259,7 +259,7 @@ export default function Navbar({
             }`}
           >
             <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
-            What&apos;s New in 4.0
+            What&apos;s New in v4
           </button>
           <button
             type="button"

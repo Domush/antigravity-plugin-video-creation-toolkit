@@ -109,7 +109,7 @@ function renderInlineMarkdown(text) {
 
 export default function ChangelogView({
   changelogData = [],
-  latestVersion = '4.0.0',
+  latestVersion = '4.1.0',
   loading = false,
   sourceLabel = 'Bundled Fallback',
   onBackHome,
@@ -143,7 +143,7 @@ export default function ChangelogView({
                 className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-600/10 border border-rose-700/30 text-rose-800 hover:bg-rose-600/15 dark:bg-rose-500/15 dark:border-rose-400/35 dark:text-rose-200 transition-colors"
               >
                 <Sparkles className="w-3 h-3" />
-                What&apos;s New in 4.0
+                What&apos;s New in v4
                 <ArrowRight className="w-3 h-3" />
               </button>
             )}

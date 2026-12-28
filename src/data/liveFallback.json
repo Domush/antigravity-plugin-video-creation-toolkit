@@ -1,10 +1,37 @@
 {
-  "version": "4.0.1",
+  "version": "4.1.0",
   "changelog": [
+    {
+      "version": "4.1.0",
+      "date": "2026-12-28",
+      "isLatest": true,
+      "breaking": [],
+      "added": [
+        {
+          "title": "Exact Script-to-Whisper DP Caption Alignment",
+          "desc": "Wired dynamic-programming script-to-Whisper caption alignment directly into `vct_audio`, keeping exact spoken script spelling and preserving raw Whisper outputs under `voiceover/transcripts/`."
+        },
+        {
+          "title": "Standalone `vct realign-captions` CLI & Helpers",
+          "desc": "Added the standalone `vct realign-captions` CLI command and exported reusable helpers from `caption-realign.js` for batch caption realignment."
+        },
+        {
+          "title": "Expanded 349-Entry Technical Pronunciation Dictionary",
+          "desc": "Expanded `presets/pronunciation-tech.json` to 349 entries for cleaner technical acronyms, library names, and tooling pronunciation."
+        }
+      ],
+      "changed": [
+        {
+          "title": "Context-Aware Version Pronunciation",
+          "desc": "Semver strings now speak `\"dot\"` (e.g., `4 dot 0 dot 1`) while decimal scores and metrics continue to speak `\"point\"`."
+        }
+      ],
+      "fixed": []
+    },
     {
       "version": "4.0.1",
       "date": "2026-12-27",
-      "isLatest": true,
+      "isLatest": false,
       "breaking": [],
       "added": [],
       "changed": [],

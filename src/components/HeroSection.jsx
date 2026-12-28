@@ -152,7 +152,7 @@ export default function HeroSection({ latestVersion = BUNDLED_VERSION, navigateT
                 className="inline-flex items-center gap-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white dark:bg-teal-400 dark:hover:bg-teal-300 dark:text-[#07090d] font-semibold px-5 py-2.5 text-sm transition-colors shadow-glow-teal"
               >
                 <Sparkles className="w-4 h-4" aria-hidden="true" />
-                What&apos;s New in 4.0
+                What&apos;s New in v4
               </button>
               <a
                 href="#five-axis"

@@ -1,7 +1,7 @@
 /**
- * Structured "What's New in v4.0.0" guide covering every major release leap
+ * Structured "What's New in v4" guide covering every major release leap
  * from the last official release (v2.1.0) and the last website update (v3.1.0)
- * through v4.0.0.
+ * through v4.1.0.
  */
 
 export const WHATS_NEW_STATS = Object.freeze([
@@ -53,6 +53,12 @@ export const RELEASE_TIMELINE = Object.freeze([
     label: 'Consolidated Surface',
     tag: 'breaking',
     summary: 'Breaking MCP consolidation from 19 tools down to 10 domain-aligned tools with zero legacy aliases.',
+  },
+  {
+    version: '4.1.0',
+    label: 'Captions & Pronunciation',
+    tag: 'since-310',
+    summary: 'DP script-to-Whisper caption alignment in vct_audio, standalone vct realign-captions CLI, 349-entry tech dictionary & dot version speech.',
   },
 ]);
 
@@ -140,6 +146,21 @@ export const CONSOLIDATION_MAP = Object.freeze([
 ]);
 
 export const FEATURE_PILLARS = Object.freeze([
+  {
+    id: 'caption-alignment-41',
+    scope: 'since-310',
+    version: 'v4.1.0',
+    breaking: false,
+    accent: 'teal',
+    icon: 'AudioWaveform',
+    title: 'Exact DP Caption Alignment & Tech Pronunciation',
+    tagline: 'Frame-accurate captions matched to your script plus 349 curated tech pronunciations.',
+    highlights: [
+      'Exact script-to-Whisper DP caption alignment wired into vct_audio while preserving raw Whisper outputs in voiceover/transcripts/.',
+      'Standalone vct realign-captions CLI command and exported caption-realign.js helpers for batch alignment.',
+      'Expanded 349-entry technical pronunciation dictionary (presets/pronunciation-tech.json) with "dot" version pronunciation (4 dot 0 dot 1) and "point" preserved for decimal scores.',
+    ],
+  },
   {
     id: 'mcp-consolidation',
     scope: 'since-310',

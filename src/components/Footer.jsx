@@ -1,7 +1,7 @@
 import React from 'react';
 import { ExternalLink, BookOpen, Sparkles } from 'lucide-react';
 
-export default function Footer({ latestVersion = '4.0.0', navigateTo, onOpenWhatsNew, onOpenChangelog }) {
+export default function Footer({ latestVersion = '4.1.0', navigateTo, onOpenWhatsNew, onOpenChangelog }) {
   const openChangelog = () => {
     if (typeof onOpenChangelog === 'function') {
       onOpenChangelog();
@@ -49,7 +49,7 @@ export default function Footer({ latestVersion = '4.0.0', navigateTo, onOpenWhat
             className="inline-flex items-center gap-1.5 text-rose-700 hover:text-rose-900 dark:text-rose-300 dark:hover:text-rose-200 transition-colors"
           >
             <Sparkles className="w-3.5 h-3.5" />
-            What&apos;s New 4.0
+            What&apos;s New v4
           </button>
           <button
             type="button"

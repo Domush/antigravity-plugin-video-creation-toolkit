@@ -60,12 +60,12 @@ const BADGE_STYLE = {
 
 const SCOPE_FILTERS = Object.freeze([
   { id: 'all', label: 'Everything Since v2.1.0' },
-  { id: 'since-310', label: 'New Since v3.1.0 (3.2–4.0)' },
-  { id: 'breaking', label: 'Breaking in v4.0' },
+  { id: 'since-310', label: 'New Since v3.1.0 (3.2–4.x)' },
+  { id: 'breaking', label: 'Breaking in v4' },
 ]);
 
 export default function WhatsNewView({
-  latestVersion = '4.0.0',
+  latestVersion = '4.1.0',
   copiedText = '',
   onCopy,
   onBackHome,
@@ -120,11 +120,11 @@ export default function WhatsNewView({
         <header className="space-y-5 max-w-4xl">
           <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full border border-teal-700/25 bg-teal-600/10 text-teal-800 dark:border-teal-400/30 dark:bg-teal-400/10 dark:text-teal-300 font-mono text-xs">
             <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-            Release Guide · v2.1.0 → v3.1.0 → v4.0.0
+            Release Guide · v2.1.0 → v3.1.0 → v4
           </div>
           <h1 className="font-display text-4xl sm:text-5xl font-bold tracking-tight text-slate-900 dark:text-white leading-[1.08]">
             What&apos;s New in{' '}
-            <span className="text-teal-700 dark:text-teal-400">Video Creation Toolkit 4.0</span>
+            <span className="text-teal-700 dark:text-teal-400">Video Creation Toolkit v4</span>
           </h1>
           <p className="text-slate-700 dark:text-slate-300 text-base sm:text-lg leading-relaxed max-w-3xl">
             Because the last official npm release was <code className="font-mono text-slate-900 dark:text-slate-100">v2.1.0</code> and the last website update was <code className="font-mono text-slate-900 dark:text-slate-100">v3.1.0</code>, this release brings a huge leap forward—culminating in a cleaner, faster <strong className="text-slate-900 dark:text-white">10-tool MCP surface (19 → 10)</strong>, direct YouTube publishing, 3 new offline themes, audio mastering &amp; SFX, learned rule auditing, EBU R128 QA, and end-to-end production hardening.

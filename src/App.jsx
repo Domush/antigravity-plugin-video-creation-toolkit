@@ -286,7 +286,7 @@ export default function App() {
             />
           </Suspense>
         ) : currentPage === 'whats-new' ? (
-          <Suspense fallback={<div className="py-24 text-center font-mono text-xs text-slate-500">Loading What&apos;s New in 4.0…</div>}>
+          <Suspense fallback={<div className="py-24 text-center font-mono text-xs text-slate-500">Loading What&apos;s New in v4…</div>}>
             <WhatsNewView
               latestVersion={latestVersion}
               copiedText={copiedText}
