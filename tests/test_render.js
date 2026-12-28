@@ -6,7 +6,13 @@ import path from "node:path";
 import readline from "node:readline";
 import { PassThrough } from "node:stream";
 import { buildJianyingDraft, writeJianyingDraft } from "../lib/jianying.js";
-import { buildRenderPlan, escapeFfmpegSubtitlePath, parseResolution } from "../lib/render-adapters.js";
+import {
+  buildRenderPlan,
+  escapeFfmpegSubtitlePath,
+  executeRenderPlan,
+  parseResolution,
+  resolveRenderTimeoutMs
+} from "../lib/render-adapters.js";
 import {
   mapAspectRatioToResolution,
   resolveProfileViewport,
@@ -421,5 +427,30 @@ test("lib/render-resolution.js - maps 5 aspect ratios including 21:9, resolves v
     }
   } finally {
     ctx.cleanup();
+  }
+});
+
+test("resolveRenderTimeoutMs - scales timeout for long-form renders and honors config override", async () => {
+  assert.equal(resolveRenderTimeoutMs({ durationSec: 10 }, {}), 300000);
+  assert.equal(resolveRenderTimeoutMs({ previewSeconds: 8 }, {}), 300000);
+  assert.ok(resolveRenderTimeoutMs({ durationSec: 423.67 }, {}) > 3500000);
+  assert.equal(resolveRenderTimeoutMs({ durationSec: 423.67 }, { renderTimeoutMs: 900000 }), 900000);
+
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-render-timeout-"));
+  try {
+    let seenTimeout = null;
+    await executeRenderPlan(
+      { engine: "hyperframes", command: "npx", args: [], outPath: path.join(tmpRoot, "out.mp4"), durationSec: 420 },
+      {
+        cwd: tmpRoot,
+        binaryRunner: async (_cmd, _args, opts) => {
+          seenTimeout = opts.timeoutMs;
+          return { stdout: "", stderr: "" };
+        }
+      }
+    );
+    assert.equal(seenTimeout, resolveRenderTimeoutMs({ durationSec: 420 }, {}));
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
 });

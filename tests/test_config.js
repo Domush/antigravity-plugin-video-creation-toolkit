@@ -248,6 +248,17 @@ test("readJsonObjectStrict - parses valid objects and throws informative path-be
       (err) => err instanceof Error && err.message.includes("Malformed storyboard JSON") && err.message.includes(corruptPath)
     );
 
+    const bomValidPath = path.join(tmpRoot, "bom-valid.json");
+    fs.writeFileSync(bomValidPath, '\uFEFF{"version":1,"title":"BOM OK"}', "utf8");
+    assert.deepEqual(readJsonObjectStrict(bomValidPath, "script"), { version: 1, title: "BOM OK" });
+
+    const bomInvalidPath = path.join(tmpRoot, "bom-invalid.json");
+    fs.writeFileSync(bomInvalidPath, "\uFEFF{broken", "utf8");
+    assert.throws(
+      () => readJsonObjectStrict(bomInvalidPath, "script"),
+      (err) => err instanceof Error && err.message.includes("Malformed script JSON")
+    );
+
     const arrayPath = path.join(tmpRoot, "array.json");
     fs.writeFileSync(arrayPath, "[1, 2, 3]", "utf8");
     assert.throws(

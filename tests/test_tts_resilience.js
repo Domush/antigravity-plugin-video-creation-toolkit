@@ -5,6 +5,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { createTtsDaemon } from "../lib/tts-daemon.js";
+import { buildHiggsSpeechOptions, isMaxTokensEocError } from "../lib/tts-protocol.js";
 import { detectTtsHardware } from "../lib/tts-hardware.js";
 import { downloadFileAtomic } from "../lib/tts-installer.js";
 import {
@@ -210,6 +211,58 @@ test("createTtsDaemon - auto vulkan->cpu fallback on startup crash and transient
     if (daemon) {
       await daemon.stopServer();
     }
+    fs.rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+test("Higgs speech options and max_tokens EOC error classification + actionable failure", async () => {
+  assert.deepEqual(buildHiggsSpeechOptions({}), { text_chunk_size: 180, max_tokens: 4096 });
+  assert.deepEqual(
+    buildHiggsSpeechOptions({ ttsTextChunkSize: 120, ttsMaxTokens: 3072 }),
+    { text_chunk_size: 120, max_tokens: 3072 }
+  );
+  assert.equal(isMaxTokensEocError(new Error("Higgs TTS generation reached max_tokens (2048) before EOC")), true);
+  assert.equal(isMaxTokensEocError(new Error("socket hang up")), false);
+
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "vct-tts-eoc-"));
+  let daemon = null;
+  let capturedBody = null;
+  try {
+    daemon = createTtsDaemon({
+      spawnFn: () => createMockChild({ pid: 63001, exitOnSigterm: true }),
+      fetchFn: async (url, init) => {
+        if (url.endsWith("/health")) {
+          return { ok: true, status: 200, async json() { return { ok: true }; } };
+        }
+        capturedBody = JSON.parse(init.body);
+        return {
+          ok: false,
+          status: 500,
+          statusText: "Internal Server Error",
+          headers: { get: () => "application/json" },
+          async text() { return "Higgs TTS generation reached max_tokens (2048) before EOC for this text chunk"; }
+        };
+      },
+      portAllocator: async () => 46123,
+      hardwareDetector: createMockHardwareDetector(),
+      installer: createMockInstaller(cwd),
+      processRef: createFakeProcessRef(),
+      readyTimeoutMs: 2000,
+      shutdownGraceMs: 100
+    });
+
+    await assert.rejects(
+      () => daemon.synthesize({
+        text: "One two three four five six seven eight nine ten.",
+        outputPath: "eoc.wav",
+        backend: "cpu",
+        cwd
+      }),
+      /Higgs Audio v3 hit max_tokens before EOC \(10 words, text_chunk_size=180, max_tokens=4096\)/
+    );
+    assert.deepEqual(capturedBody?.options, { text_chunk_size: 180, max_tokens: 4096 });
+  } finally {
+    if (daemon) await daemon.stopServer();
     fs.rmSync(cwd, { recursive: true, force: true });
   }
 });

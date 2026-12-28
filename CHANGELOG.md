@@ -2,6 +2,13 @@
 
 All notable changes to `antigravity-plugin-video-creation-toolkit` will be documented in this file.
 
+## [4.0.1] - 2026-12-27
+
+### Fixed
+- **Duration-Scaled Render Timeouts:** Scaled `executeRenderPlan` timeouts by composition duration (with optional `config.renderTimeoutMs` override) so long-form 1080p renders no longer hit the 300-second default timeout.
+- **Higgs Audio v3 Chunking & EOC Diagnostics:** Populated safe default `text_chunk_size` (`180`) and `max_tokens` (`4096`) options on Higgs Audio v3 synthesis requests, added `isMaxTokensEocError` classification, and surfaced actionable word-count diagnostics when a chunk hits `max_tokens` before EOC.
+- **UTF-8 BOM Resilience in Strict JSON Readers:** Stripped optional leading UTF-8 BOM (`\uFEFF`) in `readJsonObject` and `readJsonObjectStrict` so PowerShell-saved JSON files do not break script authoring or metadata drafting.
+
 ## [4.0.0] - 2026-12-27
 
 ### Breaking Changes
