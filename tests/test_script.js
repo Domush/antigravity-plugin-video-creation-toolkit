@@ -117,8 +117,8 @@ test("vct_script get - returns null script with v2 editorial instructions and fi
         }
       }
     });
-    await ctx.tools.vct_learn({ action: "add", scope: "project", category: "script", rule: "Open directly with a concrete metric." });
-    await ctx.tools.vct_learn({ action: "add", scope: "project", category: "captions", rule: "Keep captions centered below lower third." });
+    await ctx.tools.vct_brand({ action: "rule_add", scope: "project", category: "script", rule: "Open directly with a concrete metric." });
+    await ctx.tools.vct_brand({ action: "rule_add", scope: "project", category: "captions", rule: "Keep captions centered below lower third." });
 
     const res = await ctx.tools.vct_script({ action: "get" });
     assert.equal(res.action, "get");

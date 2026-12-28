@@ -56,7 +56,7 @@ function createEdgeEnv(prefix, overrides = {}) {
   }
 }
 
-test("lib/tools-pipeline.js - vct_transcribe validates model, booleans, language, minSilenceMs, and forwards flags", async () => {
+test("lib/tools-pipeline.js - vct_audio transcribe validates model, booleans, language, minSilenceMs, and forwards flags", async () => {
   const pyCalls = [];
   const ctx = createEdgeEnv("vct-edge-pipe-", {
     pythonRunner: async (scriptPath, args) => {
@@ -102,37 +102,38 @@ test("lib/tools-pipeline.js - vct_transcribe validates model, booleans, language
   try {
     for (const badModel of ["xl", "", "large-v2"]) {
       await assert.rejects(
-        () => ctx.tools.vct_transcribe({ inputPath: "clip.mp4", model: badModel }),
+        () => ctx.tools.vct_audio({ action: "transcribe", inputPath: "clip.mp4", model: badModel }),
         (err) => err instanceof TypeError && /Invalid Whisper model/.test(err.message)
       );
     }
 
     for (const badBool of ["true", 1, null]) {
       await assert.rejects(
-        () => ctx.tools.vct_transcribe({ inputPath: "clip.mp4", detectSilences: badBool }),
+        () => ctx.tools.vct_audio({ action: "transcribe", inputPath: "clip.mp4", detectSilences: badBool }),
         (err) => err instanceof TypeError && /detectSilences must be a boolean/.test(err.message)
       );
       await assert.rejects(
-        () => ctx.tools.vct_transcribe({ inputPath: "clip.mp4", detectRetakes: badBool }),
+        () => ctx.tools.vct_audio({ action: "transcribe", inputPath: "clip.mp4", detectRetakes: badBool }),
         (err) => err instanceof TypeError && /detectRetakes must be a boolean/.test(err.message)
       );
     }
 
     for (const badLang of [123, {}, true]) {
       await assert.rejects(
-        () => ctx.tools.vct_transcribe({ inputPath: "clip.mp4", language: badLang }),
+        () => ctx.tools.vct_audio({ action: "transcribe", inputPath: "clip.mp4", language: badLang }),
         (err) => err instanceof TypeError && /language must be a string/.test(err.message)
       );
     }
 
     for (const badSilence of [0, -10, 1.5, "450"]) {
       await assert.rejects(
-        () => ctx.tools.vct_transcribe({ inputPath: "clip.mp4", minSilenceMs: badSilence }),
+        () => ctx.tools.vct_audio({ action: "transcribe", inputPath: "clip.mp4", minSilenceMs: badSilence }),
         (err) => err instanceof TypeError && /minSilenceMs must be a positive integer/.test(err.message)
       );
     }
 
-    const tr = await ctx.tools.vct_transcribe({
+    const tr = await ctx.tools.vct_audio({
+      action: "transcribe",
       inputPath: "clip.mp4",
       model: "tiny",
       language: "   ",
@@ -149,27 +150,27 @@ test("lib/tools-pipeline.js - vct_transcribe validates model, booleans, language
 
     for (const badFps of [0, -1, 240.1, 241, "60", Number.NaN, Infinity]) {
       await assert.rejects(
-        () => ctx.tools.vct_beat_sync({ audioPath: "audio.wav", fps: badFps }),
+        () => ctx.tools.vct_audio({ action: "beat_sync", audioPath: "audio.wav", fps: badFps }),
         (err) => err instanceof TypeError && /fps must be in \(0, 240\]/.test(err.message)
       );
     }
 
     for (const badSens of [0, -0.1, 1.01, "0.5", Number.NaN, Infinity]) {
       await assert.rejects(
-        () => ctx.tools.vct_beat_sync({ audioPath: "audio.wav", sensitivity: badSens }),
+        () => ctx.tools.vct_audio({ action: "beat_sync", audioPath: "audio.wav", sensitivity: badSens }),
         (err) => err instanceof TypeError && /sensitivity must be a number in \(0, 1\]/.test(err.message)
       );
     }
 
-    const bs = await ctx.tools.vct_beat_sync({ audioPath: "audio.wav", fps: 240, sensitivity: 1 });
+    const bs = await ctx.tools.vct_audio({ action: "beat_sync", audioPath: "audio.wav", fps: 240, sensitivity: 1 });
     assert.equal(bs.fps, 240);
     assert.equal(pyCalls[1].script, "beat_sync.py");
     assert.equal(pyCalls[1].args[pyCalls[1].args.indexOf("--fps") + 1], "240");
     assert.equal(pyCalls[1].args[pyCalls[1].args.indexOf("--sensitivity") + 1], "1");
-    await assert.rejects(() => ctx.tools.vct_transcribe({ inputPath: "   " }), TypeError);
-    await assert.rejects(() => ctx.tools.vct_transcribe({ inputPath: "../nonexistent-outside.mp4" }), /escapes base directory/);
-    await assert.rejects(() => ctx.tools.vct_beat_sync({ audioPath: "   " }), TypeError);
-    await assert.rejects(() => ctx.tools.vct_beat_sync({ audioPath: "../nonexistent-outside.wav" }), /escapes base directory/);
+    await assert.rejects(() => ctx.tools.vct_audio({ action: "transcribe", inputPath: "   " }), TypeError);
+    await assert.rejects(() => ctx.tools.vct_audio({ action: "transcribe", inputPath: "../nonexistent-outside.mp4" }), /escapes base directory/);
+    await assert.rejects(() => ctx.tools.vct_audio({ action: "beat_sync", audioPath: "   " }), TypeError);
+    await assert.rejects(() => ctx.tools.vct_audio({ action: "beat_sync", audioPath: "../nonexistent-outside.wav" }), /escapes base directory/);
     await assert.rejects(() => ctx.tools.vct_storyboard({ action: "contact_sheet", videoPath: "../nonexistent-outside.mp4" }), /escapes base directory/);
   } finally {
     ctx.cleanup();

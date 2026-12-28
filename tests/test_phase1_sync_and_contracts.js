@@ -20,9 +20,13 @@ import {
   detectAudienceJargon,
   loadDefaultJargonTerms
 } from "../lib/script-linter.js";
-import { TOOL_DEFINITIONS } from "../lib/tool-schemas.js";
-import { EXTRA_TOOL_DEFINITIONS } from "../lib/tool-schemas-extras.js";
+import { ASYNC_CAPABLE_TOOLS, TOOL_DEFINITIONS } from "../lib/tool-schemas.js";
+import { AUDIO_TOOL_DEFINITIONS } from "../lib/tool-schemas-audio.js";
+import { SCRIPT_TOOL_DEFINITIONS } from "../lib/tool-schemas-script.js";
+import { PIPELINE_TOOL_DEFINITIONS } from "../lib/tool-schemas-pipeline.js";
+import { createTools } from "../lib/tools.js";
 import { createRouteTools } from "../lib/tools-route.js";
+import { readActiveWorkspace, recordActiveWorkspace } from "../hooks/hook-utils.js";
 import { resolveBundleProfile } from "../lib/presets.js";
 import { VctStore } from "../lib/store.js";
 import { normalizeWorktree } from "../lib/store-schema.js";
@@ -228,34 +232,84 @@ test("syncLibraryFromDisk reports circular inheritance, id mismatches, and malfo
   });
 });
 
-test("ASYNC_CAPABLE_TOOLS registers exact 12 async tools and EXTRA_TOOL_DEFINITIONS exports 3 tools", () => {
+test("TOOL_DEFINITIONS registers exact 10 consolidated tools and 7 async-capable tools", () => {
+  const toolNames = TOOL_DEFINITIONS.map((t) => t.name).sort();
+  assert.deepEqual(toolNames, [
+    "vct_audio",
+    "vct_brand",
+    "vct_library",
+    "vct_publish",
+    "vct_qa",
+    "vct_render",
+    "vct_research",
+    "vct_script",
+    "vct_storyboard",
+    "vct_system"
+  ]);
+  assert.equal(TOOL_DEFINITIONS.length, 10);
+
+  const removedNames = [
+    "vct_doctor",
+    "vct_status",
+    "vct_learn",
+    "vct_voiceover",
+    "vct_transcribe",
+    "vct_beat_sync",
+    "vct_audio_mix",
+    "vct_route",
+    "vct_thumbnail",
+    "vct_timeline",
+    "vct_probe"
+  ];
+  for (const name of removedNames) {
+    assert.equal(toolNames.includes(name), false, `Removed tool "${name}" must not be registered`);
+  }
+
   const asyncTools = TOOL_DEFINITIONS
     .filter((t) => t?.inputSchema?.properties?.async?.type === "boolean")
     .map((t) => t.name)
     .sort();
   assert.deepEqual(asyncTools, [
-    "vct_audio_mix",
-    "vct_beat_sync",
+    "vct_audio",
     "vct_brand",
     "vct_publish",
     "vct_qa",
     "vct_render",
     "vct_research",
-    "vct_route",
-    "vct_storyboard",
-    "vct_thumbnail",
-    "vct_transcribe",
-    "vct_voiceover"
+    "vct_storyboard"
   ]);
-  assert.equal(asyncTools.length, 12);
-  assert.deepEqual(EXTRA_TOOL_DEFINITIONS.map((t) => t.name), [
-    "vct_audio_mix",
-    "vct_thumbnail",
-    "vct_timeline"
-  ]);
+  assert.equal(asyncTools.length, 7);
+  assert.deepEqual([...ASYNC_CAPABLE_TOOLS].sort(), asyncTools);
+
+  assert.deepEqual(AUDIO_TOOL_DEFINITIONS.map((t) => t.name), ["vct_audio"]);
+  assert.deepEqual(SCRIPT_TOOL_DEFINITIONS.map((t) => t.name), ["vct_script"]);
+  assert.deepEqual(PIPELINE_TOOL_DEFINITIONS.map((t) => t.name), ["vct_storyboard", "vct_qa", "vct_render"]);
 });
 
-test("vct_route validates async flag and enqueues registry_search and registry_add", async () => {
+test("All 6 consolidated hubs fail fast with TypeError on missing or unknown action, and vct_qa probe rejects async: true", async () => {
+  await withTempWorkspace("vct-p1-hub-guard-", async ({ workspace, store }) => {
+    const tools = createTools({
+      store,
+      getCwd: () => workspace,
+      getSessionId: () => "guard-sess",
+      binaryRunner: async () => ({ stdout: "", stderr: "" })
+    });
+
+    for (const hub of ["vct_system", "vct_brand", "vct_script", "vct_audio", "vct_storyboard", "vct_qa"]) {
+      await assert.rejects(() => tools[hub]({}), TypeError, `${hub} must reject missing action`);
+      await assert.rejects(() => tools[hub]({ action: "   " }), TypeError, `${hub} must reject blank action`);
+      await assert.rejects(() => tools[hub]({ action: "__unknown__" }), TypeError, `${hub} must reject unknown action`);
+    }
+
+    await assert.rejects(
+      () => tools.vct_qa({ action: "probe", filePath: "clip.mp4", async: true }),
+      TypeError,
+      "vct_qa probe must reject async: true"
+    );
+  });
+});
+
+test("handleRoute validates async flag and enqueues registry_search and registry_add", async () => {
   await withTempWorkspace("vct-p1-route-async-", async ({ workspace, store }) => {
     const routeTools = createRouteTools({
       store,
@@ -265,20 +319,20 @@ test("vct_route validates async flag and enqueues registry_search and registry_a
       binaryRunner: async () => ({ stdout: "", stderr: "" })
     });
 
-    await assert.rejects(() => routeTools.vct_route({ action: "recommend", async: "true" }), TypeError);
+    await assert.rejects(() => routeTools.handleRoute({ action: "recommend", async: "true" }), TypeError);
 
-    const searchJob = await routeTools.vct_route({ action: "registry_search", query: "title", async: true });
+    const searchJob = await routeTools.handleRoute({ action: "registry_search", query: "title", async: true });
     assert.equal(searchJob.async, true);
-    assert.equal(searchJob.pollTool, "vct_status");
+    assert.equal(searchJob.pollTool, "vct_system");
     assert.equal(Number.isInteger(searchJob.jobId), true);
-    assert.equal(store.getJob(searchJob.jobId)?.tool, "vct_route");
+    assert.equal(store.getJob(searchJob.jobId)?.tool, "vct_storyboard");
     await waitForJobTerminal(store, searchJob.jobId);
 
-    const addJob = await routeTools.vct_route({ action: "registry_add", names: ["nonexistent"], async: true });
+    const addJob = await routeTools.handleRoute({ action: "registry_add", names: ["nonexistent"], async: true });
     assert.equal(addJob.async, true);
-    assert.equal(addJob.pollTool, "vct_status");
+    assert.equal(addJob.pollTool, "vct_system");
     assert.equal(Number.isInteger(addJob.jobId), true);
-    assert.equal(store.getJob(addJob.jobId)?.tool, "vct_route");
+    assert.equal(store.getJob(addJob.jobId)?.tool, "vct_storyboard");
     await waitForJobTerminal(store, addJob.jobId);
   });
 });
@@ -356,4 +410,85 @@ test("lib/index.js re-exports all required Phase 1 SDK symbols", () => {
   assert.equal(typeof sdk.DEFAULT_PRESETS_DIR, "string");
   assert.equal(Array.isArray(sdk.DEFAULT_JARGON_TERMS.generalPublic), true);
   assert.equal(Array.isArray(sdk.DEFAULT_JARGON_TERMS.endUsers), true);
+});
+
+test("tools.js action-aware read-only guard handles DEF-01 (vct_qa) and DEF-02 (vct_storyboard)", async () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-ro-guard-"));
+  const projA = path.join(tmpRoot, "projA");
+  const projB = path.join(tmpRoot, "projB");
+  fs.mkdirSync(projA, { recursive: true });
+  fs.mkdirSync(projB, { recursive: true });
+  const dummyMedia = path.join(projB, "clip.mp4");
+  fs.writeFileSync(dummyMedia, "fake", "utf8");
+
+  const env = makeIsolatedEnv(tmpRoot);
+  const store = new VctStore({
+    cwd: projA,
+    dbPath: path.join(projA, ".vct", "vct.db"),
+    globalDbPath: env.VCT_GLOBAL_DB_PATH,
+    env
+  });
+  const readActiveCwd = () => readActiveWorkspace(env, "test-ro-guard");
+
+  try {
+    const tools = createTools({
+      store,
+      getCwd: () => projA,
+      getSessionId: () => "test-ro-guard",
+      env,
+      binaryRunner: async () => ({
+        code: 0,
+        stdout: JSON.stringify({ format: { duration: "1.0" }, streams: [] }),
+        stderr: ""
+      }),
+      nodeRunner: async () => ({ code: 0, stdout: "{}", stderr: "" })
+    });
+
+    recordActiveWorkspace(projA, "test-ro-guard", env);
+    assert.equal(readActiveCwd(), path.resolve(projA));
+
+    // 1. vct_qa probe is read-only -> does NOT switch active workspace from projA
+    await tools.vct_qa({ action: "probe", filePath: dummyMedia, projectDir: projB });
+    assert.equal(readActiveCwd(), path.resolve(projA));
+
+    // 2. vct_qa preflight is mutating (DEF-01) -> DOES update active workspace to projB
+    await tools.vct_qa({ action: "preflight", projectDir: projB }).catch(() => {});
+    assert.equal(readActiveCwd(), path.resolve(projB));
+
+    // Reset to projA
+    recordActiveWorkspace(projA, "test-ro-guard", env);
+    assert.equal(readActiveCwd(), path.resolve(projA));
+
+    // 3. vct_storyboard route_recommend without themeSlug is read-only -> stays on projA
+    await tools.vct_storyboard({ action: "route_recommend", contentType: "tech_explainer", projectDir: projB });
+    assert.equal(readActiveCwd(), path.resolve(projA));
+
+    // 4. vct_storyboard route_recommend with themeSlug is mutating (DEF-02) -> switches to projB
+    await tools.vct_storyboard({
+      action: "route_recommend",
+      contentType: "tech_explainer",
+      themeSlug: "editorial-midnight",
+      projectDir: projB
+    }).catch(() => {});
+    assert.equal(readActiveCwd(), path.resolve(projB));
+
+    // Reset to projA
+    recordActiveWorkspace(projA, "test-ro-guard", env);
+    assert.equal(readActiveCwd(), path.resolve(projA));
+
+    // 5. vct_storyboard registry_search with async: true is mutating (DEF-02) -> switches to projB
+    const asyncRes = await tools.vct_storyboard({
+      action: "registry_search",
+      query: "title",
+      async: true,
+      projectDir: projB
+    });
+    assert.equal(readActiveCwd(), path.resolve(projB));
+    if (asyncRes?.jobId) {
+      await tools.vct_system({ action: "job_cancel", jobId: asyncRes.jobId }).catch(() => {});
+    }
+  } finally {
+    store.close();
+    await removeDirWithRetry(tmpRoot);
+  }
 });

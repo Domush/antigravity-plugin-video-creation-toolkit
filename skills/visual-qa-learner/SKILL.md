@@ -1,6 +1,6 @@
 ---
 name: visual-qa-learner
-description: Pre-render storyboard still/contact-sheet inspection (vct_storyboard), post-render frame and loudness QA (vct_qa), surgical timestamped shot patching, and persistent dated rule learning (vct_learn). Use before every full render, after every render, and whenever processing user feedback.
+description: Pre-render storyboard still/contact-sheet inspection (vct_storyboard), post-render frame and loudness QA (vct_qa), surgical timestamped shot patching, and persistent dated rule learning (vct_brand rule_*). Use before every full render, after every render, and whenever processing user feedback.
 ---
 
 # Visual QA & Self-Learning Loop (`visual-qa-learner`)
@@ -40,6 +40,7 @@ Verify every composition visually before and after rendering, fix timestamped no
 Run `vct_qa` on every smoke-test or final MP4:
 ```json
 {
+  "action": "qa",
   "videoPath": ".vct/series/<seriesId>/videos/<videoId>/renders/main.mp4",
   "sampleCount": 4
 }
@@ -50,7 +51,7 @@ Run `vct_qa` on every smoke-test or final MP4:
 
 ---
 
-## 3. Surgical Patching & Rule Persistence (`vct_learn`)
+## 3. Surgical Patching & Rule Persistence (`vct_brand` `rule_*`)
 
 When the user gives timestamped feedback (for example, `"at 0:23 center the title and lower music"`):
 1. Locate the exact shot in `.vct/series/<seriesId>/videos/<videoId>/storyboard.json` or scene file covering that timestamp.
@@ -58,7 +59,7 @@ When the user gives timestamped feedback (for example, `"at 0:23 center the titl
 3. Persist a concise, dated rule so future shots and sessions honor the preference:
    ```json
    {
-     "action": "add",
+     "action": "rule_add",
      "scope": "project",
      "category": "layout",
      "timestamp": "0:23",
@@ -68,4 +69,4 @@ When the user gives timestamped feedback (for example, `"at 0:23 center the titl
    - Use `scope: "global"` for permanent cross-project preferences, `scope: "project"` for workspace-wide direction, or `scope: "series"` for rules shared across a specific series (`Global → Workspace → Parent Series → Series`).
    - In **Video Creation Studio → Review**, promote notes directly to **Global | Workspace | This Series**.
    - In **Video Creation Studio → Brand → Learned Editing Rules**, copy rules, edit rule text/category/timestamp inline, or remove rules with inline confirmation (keeping `.vct/LEARNED_RULES.md` and series `LEARNED_RULES.md` synchronized).
-   - Review, revise, or remove active rules anytime with `vct_learn(action: "list" | "update" | "remove")` (accepts optional `scope` and `seriesId`; `update` modifies only supplied fields in-place and clears `timestamp` when passed `""` or `null`).
+   - Review, revise, or remove active rules anytime with `vct_brand(action: "rule_list" | "rule_update" | "rule_remove")` (accepts optional `scope` and `seriesId`; `rule_update` modifies only supplied fields in-place and clears `timestamp` when passed `""` or `null`).

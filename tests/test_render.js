@@ -187,7 +187,7 @@ test("vct_render - enforces gates, fallback hints, SQLite ok/error jobs, JianYin
     assert.equal(fs.existsSync(fullRes.jianying.draftContentPath), true);
     assert.equal(fs.existsSync(fullRes.jianying.draftMetaPath), true);
 
-    const status = await sbGateCtx.tools.vct_status({ limit: 10 });
+    const status = await sbGateCtx.tools.vct_system({ action: "job_list", limit: 10 });
     const renderJobs = status.jobs.filter((j) => j.tool === "vct_render");
     assert.equal(renderJobs.length, 2);
     assert.equal(renderJobs[0].engine, "ffmpeg");
@@ -220,11 +220,11 @@ test("vct_render - enforces gates, fallback hints, SQLite ok/error jobs, JianYin
       () => missingRtCtx.tools.vct_render({ engine: "blender", entry: "hardware.blend", previewSeconds: 2 }),
       (err) =>
         err.message.includes('Required runtime missing for engine "blender"') &&
-        err.message.includes("Run vct_doctor and install:") &&
+        err.message.includes('Run vct_system({ action: "doctor" }) and install:') &&
         err.message.includes('Available fallback engine: "hyperframes"')
     );
     assert.equal(missingRtCtx.binaryCalls.length, 0);
-    assert.equal((await missingRtCtx.tools.vct_status({ limit: 5 })).jobs.filter((j) => j.tool === "vct_render").length, 0);
+    assert.equal((await missingRtCtx.tools.vct_system({ action: "job_list", limit: 5 })).jobs.filter((j) => j.tool === "vct_render").length, 0);
   } finally {
     missingRtCtx.cleanup();
   }
@@ -237,7 +237,7 @@ test("vct_render - enforces gates, fallback hints, SQLite ok/error jobs, JianYin
   try {
     await failingExecCtx.tools.vct_brand({ action: "init", bundle: "neutral" });
     await assert.rejects(() => failingExecCtx.tools.vct_render({ engine: "ffmpeg", entry: "clipA.mp4", previewSeconds: 2 }), /ffmpeg exited with code 1/);
-    const errJobs = (await failingExecCtx.tools.vct_status({ limit: 5 })).jobs.filter((j) => j.tool === "vct_render");
+    const errJobs = (await failingExecCtx.tools.vct_system({ action: "job_list", limit: 5 })).jobs.filter((j) => j.tool === "vct_render");
     assert.equal(errJobs.length, 1);
     assert.equal(errJobs[0].status, "error");
     const errMeta = JSON.parse(errJobs[0].metadata_json);
@@ -249,7 +249,7 @@ test("vct_render - enforces gates, fallback hints, SQLite ok/error jobs, JianYin
   }
 });
 
-test("MCP JSON-RPC E2E - dispatches vct_route and vct_render via startMcpServer with deterministic runners", async () => {
+test("MCP JSON-RPC E2E - dispatches vct_storyboard route_recommend and vct_render via startMcpServer with deterministic runners", async () => {
   const ctx = createRenderTestEnv("vct-mcp-phase4-");
   const input = new PassThrough();
   const output = new PassThrough();
@@ -303,12 +303,12 @@ test("MCP JSON-RPC E2E - dispatches vct_route and vct_render via startMcpServer 
 
     const listRes = await callRpc(2, "tools/list", {});
     const toolNames = listRes.result.tools.map((t) => t.name);
-    assert.ok(toolNames.includes("vct_route"));
+    assert.ok(toolNames.includes("vct_storyboard"));
     assert.ok(toolNames.includes("vct_render"));
 
     const routeRes = await callRpc(3, "tools/call", {
-      name: "vct_route",
-      arguments: { action: "recommend", contentType: "3d-physics", aesthetic: "rapier" }
+      name: "vct_storyboard",
+      arguments: { action: "route_recommend", contentType: "3d-physics", aesthetic: "rapier" }
     });
     assert.equal(routeRes.result.isError, false);
     assert.ok(routeRes.result.content[0].text.includes("`hyperframes`"));

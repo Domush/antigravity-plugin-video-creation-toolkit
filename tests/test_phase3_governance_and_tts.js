@@ -59,7 +59,7 @@ function withUnsafeKey(base, key, value) {
   return obj;
 }
 
-// ---- 1. rules-audit.js & vct_learn (audit / dedup) ----
+// ---- 1. rules-audit.js & runRuleAction (audit / dedup) ----
 
 test("auditLearnedRules detects exact duplicates, scope overlaps, and Jaccard near duplicates at boundary", () => {
   const rules = [
@@ -126,28 +126,28 @@ test("planRuleDedup validates, deduplicates repeated IDs, and rejects invalid/un
   assert.throws(() => planRuleDedup("bad", [1]), TypeError);
 });
 
-test("vct_learn audit is non-destructive and dedup requires confirm: true", async (t) => {
+test("runRuleAction audit is non-destructive and dedup requires confirm: true", async (t) => {
   const { workspace, store } = makeWorkspace(t, "vct-p3-learn-");
-  const { vct_learn } = createLearnTools({ store, getCwd: () => workspace, getSessionId: () => "sess-1" });
-  const r1 = await vct_learn({ action: "add", scope: "project", rule: "Keep captions centered." });
-  const r2 = await vct_learn({ action: "add", scope: "project", rule: "keep captions centered" });
-  const r3 = await vct_learn({ action: "add", scope: "project", rule: "Use calm transitions." });
+  const { runRuleAction } = createLearnTools({ store, getCwd: () => workspace, getSessionId: () => "sess-1" });
+  const r1 = await runRuleAction({ action: "add", scope: "project", rule: "Keep captions centered." });
+  const r2 = await runRuleAction({ action: "add", scope: "project", rule: "keep captions centered" });
+  const r3 = await runRuleAction({ action: "add", scope: "project", rule: "Use calm transitions." });
 
-  const audit = await vct_learn({ action: "audit", scope: "project" });
-  assert.equal(audit.action, "audit");
+  const audit = await runRuleAction({ action: "audit", scope: "project" });
+  assert.equal(audit.action, "rule_audit");
   assert.equal(audit.totalRules, 3);
   assert.equal(audit.summary.exactDuplicateCount, 1);
   assert.deepEqual(audit.exactDuplicates[0].ids.slice().sort((a, b) => a - b), [r1.added.id, r2.added.id].sort((a, b) => a - b));
-  assert.equal((await vct_learn({ action: "list", scope: "project" })).rules.length, 3);
+  assert.equal((await runRuleAction({ action: "list", scope: "project" })).rules.length, 3);
 
-  await assert.rejects(() => vct_learn({ action: "dedup", scope: "project", removeIds: [r2.added.id] }), /confirm: true/);
-  await assert.rejects(() => vct_learn({ action: "dedup", scope: "project", removeIds: [r2.added.id], confirm: false }), /confirm: true/);
-  assert.equal((await vct_learn({ action: "list", scope: "project" })).rules.length, 3);
+  await assert.rejects(() => runRuleAction({ action: "dedup", scope: "project", removeIds: [r2.added.id] }), /confirm: true/);
+  await assert.rejects(() => runRuleAction({ action: "dedup", scope: "project", removeIds: [r2.added.id], confirm: false }), /confirm: true/);
+  assert.equal((await runRuleAction({ action: "list", scope: "project" })).rules.length, 3);
 
-  const dedup = await vct_learn({ action: "dedup", scope: "project", removeIds: [r2.added.id], confirm: true });
+  const dedup = await runRuleAction({ action: "dedup", scope: "project", removeIds: [r2.added.id], confirm: true });
   assert.deepEqual(dedup.removedIds, [r2.added.id]);
   assert.equal(dedup.retainedCount, 2);
-  const remainingIds = (await vct_learn({ action: "list", scope: "project" })).rules.map((r) => r.id).sort((a, b) => a - b);
+  const remainingIds = (await runRuleAction({ action: "list", scope: "project" })).rules.map((r) => r.id).sort((a, b) => a - b);
   assert.deepEqual(remainingIds, [r1.added.id, r3.added.id].sort((a, b) => a - b));
 });
 
@@ -336,7 +336,7 @@ test("createVoiceoverTools routes synthesize and status through custom provider"
       return { sampleRate: 24000, durationSec: 0.25, quantization: "none", backend: "cloud" };
     }
   };
-  const { vct_voiceover } = createVoiceoverTools({
+  const { handleVoiceover } = createVoiceoverTools({
     store, getCwd: () => workspace, getSessionId: () => "sess-vo", providerId: "stub_cloud",
     providerRegistry: createTtsProviderRegistry({ initialProviders: [customProvider] }),
     binaryRunner: async (_bin, args) => {
@@ -346,13 +346,13 @@ test("createVoiceoverTools routes synthesize and status through custom provider"
     }
   });
 
-  const status = await vct_voiceover({ action: "status" });
+  const status = await handleVoiceover({ action: "status" });
   assert.equal(status.provider, "stub_cloud");
   assert.deepEqual(status.providers.map((p) => p.id), ["stub_cloud"]);
   assert.deepEqual(status.daemon, { running: true, backend: "cloud" });
-  await assert.rejects(() => vct_voiceover({ action: "status", providerId: "unknown_provider" }), /Unknown TTS provider "unknown_provider"/);
+  await assert.rejects(() => handleVoiceover({ action: "status", providerId: "unknown_provider" }), /Unknown TTS provider "unknown_provider"/);
 
-  const synth = await vct_voiceover({ action: "synthesize", text: "Hello from custom provider." });
+  const synth = await handleVoiceover({ action: "synthesize", text: "Hello from custom provider." });
   assert.equal(synth.action, "synthesize");
   assert.equal(synthCalls.length, 1);
   assert.equal(synthCalls[0].text, "Hello from custom provider.");
@@ -377,14 +377,14 @@ test("vct_brand reset restores workspace profile without deleting learned rules 
   const tools = createBrandTools({ store, getCwd: () => workspace, getSessionId: () => "sess-brand" });
   await tools.vct_brand({ action: "init", bundle: "creator", name: "Custom Workspace Name" });
   store.createVideo(workspace, { seriesId: "default", id: "kept-video", title: "Kept Video" });
-  await tools.vct_learn({ action: "add", scope: "project", rule: "Keep learned rules across reset." });
+  await tools.vct_brand({ action: "rule_add", scope: "project", rule: "Keep learned rules across reset." });
 
   const reset = await tools.vct_brand({ action: "reset", bundle: "shorts-vertical" });
   assert.equal(reset.scope, "workspace");
   assert.equal(reset.bundle, "shorts-vertical");
   assert.equal(reset.profile.format.aspectRatio, "9:16");
   assert.equal(store.getVideo(workspace, "kept-video").title, "Kept Video");
-  const rules = (await tools.vct_learn({ action: "list", scope: "project" })).rules;
+  const rules = (await tools.vct_brand({ action: "rule_list", scope: "project" })).rules;
   assert.equal(rules.length, 1);
   assert.equal(rules[0].rule_text, "Keep learned rules across reset.");
 
@@ -430,7 +430,7 @@ test("B1: validateBrandingSection rejects absolute, drive-relative, UNC, and tra
   assert.equal(ok.logo, "assets/logo.png");
 });
 
-test("B2: computeCacheHash includes engineId and vct_voiceover rejects stale cache on provider switch", async (t) => {
+test("B2: computeCacheHash includes engineId and handleVoiceover rejects stale cache on provider switch", async (t) => {
   const seg = { id: "s1", text: "Same script text", speed: 1, pauseAfterMs: 0 };
   assert.notEqual(computeCacheHash(seg, "default", { engineId: "provider_a" }), computeCacheHash(seg, "default", { engineId: "provider_b" }));
 
@@ -446,7 +446,7 @@ test("B2: computeCacheHash includes engineId and vct_voiceover rejects stale cac
     }
   });
   const registry = createTtsProviderRegistry({ initialProviders: [mkProvider("prov_a", 0.25), mkProvider("prov_b", 0.5)] });
-  const { vct_voiceover } = createVoiceoverTools({
+  const { handleVoiceover } = createVoiceoverTools({
     store, getCwd: () => workspace, getSessionId: () => "sess-b2", providerId: "prov_a", providerRegistry: registry,
     binaryRunner: async (_bin, args) => {
       const outPath = args[args.length - 1];
@@ -454,22 +454,22 @@ test("B2: computeCacheHash includes engineId and vct_voiceover rejects stale cac
       return { stdout: "", stderr: "", exitCode: 0 };
     }
   });
-  await vct_voiceover({ action: "synthesize", text: "Same line.", providerId: "prov_a" });
-  await vct_voiceover({ action: "synthesize", text: "Same line.", providerId: "prov_b" });
+  await handleVoiceover({ action: "synthesize", text: "Same line.", providerId: "prov_a" });
+  await handleVoiceover({ action: "synthesize", text: "Same line.", providerId: "prov_b" });
   assert.deepEqual(calls, ["prov_a", "prov_b"]);
 });
 
-test("B4: vct_learn audit/dedup enforces limit bounds (1..500) and reports truncated: false under cap", async (t) => {
+test("B4: runRuleAction audit/dedup enforces limit bounds (1..500) and reports truncated: false under cap", async (t) => {
   const { workspace, store } = makeWorkspace(t, "vct-p3-b4-");
-  const { vct_learn } = createLearnTools({ store, getCwd: () => workspace, getSessionId: () => "sess-b4" });
+  const { runRuleAction } = createLearnTools({ store, getCwd: () => workspace, getSessionId: () => "sess-b4" });
   const schemaSrc = fs.readFileSync(new URL("../lib/tool-schemas.js", import.meta.url), "utf8");
   assert.match(schemaSrc, /minimum:\s*1,\s*maximum:\s*500/);
-  await vct_learn({ action: "add", scope: "project", rule: "Single unique rule." });
+  await runRuleAction({ action: "add", scope: "project", rule: "Single unique rule." });
   for (const badLimit of [600, 1.5, -10]) {
-    await assert.rejects(() => vct_learn({ action: "audit", scope: "project", limit: badLimit }), TypeError);
-    await assert.rejects(() => vct_learn({ action: "dedup", scope: "project", limit: badLimit }), TypeError);
+    await assert.rejects(() => runRuleAction({ action: "audit", scope: "project", limit: badLimit }), TypeError);
+    await assert.rejects(() => runRuleAction({ action: "dedup", scope: "project", limit: badLimit }), TypeError);
   }
-  const audit = await vct_learn({ action: "audit", scope: "project", limit: 10 });
+  const audit = await runRuleAction({ action: "audit", scope: "project", limit: 10 });
   assert.equal(audit.truncated, false);
 });
 

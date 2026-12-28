@@ -386,7 +386,7 @@ test("vct_publish covers draft_metadata, dryRun/live status transitions, sync_st
 
   const enqueued = await tools.vct_publish({ action: "upload", seriesId, videoId, videoPath, async: true });
   assert.equal(enqueued.status, "running");
-  assert.equal(enqueued.pollTool, "vct_status");
+  assert.equal(enqueued.pollTool, "vct_system");
   assert.notEqual((await waitForJobTerminal(store, enqueued.jobId)).status, "running");
 });
 

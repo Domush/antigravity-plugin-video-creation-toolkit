@@ -9,26 +9,17 @@ import { formatToolResultMarkdown } from "../lib/format.js";
 import { createFakeFfmpegShims, findPython3, MINIMAL_PNG } from "./helpers/fake_ffmpeg.js";
 import { createPipelineTestEnv } from "./helpers/group-b-helpers.js";
 
-test("TOOL_DEFINITIONS exposes all 19 vct_* tools including vct_library, vct_transcribe, vct_beat_sync, vct_route, vct_render, vct_script, vct_voiceover, vct_audio_mix, vct_thumbnail, vct_timeline, and vct_publish", () => {
+test("TOOL_DEFINITIONS exposes all 10 consolidated vct_* tools", () => {
   const EXPECTED_TOOLS = [
-    "vct_doctor",
+    "vct_system",
     "vct_brand",
-    "vct_learn",
-    "vct_probe",
-    "vct_research",
     "vct_library",
-    "vct_transcribe",
-    "vct_beat_sync",
+    "vct_research",
+    "vct_script",
+    "vct_audio",
     "vct_storyboard",
     "vct_qa",
-    "vct_route",
     "vct_render",
-    "vct_status",
-    "vct_script",
-    "vct_voiceover",
-    "vct_audio_mix",
-    "vct_thumbnail",
-    "vct_timeline",
     "vct_publish"
   ];
   const names = TOOL_DEFINITIONS.map((t) => t.name);
@@ -38,11 +29,12 @@ test("TOOL_DEFINITIONS exposes all 19 vct_* tools including vct_library, vct_tra
   }
   const brandActionEnum = TOOL_DEFINITIONS.find((t) => t.name === "vct_brand").inputSchema.properties.action.enum;
   assert.ok(brandActionEnum.includes("clone_style"));
+  assert.ok(brandActionEnum.includes("rule_add"));
   const researchModeEnum = TOOL_DEFINITIONS.find((t) => t.name === "vct_research").inputSchema.properties.mode.enum;
   assert.ok(researchModeEnum.includes("channel"));
 });
 
-test("vct_transcribe and vct_beat_sync - delegate to Python runners, validate inputs, and record jobs", async () => {
+test("vct_audio transcribe and beat_sync - delegate to Python runners, validate inputs, and record jobs", async () => {
   const pyCalls = [];
   const ctx = createPipelineTestEnv("vct-pipe-py-", {
     pythonRunner: async (scriptPath, args) => {
@@ -93,7 +85,8 @@ test("vct_transcribe and vct_beat_sync - delegate to Python runners, validate in
   try {
     await ctx.tools.vct_brand({ action: "init", bundle: "tech-promo" }); // youtube-16x9 uses fps: 30
 
-    const tr = await ctx.tools.vct_transcribe({
+    const tr = await ctx.tools.vct_audio({
+      action: "transcribe",
       inputPath: "talking-head.mp4",
       language: "hi",
       minSilenceMs: 500,
@@ -105,26 +98,26 @@ test("vct_transcribe and vct_beat_sync - delegate to Python runners, validate in
     assert.ok(pyCalls[0].args.includes("--language"));
     assert.ok(pyCalls[0].args.includes("hi"));
 
-    const bs = await ctx.tools.vct_beat_sync({ audioPath: "track.wav", sensitivity: 0.7 });
+    const bs = await ctx.tools.vct_audio({ action: "beat_sync", audioPath: "track.wav", sensitivity: 0.7 });
     assert.equal(bs.bpm, 124.5);
     assert.equal(bs.fps, 30);
     assert.equal(pyCalls[1].script, "beat_sync.py");
     assert.ok(pyCalls[1].args.includes("30"));
 
-    const trMd = formatToolResultMarkdown("vct_transcribe", tr);
-    assert.ok(trMd.includes("## vct_transcribe"));
+    const trMd = formatToolResultMarkdown("vct_audio", tr);
+    assert.ok(trMd.includes("## vct_audio (Transcribe)"));
     assert.ok(trMd.includes("faster-whisper (base)"));
     assert.ok(trMd.includes("So today"));
 
-    const bsMd = formatToolResultMarkdown("vct_beat_sync", bs);
-    assert.ok(bsMd.includes("## vct_beat_sync"));
+    const bsMd = formatToolResultMarkdown("vct_audio", bs);
+    assert.ok(bsMd.includes("## vct_audio (Beat Sync)"));
     assert.ok(bsMd.includes("124.5 BPM"));
 
     const jobs = ctx.store.listJobs({ worktree: ctx.worktree });
     assert.equal(jobs.length, 3);
     const brandJob = jobs.find((j) => j.tool === "vct_brand");
-    const transcribeJob = jobs.find((j) => j.tool === "vct_transcribe");
-    const beatJob = jobs.find((j) => j.tool === "vct_beat_sync");
+    const transcribeJob = jobs.find((j) => j.tool === "vct_audio" && j.engine === "faster-whisper");
+    const beatJob = jobs.find((j) => j.tool === "vct_audio" && j.engine === "librosa");
     assert.ok(brandJob);
     assert.equal(brandJob.session_id, "pipeline-test-session");
     assert.equal(brandJob.engine, null);
@@ -139,6 +132,7 @@ test("vct_transcribe and vct_beat_sync - delegate to Python runners, validate in
     assert.equal(transcribeJob.input_path, ctx.mediaFile);
     assert.equal(transcribeJob.output_path, path.join(ctx.worktree, ".vct", "transcripts", "talking-head", "cuts.json"));
     assert.deepEqual(JSON.parse(transcribeJob.metadata_json), {
+      action: "transcribe",
       language: "hi",
       wordCount: 84,
       cutCount: 3
@@ -150,16 +144,17 @@ test("vct_transcribe and vct_beat_sync - delegate to Python runners, validate in
     assert.equal(beatJob.input_path, ctx.audioFile);
     assert.equal(beatJob.output_path, path.join(ctx.worktree, ".vct", "beat_sync", "track_beat_sync.json"));
     assert.deepEqual(JSON.parse(beatJob.metadata_json), {
+      action: "beat_sync",
       bpm: 124.5,
       beatCount: 62,
       onsetCount: 95,
       fps: 30
     });
 
-    await assert.rejects(() => ctx.tools.vct_transcribe({ inputPath: "missing.mp4" }), /Input media file not found/);
-    await assert.rejects(() => ctx.tools.vct_transcribe({ inputPath: "talking-head.mp4", minSilenceMs: -5 }), TypeError);
-    await assert.rejects(() => ctx.tools.vct_beat_sync({ audioPath: "missing.wav" }), /Audio file not found/);
-    await assert.rejects(() => ctx.tools.vct_beat_sync({ audioPath: "track.wav", sensitivity: 2 }), TypeError);
+    await assert.rejects(() => ctx.tools.vct_audio({ action: "transcribe", inputPath: "missing.mp4" }), /Input media file not found/);
+    await assert.rejects(() => ctx.tools.vct_audio({ action: "transcribe", inputPath: "talking-head.mp4", minSilenceMs: -5 }), TypeError);
+    await assert.rejects(() => ctx.tools.vct_audio({ action: "beat_sync", audioPath: "missing.wav" }), /Audio file not found/);
+    await assert.rejects(() => ctx.tools.vct_audio({ action: "beat_sync", audioPath: "track.wav", sensitivity: 2 }), TypeError);
   } finally {
     ctx.cleanup();
   }

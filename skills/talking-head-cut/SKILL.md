@@ -1,6 +1,6 @@
 ---
 name: talking-head-cut
-description: Multilingual local Whisper speech transcription, automated silence and repeated-take removal, subtitle generation, subject cut-out overlays, and rough-cut assembly via vct_probe, vct_transcribe, and vct_render. Use when editing talking-head videos, podcasts, tutorials, or voiceovers.
+description: Multilingual local Whisper speech transcription, automated silence and repeated-take removal, subtitle generation, subject cut-out overlays, and rough-cut assembly via vct_qa (probe), vct_audio (transcribe), and vct_render. Use when editing talking-head videos, podcasts, tutorials, or voiceovers.
 ---
 
 # Talking-Head Rough Cut (`talking-head-cut`)
@@ -10,12 +10,13 @@ Convert raw talking-head or voiceover recordings into clean, retake-free rough c
 ## Step-by-Step Workflow
 
 1. **Inspect Source Footage & Brand Rules:**
-   - Call `vct_probe(filePath)` to verify duration, resolution, FPS, video codec, and audio channels.
+   - Call `vct_qa(action: "probe", filePath)` to verify duration, resolution, FPS, video codec, and audio channels.
    - Call `vct_brand(action: "get")` to load caption placement, font, color, language, pacing (`cutOnSilenceMs`, `maxShotSeconds`, `zoomOnEmphasis`), and `targetDialogueDb`.
 
-2. **Transcribe & Detect Cuts (`vct_transcribe`):**
+2. **Transcribe & Detect Cuts (`vct_audio`):**
    ```json
    {
+     "action": "transcribe",
      "inputPath": "footage/raw-take.mp4",
      "language": "",
      "model": "base",
@@ -34,10 +35,10 @@ Convert raw talking-head or voiceover recordings into clean, retake-free rough c
 
 3. **Review Cut Decisions Before Rendering:**
    - Read only the relevant slices of `cuts.json` to confirm no intentional dramatic pauses or key phrases were marked for removal.
-   - Adjust `minSilenceMs` or `detectRetakes` to match the user's pacing preference, and record recurring preferences via `vct_learn(action: "add", scope: "series" | "project" | "global", category: "pacing")`.
+   - Adjust `minSilenceMs` or `detectRetakes` to match the user's pacing preference, and record recurring preferences via `vct_brand(action: "rule_add", scope: "series" | "project" | "global", category: "pacing")`.
 
 4. **Subject Cut-Out Overlays & Typography (Optional):**
-   - For talking-head callouts (text or charts layered behind the speaker), route through `vct_route` with `talking-head-callout` / `word-screen` shot presets and composite speaker foreground mattes or HyperFrames/FFmpeg overlays.
+   - For talking-head callouts (text or charts layered behind the speaker), route through `vct_storyboard(action: "route_recommend")` with `talking-head-callout` / `word-screen` shot presets and composite speaker foreground mattes or HyperFrames/FFmpeg overlays.
 
 5. **Render Following Core Gates:**
    - Follow [rules/AGENTS.md](../../rules/AGENTS.md) for asset consent, `vct_storyboard` inspection, `previewSeconds` smoke tests, and `async: true` polling.

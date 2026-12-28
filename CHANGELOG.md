@@ -2,6 +2,19 @@
 
 All notable changes to `antigravity-plugin-video-creation-toolkit` will be documented in this file.
 
+## [4.0.0] - 2026-12-27
+
+### Breaking Changes
+- **Consolidated MCP Tool Surface (19 → 10):** Streamlined the toolkit from 19 individual MCP tools down to 10 domain-aligned tools with **no legacy alias tools**, reducing per-turn schema overhead while keeping all SDK capabilities and production workflows intact:
+  - **System & Jobs:** Diagnostics and background job tracking merged into a single system tool (`doctor`, `job_get`, `job_list`, `job_logs`, `job_cancel`).
+  - **Brand & Learned Rules:** Editing rule management (`rule_add`, `rule_list`, `rule_update`, `rule_remove`, `rule_audit`, `rule_dedup`) merged into the brand tool.
+  - **Script & Timeline:** Timeline resolution, word alignment, and caption chunking (`timeline_resolve`, `align_words`, `caption_chunks`) merged into the script tool.
+  - **Unified Audio Hub:** Voiceover synthesis, voice library management, speech transcription, beat sync, audio mastering, and procedural SFX generation merged into a single audio tool.
+  - **Storyboard, Routing & Thumbnails:** Engine routing, preset browsing, HyperFrames registry search/install, and thumbnail frame scoring merged into the storyboard tool.
+  - **QA & Media Inspection:** Media probing and preflight checks (`probe`, `qa`, `preflight`) merged into the QA tool.
+  - **Unchanged Dedicated Tools:** Library, research, rendering, and YouTube publishing remain dedicated tools.
+- **Background-Capable Tools (7):** Brand style cloning, research downloads, audio operations, storyboard/registry/thumbnail tasks, media QA, rendering, and publishing all support detached background execution polled through the unified system tool.
+
 ## [3.4.0] - 2026-12-27
 
 ### Added

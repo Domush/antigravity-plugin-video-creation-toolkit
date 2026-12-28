@@ -34,5 +34,5 @@
     "beatSyncJson",
     "audioTrack"
   ],
-  "notes": "Run vct_beat_sync first so clip cuts land on beatFrames. Prefer clean hard cuts over white flash frames."
+  "notes": "Run vct_audio({ action: \"beat_sync\" }) first so clip cuts land on beatFrames. Prefer clean hard cuts over white flash frames."
 }

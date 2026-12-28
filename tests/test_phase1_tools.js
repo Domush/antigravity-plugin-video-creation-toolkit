@@ -113,7 +113,7 @@ async function waitForJobTerminal(store, jobId, timeoutMs = 6000) {
   throw new Error(`Timed out waiting for async job #${jobId}`);
 }
 
-test("vct_audio_mix generate_sfx creates WAV pack for defaults and subsets and rejects invalid inputs", async () => {
+test("handleAudioMix generate_sfx creates WAV pack for defaults and subsets and rejects invalid inputs", async () => {
   await withTempWorkspace("vct-p1-sfx-", async ({ workspace, store }) => {
     const extras = createExtraTools({
       store,
@@ -122,7 +122,7 @@ test("vct_audio_mix generate_sfx creates WAV pack for defaults and subsets and r
       binaryRunner: async () => ({ stdout: "", stderr: "" })
     });
 
-    const full = await extras.vct_audio_mix({ action: "generate_sfx", outDir: "assets/sfx_all" });
+    const full = await extras.handleAudioMix({ action: "generate_sfx", outDir: "assets/sfx_all" });
     assert.equal(full.action, "generate_sfx");
     assert.equal(full.files.length, TACTILE_SFX_NAMES.length);
     for (const f of full.files) {
@@ -132,7 +132,7 @@ test("vct_audio_mix generate_sfx creates WAV pack for defaults and subsets and r
       assert.equal(hdr, "RIFF");
     }
 
-    const subset = await extras.vct_audio_mix({
+    const subset = await extras.handleAudioMix({
       action: "generate_sfx",
       outDir: "assets/sfx_sub",
       names: ["ui_snap_in", "node_ping"]
@@ -140,30 +140,30 @@ test("vct_audio_mix generate_sfx creates WAV pack for defaults and subsets and r
     assert.equal(subset.files.length, 2);
     assert.deepEqual(subset.files.map((f) => f.name), ["ui_snap_in", "node_ping"]);
 
-    await assert.rejects(() => extras.vct_audio_mix({ action: "bad_op" }), /Unsupported vct_audio_mix action/);
-    await assert.rejects(() => extras.vct_audio_mix({ action: "generate_sfx", names: [] }), TypeError);
-    await assert.rejects(() => extras.vct_audio_mix({ action: "generate_sfx", names: [""] }), TypeError);
-    await assert.rejects(() => extras.vct_audio_mix({ action: "generate_sfx", names: "ui_snap_in" }), TypeError);
-    await assert.rejects(() => extras.vct_audio_mix({ action: "generate_sfx", async: "yes" }), TypeError);
+    await assert.rejects(() => extras.handleAudioMix({ action: "bad_op" }), /Unsupported vct_audio mix action/);
+    await assert.rejects(() => extras.handleAudioMix({ action: "generate_sfx", names: [] }), TypeError);
+    await assert.rejects(() => extras.handleAudioMix({ action: "generate_sfx", names: [""] }), TypeError);
+    await assert.rejects(() => extras.handleAudioMix({ action: "generate_sfx", names: "ui_snap_in" }), TypeError);
+    await assert.rejects(() => extras.handleAudioMix({ action: "generate_sfx", async: "yes" }), TypeError);
     assert.throws(() => generateTactileSfxPack("", ["ui_snap_in"]), TypeError);
     assert.throws(() => generateTactileSfxPack(path.join(workspace, "bad"), ["nonexistent_cue"]), /Unknown tactile SFX cue/);
 
-    const queued = await extras.vct_audio_mix({
+    const queued = await extras.handleAudioMix({
       action: "generate_sfx",
       outDir: "assets/sfx_async",
       names: ["node_ping"],
       async: true
     });
     assert.equal(queued.async, true);
-    assert.equal(queued.pollTool, "vct_status");
+    assert.equal(queued.pollTool, "vct_system");
     assert.equal(queued.status, "running");
     assert.equal(Number.isInteger(queued.jobId), true);
-    assert.equal(store.getJob(queued.jobId)?.tool, "vct_audio_mix");
+    assert.equal(store.getJob(queued.jobId)?.tool, "vct_audio");
     await waitForJobTerminal(store, queued.jobId);
   });
 });
 
-test("vct_audio_mix master validates args, invokes binaryRunner, and supports async enqueue", async () => {
+test("handleAudioMix master validates args, invokes binaryRunner, and supports async enqueue", async () => {
   await withTempWorkspace("vct-p1-master-", async ({ workspace, store }) => {
     const voicePath = writeMinimalWav(path.join(workspace, "voice.wav"), 0.5);
     const called = [];
@@ -191,14 +191,14 @@ test("vct_audio_mix master validates args, invokes binaryRunner, and supports as
       }
     });
 
-    await assert.rejects(() => extras.vct_audio_mix({ action: "master" }), TypeError);
-    await assert.rejects(() => extras.vct_audio_mix({ action: "master", voicePath: "   " }), TypeError);
+    await assert.rejects(() => extras.handleAudioMix({ action: "master" }), TypeError);
+    await assert.rejects(() => extras.handleAudioMix({ action: "master", voicePath: "   " }), TypeError);
     await assert.rejects(
-      () => extras.vct_audio_mix({ action: "master", voicePath, sfxCues: "bad" }),
+      () => extras.handleAudioMix({ action: "master", voicePath, sfxCues: "bad" }),
       TypeError
     );
 
-    const mixed = await extras.vct_audio_mix({
+    const mixed = await extras.handleAudioMix({
       action: "master",
       voicePath,
       outputPath: "out/master.wav",
@@ -210,21 +210,21 @@ test("vct_audio_mix master validates args, invokes binaryRunner, and supports as
     assert.equal(mixed.sfxCount, 0);
     assert.ok(called.length >= 2, "Expected two-pass loudnorm invocations");
 
-    const queued = await extras.vct_audio_mix({
+    const queued = await extras.handleAudioMix({
       action: "master",
       voicePath,
       outputPath: "out/master_async.wav",
       async: true
     });
     assert.equal(queued.async, true);
-    assert.equal(queued.pollTool, "vct_status");
+    assert.equal(queued.pollTool, "vct_system");
     assert.equal(Number.isInteger(queued.jobId), true);
-    assert.equal(store.getJob(queued.jobId)?.tool, "vct_audio_mix");
+    assert.equal(store.getJob(queued.jobId)?.tool, "vct_audio");
     await waitForJobTerminal(store, queued.jobId);
   });
 });
 
-test("vct_thumbnail validates inputs and supports async enqueue", async () => {
+test("handleThumbnail validates inputs and supports async enqueue", async () => {
   await withTempWorkspace("vct-p1-thumb-", async ({ workspace, store }) => {
     const videoPath = path.join(workspace, "clip.mp4");
     fs.writeFileSync(videoPath, Buffer.alloc(64));
@@ -235,29 +235,29 @@ test("vct_thumbnail validates inputs and supports async enqueue", async () => {
       binaryRunner: async () => ({ stdout: "", stderr: "" })
     });
 
-    await assert.rejects(() => extras.vct_thumbnail({ action: "crop", videoPath }), /Unsupported vct_thumbnail action/);
-    await assert.rejects(() => extras.vct_thumbnail({ action: "score" }), TypeError);
-    await assert.rejects(() => extras.vct_thumbnail({ action: "score", videoPath, sampleCount: 2 }), TypeError);
-    await assert.rejects(() => extras.vct_thumbnail({ action: "score", videoPath, sampleCount: 21 }), TypeError);
-    await assert.rejects(() => extras.vct_thumbnail({ action: "score", videoPath, sampleCount: 4.5 }), TypeError);
-    await assert.rejects(() => extras.vct_thumbnail({ action: "score", videoPath, async: 1 }), TypeError);
+    await assert.rejects(() => extras.handleThumbnail({ action: "crop", videoPath }), /Unsupported vct_storyboard thumbnail action/);
+    await assert.rejects(() => extras.handleThumbnail({ action: "score" }), TypeError);
+    await assert.rejects(() => extras.handleThumbnail({ action: "score", videoPath, sampleCount: 2 }), TypeError);
+    await assert.rejects(() => extras.handleThumbnail({ action: "score", videoPath, sampleCount: 21 }), TypeError);
+    await assert.rejects(() => extras.handleThumbnail({ action: "score", videoPath, sampleCount: 4.5 }), TypeError);
+    await assert.rejects(() => extras.handleThumbnail({ action: "score", videoPath, async: 1 }), TypeError);
 
-    const queued = await extras.vct_thumbnail({
+    const queued = await extras.handleThumbnail({
       action: "score",
       videoPath,
       sampleCount: 4,
       async: true
     });
     assert.equal(queued.async, true);
-    assert.equal(queued.pollTool, "vct_status");
+    assert.equal(queued.pollTool, "vct_system");
     assert.equal(queued.status, "running");
     assert.equal(Number.isInteger(queued.jobId), true);
-    assert.equal(store.getJob(queued.jobId)?.tool, "vct_thumbnail");
+    assert.equal(store.getJob(queued.jobId)?.tool, "vct_storyboard");
     await waitForJobTerminal(store, queued.jobId);
   });
 });
 
-test("vct_timeline handles resolve, align_words, caption_chunks, boundaries, and errors", async () => {
+test("handleTimeline handles resolve, align_words, caption_chunks, boundaries, and errors", async () => {
   await withTempWorkspace("vct-p1-timeline-", async ({ workspace, store }) => {
     const extras = createExtraTools({
       store,
@@ -266,7 +266,7 @@ test("vct_timeline handles resolve, align_words, caption_chunks, boundaries, and
       binaryRunner: async () => ({ stdout: "", stderr: "" })
     });
 
-    const resolved = await extras.vct_timeline({
+    const resolved = await extras.handleTimeline({
       action: "resolve",
       storyboard: { shots: [{ id: "s1", title: "Hook", durationSec: 2.5, kind: "title" }] },
       fps: 30
@@ -282,7 +282,7 @@ test("vct_timeline handles resolve, align_words, caption_chunks, boundaries, and
     assert.equal(resolved.shots[0].endFrame, 83);
     assert.equal(resolved.totalFrames, 83);
 
-    const aligned = await extras.vct_timeline({
+    const aligned = await extras.handleTimeline({
       action: "align_words",
       displayText: "Hello bright world",
       segmentWords: [
@@ -297,11 +297,11 @@ test("vct_timeline handles resolve, align_words, caption_chunks, boundaries, and
     assert.equal(aligned.wordCount, 3);
     assert.deepEqual(aligned.words.map((w) => w.word), ["Hello", "bright", "world"]);
 
-    const emptyChunks = await extras.vct_timeline({ action: "caption_chunks", words: [] });
+    const emptyChunks = await extras.handleTimeline({ action: "caption_chunks", words: [] });
     assert.equal(emptyChunks.chunkCount, 0);
     assert.deepEqual(emptyChunks.chunks, []);
 
-    const chunks = await extras.vct_timeline({
+    const chunks = await extras.handleTimeline({
       action: "caption_chunks",
       words: [
         { word: "Alpha", start: 0, end: 0.3 },
@@ -315,12 +315,12 @@ test("vct_timeline handles resolve, align_words, caption_chunks, boundaries, and
     assert.equal(chunks.chunkCount, 2);
     assert.equal(chunks.chunks[0].words.length, 2);
 
-    await assert.rejects(() => extras.vct_timeline({ action: "bogus" }), /Unsupported vct_timeline action/);
-    await assert.rejects(() => extras.vct_timeline({ action: "align_words", displayText: 123, segStartSec: 0, segEndSec: 1 }), TypeError);
-    await assert.rejects(() => extras.vct_timeline({ action: "align_words", displayText: "hi", segmentWords: "bad", segStartSec: 0, segEndSec: 1 }), TypeError);
-    await assert.rejects(() => extras.vct_timeline({ action: "align_words", displayText: "hi", segStartSec: -1, segEndSec: 1 }), TypeError);
-    await assert.rejects(() => extras.vct_timeline({ action: "align_words", displayText: "hi", segStartSec: 2, segEndSec: 1 }), TypeError);
-    await assert.rejects(() => extras.vct_timeline({ action: "caption_chunks", words: "not-array" }), TypeError);
+    await assert.rejects(() => extras.handleTimeline({ action: "bogus" }), /Unsupported vct_script timeline action/);
+    await assert.rejects(() => extras.handleTimeline({ action: "align_words", displayText: 123, segStartSec: 0, segEndSec: 1 }), TypeError);
+    await assert.rejects(() => extras.handleTimeline({ action: "align_words", displayText: "hi", segmentWords: "bad", segStartSec: 0, segEndSec: 1 }), TypeError);
+    await assert.rejects(() => extras.handleTimeline({ action: "align_words", displayText: "hi", segStartSec: -1, segEndSec: 1 }), TypeError);
+    await assert.rejects(() => extras.handleTimeline({ action: "align_words", displayText: "hi", segStartSec: 2, segEndSec: 1 }), TypeError);
+    await assert.rejects(() => extras.handleTimeline({ action: "caption_chunks", words: "not-array" }), TypeError);
   });
 });
 

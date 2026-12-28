@@ -137,7 +137,8 @@ test("research validation & XML entity decoding - lang TypeError, wpm TypeError,
 });
 
 test("formatToolResultMarkdown & formatDuration - renders config warnings and rounds 59.99s to 1:00.0", () => {
-  const doctorMd = formatToolResultMarkdown("vct_doctor", {
+  const doctorMd = formatToolResultMarkdown("vct_system", {
+    action: "doctor",
     platform: "win32",
     arch: "x64",
     runtimes: {
@@ -185,7 +186,8 @@ test("formatToolResultMarkdown & formatDuration - renders config warnings and ro
   assert.ok(statusMd.includes("### Config Warnings"));
   assert.ok(statusMd.includes('Invalid config file "/tmp/.agents/vct.json"'));
 
-  const statusConfiguredMd = formatToolResultMarkdown("vct_status", {
+  const statusConfiguredMd = formatToolResultMarkdown("vct_system", {
+    action: "job_list",
     stats: {
       worktree: "/tmp/ws",
       hasProfile: true,
@@ -203,23 +205,23 @@ test("formatToolResultMarkdown & formatDuration - renders config warnings and ro
   assert.ok(statusConfiguredMd.includes("**Total Jobs:** 0"));
 
   const getStatusMd = formatStatus({
-    action: "get",
+    action: "job_get",
     job: { id: 7, tool: "vct_render", engine: "hyperframes", status: "running", stage: "encode", progress_pct: 55, pid: 1234, duration_ms: 900 },
     logLines: ["frame 10", "frame 20"]
   });
-  assert.ok(getStatusMd.includes("## vct_status (Job #7)"));
+  assert.ok(getStatusMd.includes("## vct_system (Job #7)"));
   assert.ok(getStatusMd.includes("encode (55%)"));
   assert.ok(getStatusMd.includes("frame 20"));
 
   const logsStatusMd = formatStatus({
-    action: "logs", jobId: 7, status: "running", stage: "encode", pid: 1234, logPath: ".vct/logs/7.log", logLines: ["ok line"]
+    action: "job_logs", jobId: 7, status: "running", stage: "encode", pid: 1234, logPath: ".vct/logs/7.log", logLines: ["ok line"]
   });
-  assert.ok(logsStatusMd.includes("## vct_status (Logs — Job #7)"));
+  assert.ok(logsStatusMd.includes("## vct_system (Logs — Job #7)"));
   assert.ok(logsStatusMd.includes("ok line"));
 
-  const cancelSkipMd = formatStatus({ action: "cancel", jobId: 7, cancelled: false, job: { status: "ok" } });
+  const cancelSkipMd = formatStatus({ action: "job_cancel", jobId: 7, cancelled: false, job: { status: "ok" } });
   assert.ok(cancelSkipMd.includes("Cancel Skipped"));
-  const cancelOkMd = formatStatus({ action: "cancel", jobId: 8, cancelled: true, terminatedPid: 555, job: { status: "cancelled" } });
+  const cancelOkMd = formatStatus({ action: "job_cancel", jobId: 8, cancelled: true, terminatedPid: 555, job: { status: "cancelled" } });
   assert.ok(cancelOkMd.includes("**Terminated PID:** 555"));
 
   assert.equal(formatDuration(59.99), "1:00.0");
@@ -275,7 +277,8 @@ test("formatBrand & axisTakeaways - formats v2 5-axis profile, axes_list, and pr
   assert.ok(unconfiguredMd.includes("**Configured:** No"));
   assert.ok(unconfiguredMd.includes("`neutral`, `shorts-vertical`"));
 
-  const probeMd = formatToolResultMarkdown("vct_probe", {
+  const probeMd = formatToolResultMarkdown("vct_qa", {
+    action: "probe",
     filePath: "/tmp/sample.mp4",
     sizeBytes: 1024,
     durationSeconds: 12.5,

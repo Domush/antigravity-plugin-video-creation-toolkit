@@ -119,7 +119,7 @@ test("runDoctor & summarizeDoctorReport - probes Higgs Audio v3 (audio.cpp), GGU
     assert.equal(unprovisioned.runtimes.tts.binariesFound, false);
     assert.equal(unprovisioned.runtimes.tts.modelsFound, false);
     assert.equal(unprovisioned.capabilities.voiceover, false);
-    assert.ok(unprovisioned.recommendations.some((r) => r.includes("Higgs Audio v3") && r.includes("vct_voiceover")));
+    assert.ok(unprovisioned.recommendations.some((r) => r.includes("Higgs Audio v3") && r.includes("vct_audio")));
     const unprovSummary = summarizeDoctorReport(unprovisioned);
     assert.equal(unprovSummary.flags.tts, false);
     assert.equal(unprovSummary.flags.higgs_audio, false);
@@ -423,7 +423,7 @@ test("collectScriptAndVoiceoverSection - matches strictly by segId without index
 test("Phase 5 skills, rules, README.md, and CHANGELOG.md contracts", () => {
   const agents = fs.readFileSync(path.join(REPO_ROOT, "rules", "AGENTS.md"), "utf8");
   assert.ok(agents.includes("Script -> Voiceover -> Storyboard -> Smoke Test -> Render"));
-  assert.ok(agents.includes("vct_script") && agents.includes("vct_voiceover"));
+  assert.ok(agents.includes("vct_script") && agents.includes("vct_audio"));
 
   const griller = fs.readFileSync(path.join(REPO_ROOT, "skills", "brand-griller", "SKILL.md"), "utf8");
   for (const required of [

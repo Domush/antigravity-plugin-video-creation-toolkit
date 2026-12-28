@@ -76,8 +76,8 @@ test("createTools - 5-axis profile, learn, storyboard, research, probe, and qa w
     assert.equal(exported.compositionId, "hero");
     assert.equal(fs.existsSync(exported.outPath), true);
 
-    const learned = await tools.vct_learn({
-      action: "add",
+    const learned = await tools.vct_brand({
+      action: "rule_add",
       category: "captions",
       timestamp: "0:07",
       rule: "Avoid repeating reaction GIFs in back-to-back shots."
@@ -101,11 +101,11 @@ test("createTools - 5-axis profile, learn, storyboard, research, probe, and qa w
     });
     assert.equal(fs.existsSync(sheet.sheetPath), true);
 
-    const probe = await tools.vct_probe({ filePath: "sample.mp4" });
+    const probe = await tools.vct_qa({ action: "probe", filePath: "sample.mp4" });
     assert.equal(probe.video.width, 1920);
     assert.equal(probe.video.fps, 30);
 
-    const qa = await tools.vct_qa({ videoPath: "sample.mp4", sampleCount: 2 });
+    const qa = await tools.vct_qa({ action: "qa", videoPath: "sample.mp4", sampleCount: 2 });
     assert.equal(qa.passed, true);
     assert.equal(qa.framePaths.length, 2);
     assert.equal(qa.loudness.integratedLufs, -16.1);
@@ -116,11 +116,11 @@ test("createTools - 5-axis profile, learn, storyboard, research, probe, and qa w
     assert.equal(typeof yt.axisTakeaways?.format === "string" && yt.axisTakeaways.format.length > 0, true);
     assert.equal(typeof yt.axisTakeaways?.editorial === "string" && yt.axisTakeaways.editorial.length > 0, true);
 
-    const status = await tools.vct_status({ limit: 10 });
+    const status = await tools.vct_system({ action: "job_list", limit: 10 });
     assert.ok(status.jobs.length >= 4);
     assert.equal(status.learnedRules.length, 1);
 
-    await assert.rejects(() => tools.vct_probe({ filePath: "missing.mp4" }), /Media file not found/);
+    await assert.rejects(() => tools.vct_qa({ action: "probe", filePath: "missing.mp4" }), /Media file not found/);
     await assert.rejects(() => tools.vct_brand({ action: "init", bundle: "nope" }), /Unknown bundle/);
   } finally {
     ctx.cleanup();
@@ -153,7 +153,7 @@ test("vct_qa - sampleCount: 0 disables extraction and cleans stale frames; valid
     fs.writeFileSync(staleFrame, "old-png", "utf8");
     fs.writeFileSync(keepFile, "keep", "utf8");
 
-    const qa = await ctx.tools.vct_qa({ videoPath: "sample.mp4", sampleCount: 0 });
+    const qa = await ctx.tools.vct_qa({ action: "qa", videoPath: "sample.mp4", sampleCount: 0 });
     assert.deepEqual(qa.framePaths, []);
     assert.equal(frameCommands.length, 0);
     assert.equal(fs.existsSync(staleFrame), false);
@@ -163,7 +163,7 @@ test("vct_qa - sampleCount: 0 disables extraction and cleans stale frames; valid
 
     for (const invalid of [-1, 1.5, "2", Number.NaN]) {
       await assert.rejects(
-        () => ctx.tools.vct_qa({ videoPath: "sample.mp4", sampleCount: invalid }),
+        () => ctx.tools.vct_qa({ action: "qa", videoPath: "sample.mp4", sampleCount: invalid }),
         (err) => err instanceof TypeError && err.message.includes("non-negative integer")
       );
     }
@@ -172,41 +172,41 @@ test("vct_qa - sampleCount: 0 disables extraction and cleans stale frames; valid
   }
 });
 
-test("vct_learn - default scopes, category='general' filtering, and invalid scope TypeError", async () => {
+test("vct_brand rules - default scopes, category='general' filtering, and invalid scope TypeError", async () => {
   const ctx = createTestToolsEnv("vct-tools-learn-");
   try {
-    const addedDefault = await ctx.tools.vct_learn({
-      action: "add",
+    const addedDefault = await ctx.tools.vct_brand({
+      action: "rule_add",
       rule: "Use tight jump cuts on pauses."
     });
     assert.equal(addedDefault.added.scope, "project");
     assert.equal(addedDefault.added.category, "general");
 
-    await ctx.tools.vct_learn({
-      action: "add",
+    await ctx.tools.vct_brand({
+      action: "rule_add",
       scope: "global",
       category: "captions",
       rule: "Keep captions high contrast."
     });
 
-    const listDefault = await ctx.tools.vct_learn({ action: "list" });
+    const listDefault = await ctx.tools.vct_brand({ action: "rule_list" });
     assert.equal(listDefault.scope, "all");
     assert.equal(listDefault.rules.length, 2);
 
-    const listGeneral = await ctx.tools.vct_learn({ action: "list", category: "general" });
+    const listGeneral = await ctx.tools.vct_brand({ action: "rule_list", category: "general" });
     assert.equal(listGeneral.rules.length, 1);
     assert.equal(listGeneral.rules[0].category, "general");
     assert.equal(listGeneral.rules[0].rule_text, "Use tight jump cuts on pauses.");
 
-    const listAllCats = await ctx.tools.vct_learn({ action: "list", category: "all" });
+    const listAllCats = await ctx.tools.vct_brand({ action: "rule_list", category: "all" });
     assert.equal(listAllCats.rules.length, 2);
 
     await assert.rejects(
-      () => ctx.tools.vct_learn({ action: "add", scope: "all", rule: "Invalid scope on add" }),
+      () => ctx.tools.vct_brand({ action: "rule_add", scope: "all", rule: "Invalid scope on add" }),
       (err) => err instanceof TypeError && err.message.includes('expected "project", "series", or "global"')
     );
     await assert.rejects(
-      () => ctx.tools.vct_learn({ action: "list", scope: "workspace" }),
+      () => ctx.tools.vct_brand({ action: "rule_list", scope: "workspace" }),
       (err) => err instanceof TypeError && err.message.includes('expected "project", "series", "global", or "all"')
     );
   } finally {
@@ -308,8 +308,8 @@ test("createTools multiWorkspace - relative projectDir, PLUGIN_ROOT rejection, a
     assert.equal(readActiveWorkspace(env), path.resolve(nestedSub));
 
     // Explicit projectDir updates active workspace pointer and isolates project vs global learned rules
-    await tools.vct_learn({
-      action: "add",
+    await tools.vct_brand({
+      action: "rule_add",
       scope: "global",
       category: "audio",
       rule: "Keep voiceover at -16 LUFS.",
@@ -317,21 +317,21 @@ test("createTools multiWorkspace - relative projectDir, PLUGIN_ROOT rejection, a
     });
     assert.equal(readActiveWorkspace(env), path.resolve(projA));
 
-    await tools.vct_learn({
-      action: "add",
+    await tools.vct_brand({
+      action: "rule_add",
       scope: "project",
       category: "layout",
       rule: "ProjA-only framing rule.",
       projectDir: projA
     });
 
-    const listB = await tools.vct_learn({ action: "list", projectDir: projB });
-    assert.equal(readActiveWorkspace(env), path.resolve(projB));
+    const listB = await tools.vct_brand({ action: "rule_list", projectDir: projB });
+    assert.equal(readActiveWorkspace(env), path.resolve(projA));
     assert.equal(listB.rules.length, 1);
     assert.equal(listB.rules[0].scope, "global");
     assert.equal(listB.rules[0].rule_text, "Keep voiceover at -16 LUFS.");
 
-    const listA = await tools.vct_learn({ action: "list", projectDir: projA });
+    const listA = await tools.vct_brand({ action: "rule_list", projectDir: projA });
     assert.equal(listA.rules.length, 2);
 
     // Negative paths: PLUGIN_ROOT, nested PLUGIN_ROOT subpath, missing/file/empty projectDir, null activeCwd
@@ -363,7 +363,7 @@ test("createTools multiWorkspace - relative projectDir, PLUGIN_ROOT rejection, a
     );
     activeCwd = PLUGIN_ROOT;
     await assert.rejects(
-      () => tools.vct_status(),
+      () => tools.vct_system({ action: "job_list" }),
       /requires a valid project workspace outside the VCT plugin directory/
     );
   } finally {

@@ -52,7 +52,7 @@ export function detectLibraryMigrationNeeded(cwd) {
  */
 export function formatRuntimeLine(summary) {
   if (!summary || typeof summary !== "object") {
-    return "uncached (run vct_doctor to probe local runtimes)";
+    return "uncached (run vct_system({ action: \"doctor\" }) to probe local runtimes)";
   }
   const avail = Array.isArray(summary.available) && summary.available.length > 0
     ? summary.available.join(", ")

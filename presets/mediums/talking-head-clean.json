@@ -24,7 +24,7 @@
   "compatibleShots": ["talking-head-callout", "lower-third", "quote-card", "word-screen", "split-versus"],
   "registryHints": ["lower-third-card", "b-roll-pip", "subject-cutout-frame"],
   "promptHints": [
-    "Remove long silences and repeated takes first with vct_transcribe before placing emphasis punch-ins.",
+    "Remove long silences and repeated takes first with vct_audio({ action: \"transcribe\" }) before placing emphasis punch-ins.",
     "Keep lower thirds and floating B-roll cards strictly outside caption safe zones."
   ]
 }

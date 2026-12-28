@@ -152,7 +152,7 @@ test("DEF-01: vct_render passes mastered voiceover_master.wav into FFmpeg render
   });
 });
 
-// DEF-02: Path containment on vct_audio_mix and vct_thumbnail outputs
+// DEF-02: Path containment on vct_audio (master/generate_sfx) and vct_storyboard (thumbnail_score) outputs
 test("DEF-02: rejects traversal and out-of-workspace output paths", async () => {
   await withTempWorkspace("vct-def02-", async ({ tmpRoot, workspace, store }) => {
     const outsideDir = path.join(tmpRoot, "outside");
@@ -169,12 +169,12 @@ test("DEF-02: rejects traversal and out-of-workspace output paths", async () => 
       binaryRunner: async () => ({ exitCode: 0, stdout: "", stderr: "" })
     });
 
-    await assert.rejects(() => tools.vct_audio_mix({ action: "generate_sfx", outDir: "../escape" }), /escape|outside|project/i);
-    await assert.rejects(() => tools.vct_audio_mix({ action: "generate_sfx", outDir: outsideDir }), /escape|outside|project/i);
-    await assert.rejects(() => tools.vct_audio_mix({ action: "master", voicePath, outputPath: "../escape.wav" }), /escape|outside|project/i);
-    await assert.rejects(() => tools.vct_audio_mix({ action: "master", voicePath, outputPath: path.join(outsideDir, "m.wav") }), /escape|outside|project/i);
-    await assert.rejects(() => tools.vct_thumbnail({ action: "score", videoPath, outPath: "../escape.jpg" }), /escape|outside|project/i);
-    await assert.rejects(() => tools.vct_thumbnail({ action: "score", videoPath, outPath: path.join(outsideDir, "t.jpg") }), /escape|outside|project/i);
+    await assert.rejects(() => tools.handleAudioMix({ action: "generate_sfx", outDir: "../escape" }), /escape|outside|project/i);
+    await assert.rejects(() => tools.handleAudioMix({ action: "generate_sfx", outDir: outsideDir }), /escape|outside|project/i);
+    await assert.rejects(() => tools.handleAudioMix({ action: "master", voicePath, outputPath: "../escape.wav" }), /escape|outside|project/i);
+    await assert.rejects(() => tools.handleAudioMix({ action: "master", voicePath, outputPath: path.join(outsideDir, "m.wav") }), /escape|outside|project/i);
+    await assert.rejects(() => tools.handleThumbnail({ action: "score", videoPath, outPath: "../escape.jpg" }), /escape|outside|project/i);
+    await assert.rejects(() => tools.handleThumbnail({ action: "score", videoPath, outPath: path.join(outsideDir, "t.jpg") }), /escape|outside|project/i);
   });
 });
 
@@ -210,9 +210,9 @@ test("DEF-03: validateAudioMasterParams and buildAudioMasterFilter reject invali
       getSessionId: () => "sess-def03",
       binaryRunner: async () => ({ exitCode: 0, stdout: "", stderr: "" })
     });
-    await assert.rejects(() => tools.vct_audio_mix({ action: "master", voicePath, targetLufs: 5 }), TypeError);
-    await assert.rejects(() => tools.vct_audio_mix({ action: "master", voicePath, lra: 0 }), TypeError);
-    await assert.rejects(() => tools.vct_audio_mix({ action: "master", voicePath, sfxCues: [{ atSec: 1 }] }), TypeError);
+    await assert.rejects(() => tools.handleAudioMix({ action: "master", voicePath, targetLufs: 5 }), TypeError);
+    await assert.rejects(() => tools.handleAudioMix({ action: "master", voicePath, lra: 0 }), TypeError);
+    await assert.rejects(() => tools.handleAudioMix({ action: "master", voicePath, sfxCues: [{ atSec: 1 }] }), TypeError);
   });
 });
 

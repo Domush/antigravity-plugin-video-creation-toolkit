@@ -26,7 +26,7 @@ function makeEnv(tmpRoot, worktree) {
 async function pollUntilTerminal(tools, jobId, timeoutMs = 6000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    const res = await tools.vct_status({ action: "get", jobId, tailLines: 50 });
+    const res = await tools.vct_system({ action: "job_get", jobId, tailLines: 50 });
     if (res.job.status !== "running") {
       return res;
     }
@@ -35,17 +35,17 @@ async function pollUntilTerminal(tools, jobId, timeoutMs = 6000) {
   throw new Error(`Timed out waiting for async job #${jobId}`);
 }
 
-test("tool-schemas & format - async schema exposure and vct_status get/logs/cancel formatting", () => {
-  for (const name of ["vct_render", "vct_voiceover", "vct_storyboard", "vct_transcribe", "vct_beat_sync", "vct_research", "vct_brand"]) {
+test("tool-schemas & format - async schema exposure and vct_system job_get/job_logs/job_cancel formatting", () => {
+  for (const name of ["vct_brand", "vct_research", "vct_audio", "vct_storyboard", "vct_qa", "vct_render", "vct_publish"]) {
     const def = TOOL_DEFINITIONS.find((t) => t.name === name);
     assert.equal(def?.inputSchema?.properties?.async?.type, "boolean", `Expected async boolean on ${name}`);
   }
-  const statusDef = TOOL_DEFINITIONS.find((t) => t.name === "vct_status");
-  assert.deepEqual(statusDef?.inputSchema?.properties?.action?.enum, ["get", "list", "logs", "cancel"]);
-  assert.equal(statusDef?.inputSchema?.properties?.jobId?.type, "integer");
-  assert.equal(statusDef?.inputSchema?.properties?.tailLines?.type, "integer");
-  assert.equal(statusDef?.inputSchema?.properties?.tool?.type, "string");
-  assert.equal(statusDef?.inputSchema?.properties?.status?.type, "string");
+  const sysDef = TOOL_DEFINITIONS.find((t) => t.name === "vct_system");
+  assert.deepEqual(sysDef?.inputSchema?.properties?.action?.enum, ["doctor", "job_get", "job_list", "job_logs", "job_cancel"]);
+  assert.equal(sysDef?.inputSchema?.properties?.jobId?.type, "integer");
+  assert.equal(sysDef?.inputSchema?.properties?.tailLines?.type, "integer");
+  assert.equal(sysDef?.inputSchema?.properties?.tool?.type, "string");
+  assert.equal(sysDef?.inputSchema?.properties?.status?.type, "string");
 
   const asyncMd = formatToolResultMarkdown("vct_render", {
     async: true,
@@ -54,14 +54,14 @@ test("tool-schemas & format - async schema exposure and vct_status get/logs/canc
     pid: 1234,
     estimatedSec: 60,
     logPath: "/tmp/job.log",
-    pollTool: "vct_status"
+    pollTool: "vct_system"
   });
   assert.match(asyncMd, /Async Job Enqueued/);
   assert.match(asyncMd, /\*\*Job ID:\*\* 42/);
-  assert.match(asyncMd, /vct_status/);
+  assert.match(asyncMd, /vct_system/);
 });
 
-test("job-worker & vct_status - detached worker executes tool without duplicate job rows, supports logs & cancel", async () => {
+test("job-worker & vct_system - detached worker executes tool without duplicate job rows, supports logs & cancel", async () => {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "vct-async-worker-"));
   const worktree = path.join(tmpRoot, "project");
   const env = makeEnv(tmpRoot, worktree);
@@ -81,12 +81,12 @@ test("job-worker & vct_status - detached worker executes tool without duplicate 
     });
     assert.equal(enqueued.async, true);
     assert.equal(enqueued.status, "running");
-    assert.equal(enqueued.pollTool, "vct_status");
+    assert.equal(enqueued.pollTool, "vct_system");
     assert.ok(Number.isInteger(enqueued.pid) && enqueued.pid > 0);
     assert.equal(fs.existsSync(enqueued.logPath), true);
 
     const completed = await pollUntilTerminal(tools, enqueued.jobId);
-    assert.equal(completed.action, "get");
+    assert.equal(completed.action, "job_get");
     assert.equal(completed.job.status, "ok");
     assert.equal(completed.job.stage, "completed");
     assert.equal(completed.job.progressPct, 100);
@@ -98,11 +98,11 @@ test("job-worker & vct_status - detached worker executes tool without duplicate 
     assert.equal(allJobs.length, 1);
     assert.equal(allJobs[0].id, enqueued.jobId);
 
-    const logsRes = await tools.vct_status({ action: "logs", jobId: enqueued.jobId, tailLines: 10 });
-    assert.equal(logsRes.action, "logs");
+    const logsRes = await tools.vct_system({ action: "job_logs", jobId: enqueued.jobId, tailLines: 10 });
+    assert.equal(logsRes.action, "job_logs");
     assert.ok(logsRes.logLines.length > 0);
-    assert.match(formatToolResultMarkdown("vct_status", completed), /Worker Log/);
-    assert.match(formatToolResultMarkdown("vct_status", logsRes), /Logs — Job #/);
+    assert.match(formatToolResultMarkdown("vct_system", completed), /Worker Log/);
+    assert.match(formatToolResultMarkdown("vct_system", logsRes), /Logs — Job #/);
 
     // 2. Cancel transitions running job cleanly
     const runningId = store.createJob({
@@ -113,56 +113,56 @@ test("job-worker & vct_status - detached worker executes tool without duplicate 
       stage: "rendering",
       progressPct: 40
     });
-    const cancelled = await tools.vct_status({ action: "cancel", jobId: runningId });
-    assert.equal(cancelled.action, "cancel");
+    const cancelled = await tools.vct_system({ action: "job_cancel", jobId: runningId });
+    assert.equal(cancelled.action, "job_cancel");
     assert.equal(cancelled.cancelled, true);
     assert.equal(cancelled.job.status, "cancelled");
-    assert.match(formatToolResultMarkdown("vct_status", cancelled), /Cancelled — Job #/);
+    assert.match(formatToolResultMarkdown("vct_system", cancelled), /Cancelled — Job #/);
 
     // 2b. Cancel on already-terminal job does NOT overwrite status, stage, or duration_ms
-    const skipCancel = await tools.vct_status({ action: "cancel", jobId: enqueued.jobId });
-    assert.equal(skipCancel.action, "cancel");
+    const skipCancel = await tools.vct_system({ action: "job_cancel", jobId: enqueued.jobId });
+    assert.equal(skipCancel.action, "job_cancel");
     assert.equal(skipCancel.cancelled, false);
     assert.equal(skipCancel.terminatedPid, null);
     assert.equal(skipCancel.job.status, "ok");
     assert.equal(skipCancel.job.stage, "completed");
     assert.equal(skipCancel.job.duration_ms, completed.job.duration_ms);
-    assert.match(formatToolResultMarkdown("vct_status", skipCancel), /Cancel Skipped/);
+    assert.match(formatToolResultMarkdown("vct_system", skipCancel), /Cancel Skipped/);
 
-    // 2c. vct_status list validates limit, tool, and status filters, plus action/tailLines/jobId bounds
+    // 2c. vct_system job_list validates limit, tool, and status filters, plus action/tailLines/jobId bounds
     await assert.rejects(
-      () => tools.vct_status({ action: "list", limit: 0 }),
-      (err) => err instanceof TypeError && /vct_status limit must be an integer between 1 and 200/.test(err.message)
+      () => tools.vct_system({ action: "job_list", limit: 0 }),
+      (err) => err instanceof TypeError && /vct_system limit must be an integer between 1 and 200/.test(err.message)
     );
     await assert.rejects(
-      () => tools.vct_status({ action: "list", limit: 201 }),
-      (err) => err instanceof TypeError && /vct_status limit must be an integer between 1 and 200/.test(err.message)
+      () => tools.vct_system({ action: "job_list", limit: 201 }),
+      (err) => err instanceof TypeError && /vct_system limit must be an integer between 1 and 200/.test(err.message)
     );
     await assert.rejects(
-      () => tools.vct_status({ action: "list", tool: "  " }),
-      (err) => err instanceof TypeError && /vct_status tool filter must be a non-empty string/.test(err.message)
+      () => tools.vct_system({ action: "job_list", tool: "  " }),
+      (err) => err instanceof TypeError && /vct_system tool filter must be a non-empty string/.test(err.message)
     );
     await assert.rejects(
-      () => tools.vct_status({ action: "list", status: "" }),
-      (err) => err instanceof TypeError && /vct_status status filter must be a non-empty string/.test(err.message)
+      () => tools.vct_system({ action: "job_list", status: "" }),
+      (err) => err instanceof TypeError && /vct_system status filter must be a non-empty string/.test(err.message)
     );
     await assert.rejects(
-      () => tools.vct_status({ action: "bogus" }),
-      (err) => err instanceof TypeError && /Invalid vct_status action/.test(err.message)
+      () => tools.vct_system({ action: "bogus" }),
+      (err) => err instanceof TypeError && /Unsupported vct_system action/.test(err.message)
     );
     for (const badTail of [0, -1]) {
       await assert.rejects(
-        () => tools.vct_status({ action: "get", jobId: enqueued.jobId, tailLines: badTail }),
-        (err) => err instanceof TypeError && /vct_status tailLines must be a positive integer/.test(err.message)
+        () => tools.vct_system({ action: "job_get", jobId: enqueued.jobId, tailLines: badTail }),
+        (err) => err instanceof TypeError && /vct_system tailLines must be a positive integer/.test(err.message)
       );
     }
     await assert.rejects(
-      () => tools.vct_status({ action: "get" }),
+      () => tools.vct_system({ action: "job_get" }),
       (err) => err instanceof TypeError && /requires a positive integer jobId/.test(err.message)
     );
     const missingJobId = enqueued.jobId + 10000;
     await assert.rejects(
-      () => tools.vct_status({ action: "get", jobId: missingJobId }),
+      () => tools.vct_system({ action: "job_get", jobId: missingJobId }),
       (err) => err instanceof Error && new RegExp(`Job #${missingJobId} not found`).test(err.message)
     );
 
@@ -172,7 +172,7 @@ test("job-worker & vct_status - detached worker executes tool without duplicate 
     fs.writeFileSync(badManifest, "{broken-manifest", "utf8");
     assert.throws(() => readExistingManifest(badManifest), /Malformed voiceover manifest JSON/);
 
-    // 3. vct_doctor tolerates malformed config and reports Config Warnings
+    // 3. vct_system doctor tolerates malformed config and reports Config Warnings
     fs.writeFileSync(env.VCT_CONFIG_PATH, "{broken-json", "utf8");
     const docTools = createTools({
       store,
@@ -181,7 +181,7 @@ test("job-worker & vct_status - detached worker executes tool without duplicate 
       env,
       doctorRunner: async () => ({ platform: process.platform, arch: process.arch, runtimes: {}, capabilities: {}, recommendations: [] })
     });
-    const docRes = await docTools.vct_doctor();
+    const docRes = await docTools.vct_system({ action: "doctor" });
     assert.ok(docRes.configSources.warnings.some((w) => w.includes("Malformed JSON")));
   } finally {
     if (store) store.close();

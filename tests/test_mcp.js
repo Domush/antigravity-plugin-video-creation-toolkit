@@ -31,31 +31,52 @@ test("MCP Server - JSON-RPC handshake, tools/list, and core vct_* tool calls", a
     send({ jsonrpc: "2.0", id: 2, method: "tools/list" });
     const listRes = await waitForResponse(2);
     const toolNames = listRes.result.tools.map((t) => t.name);
-    assert.equal(toolNames.length, 19, `Expected exactly 19 MCP tools, got ${toolNames.length}: ${toolNames.join(", ")}`);
+    assert.equal(toolNames.length, 10, `Expected exactly 10 MCP tools, got ${toolNames.length}: ${toolNames.join(", ")}`);
     const expectedTools = [
-      "vct_doctor",
+      "vct_system",
       "vct_brand",
-      "vct_learn",
-      "vct_probe",
-      "vct_research",
       "vct_library",
+      "vct_research",
       "vct_script",
-      "vct_voiceover",
-      "vct_transcribe",
-      "vct_beat_sync",
+      "vct_audio",
       "vct_storyboard",
       "vct_qa",
-      "vct_route",
       "vct_render",
-      "vct_status",
-      "vct_audio_mix",
-      "vct_thumbnail",
-      "vct_timeline",
       "vct_publish"
     ];
     for (const expected of expectedTools) {
       assert.ok(toolNames.includes(expected), `Missing tool ${expected}`);
     }
+    const removedTools = [
+      "vct_doctor",
+      "vct_status",
+      "vct_learn",
+      "vct_voiceover",
+      "vct_transcribe",
+      "vct_beat_sync",
+      "vct_audio_mix",
+      "vct_route",
+      "vct_thumbnail",
+      "vct_timeline",
+      "vct_probe"
+    ];
+    for (const removed of removedTools) {
+      assert.equal(toolNames.includes(removed), false, `Removed legacy tool ${removed} must not be registered`);
+    }
+
+    const expectedAsyncTools = [
+      "vct_brand",
+      "vct_research",
+      "vct_audio",
+      "vct_storyboard",
+      "vct_qa",
+      "vct_render",
+      "vct_publish"
+    ];
+    const asyncTools = listRes.result.tools
+      .filter((t) => Boolean(t.inputSchema?.properties?.async))
+      .map((t) => t.name);
+    assert.deepEqual(asyncTools.sort(), expectedAsyncTools.slice().sort());
 
     const libraryTool = listRes.result.tools.find((t) => t.name === "vct_library");
     assert.deepEqual(libraryTool.inputSchema.properties.action.enum, [
@@ -75,10 +96,6 @@ test("MCP Server - JSON-RPC handshake, tools/list, and core vct_* tool calls", a
       "resolve_profile",
       "sync"
     ]);
-    const learnTool = listRes.result.tools.find((t) => t.name === "vct_learn");
-    assert.deepEqual(learnTool.inputSchema.properties.action.enum, ["add", "list", "update", "remove", "audit", "dedup"]);
-    assert.deepEqual(learnTool.inputSchema.properties.scope.enum, ["project", "series", "global", "all"]);
-
     const brandTool = listRes.result.tools.find((t) => t.name === "vct_brand");
     assert.deepEqual(brandTool.inputSchema.properties.action.enum, [
       "get",
@@ -90,14 +107,21 @@ test("MCP Server - JSON-RPC handshake, tools/list, and core vct_* tool calls", a
       "theme_catalog",
       "install_theme",
       "clone_style",
-      "export_hyperframes"
+      "export_hyperframes",
+      "rule_add",
+      "rule_list",
+      "rule_update",
+      "rule_remove",
+      "rule_audit",
+      "rule_dedup"
     ]);
+    assert.deepEqual(brandTool.inputSchema.properties.scope.enum, ["workspace", "series", "video", "project", "global", "all"]);
     assert.equal(brandTool.inputSchema.properties.action.enum.includes("template_list"), false);
     assert.equal(Object.hasOwn(brandTool.inputSchema.properties, "templateId"), false);
     assert.deepEqual(brandTool.inputSchema.properties.applyAxes.items.enum, ["format", "theme", "editorial"]);
 
-    const routeTool = listRes.result.tools.find((t) => t.name === "vct_route");
-    assert.deepEqual(routeTool.inputSchema.properties.category.enum, [
+    const storyboardTool = listRes.result.tools.find((t) => t.name === "vct_storyboard");
+    assert.deepEqual(storyboardTool.inputSchema.properties.category.enum, [
       "all",
       "format",
       "theme",
@@ -107,10 +131,14 @@ test("MCP Server - JSON-RPC handshake, tools/list, and core vct_* tool calls", a
       "shot"
     ]);
 
-    send({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "vct_doctor", arguments: {} } });
+    const qaTool = listRes.result.tools.find((t) => t.name === "vct_qa");
+    assert.deepEqual(qaTool.inputSchema.properties.action.enum, ["probe", "qa", "preflight"]);
+    assert.deepEqual(qaTool.inputSchema.required, ["action"]);
+
+    send({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "vct_system", arguments: { action: "doctor" } } });
     const docRes = await waitForResponse(3);
     assert.equal(docRes.result.isError, false);
-    assert.ok(docRes.result.content[0].text.includes("## vct_doctor"));
+    assert.ok(docRes.result.content[0].text.includes("## vct_system (Doctor)"));
 
     send({
       jsonrpc: "2.0",
@@ -142,7 +170,7 @@ test("MCP Server - JSON-RPC handshake, tools/list, and core vct_* tool calls", a
       jsonrpc: "2.0",
       id: 6,
       method: "tools/call",
-      params: { name: "vct_status", arguments: {} }
+      params: { name: "vct_system", arguments: { action: "job_list" } }
     });
     const statusRes = await waitForResponse(6);
     assert.equal(statusRes.result.isError, false);
@@ -208,12 +236,12 @@ test("MCP Server - malformed JSON (-32700), tool failure isError: true, and inva
     assert.equal(parseErr.error.code, -32700);
     assert.equal(parseErr.error.message, "Parse error");
 
-    send({ jsonrpc: "2.0", id: 31, method: "tools/call", params: { name: "vct_probe", arguments: { filePath: "does-not-exist.mp4" } } });
+    send({ jsonrpc: "2.0", id: 31, method: "tools/call", params: { name: "vct_qa", arguments: { action: "probe", filePath: "does-not-exist.mp4" } } });
     const toolFailRes = await waitForResponse(31);
     assert.equal(toolFailRes.result.isError, true);
-    assert.ok(toolFailRes.result.content[0].text.includes("Tool error (vct_probe): Media file not found"));
+    assert.ok(toolFailRes.result.content[0].text.includes("Tool error (vct_qa): Media file not found"));
 
-    send({ jsonrpc: "2.0", id: 32, method: "tools/call", params: { name: "vct_status", arguments: ["bad"] } });
+    send({ jsonrpc: "2.0", id: 32, method: "tools/call", params: { name: "vct_system", arguments: ["bad"] } });
     const badArgsRes = await waitForResponse(32);
     assert.equal(badArgsRes.error.code, -32602);
 
@@ -241,7 +269,7 @@ test("MCP Server - setSessionId overrides initial env session IDs across subsequ
         jsonrpc: "2.0",
         id: 41,
         method: "tools/call",
-        params: { name: "vct_learn", arguments: { action: "add", rule: "Initial env session check." } }
+        params: { name: "vct_brand", arguments: { action: "rule_add", rule: "Initial env session check." } }
       });
       const r1 = await waitForResponse(41);
       assert.equal(r1.result.isError, false);
@@ -258,7 +286,7 @@ test("MCP Server - setSessionId overrides initial env session IDs across subsequ
         jsonrpc: "2.0",
         id: 43,
         method: "tools/call",
-        params: { name: "vct_learn", arguments: { action: "add", rule: "After initialize override." } }
+        params: { name: "vct_brand", arguments: { action: "rule_add", rule: "After initialize override." } }
       });
       const r2 = await waitForResponse(43);
       assert.equal(r2.result.isError, false);
@@ -268,9 +296,9 @@ test("MCP Server - setSessionId overrides initial env session IDs across subsequ
         id: 44,
         method: "tools/call",
         params: {
-          name: "vct_learn",
+          name: "vct_brand",
           _meta: { conversationId: "override-meta-session" },
-          arguments: { action: "add", rule: "After _meta override." }
+          arguments: { action: "rule_add", rule: "After _meta override." }
         }
       });
       const r3 = await waitForResponse(44);
@@ -401,7 +429,7 @@ test("MCP Server - workspaceFolders & rootUri bind and switch project-local stor
       assert.equal((await waitForResponse(105)).result.isError, false);
       assert.equal(fs.existsSync(path.join(wsA, ".vct", "vct.db")), true);
 
-      send({ jsonrpc: "2.0", id: 106, method: "tools/call", params: { name: "vct_learn", arguments: { action: "add", scope: "global", category: "audio", rule: "Global rule from Alpha." } } });
+      send({ jsonrpc: "2.0", id: 106, method: "tools/call", params: { name: "vct_brand", arguments: { action: "rule_add", scope: "global", category: "audio", rule: "Global rule from Alpha." } } });
       assert.equal((await waitForResponse(106)).result.isError, false);
 
       // Switch workspace to wsB via rootUri -> read-only vct_brand(get) on wsB must NOT create wsB/.vct/vct.db yet
@@ -415,7 +443,7 @@ test("MCP Server - workspaceFolders & rootUri bind and switch project-local stor
       assert.ok(brandB.result.content[0].text.includes("Configured:** No"));
       assert.equal(fs.existsSync(path.join(wsB, ".vct", "vct.db")), false);
 
-      send({ jsonrpc: "2.0", id: 109, method: "tools/call", params: { name: "vct_learn", arguments: { action: "list" } } });
+      send({ jsonrpc: "2.0", id: 109, method: "tools/call", params: { name: "vct_brand", arguments: { action: "rule_list" } } });
       const learnB = await waitForResponse(109);
       assert.equal(learnB.result.isError, false);
       assert.ok(learnB.result.content[0].text.includes("Global rule from Alpha."));

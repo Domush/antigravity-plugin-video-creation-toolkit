@@ -264,20 +264,20 @@ test("lib/media-audio.js - filter graph, buildAtempoFilterChain boundaries, appl
   }
 });
 
-test("vct_voiceover - setup/status/stop, segment-0 voice-ref chaining, cache invalidation, Whisper degrade, and storyboard sync", async () => {
+test("vct_audio voiceover - setup/status/stop, segment-0 voice-ref chaining, cache invalidation, Whisper degrade, and storyboard sync", async () => {
   const ctx = createVoiceoverEnv("vct-vo-tool-");
   try {
-    assert.ok(TOOL_DEFINITIONS.some((t) => t.name === "vct_voiceover"));
+    assert.ok(TOOL_DEFINITIONS.some((t) => t.name === "vct_audio"));
     const storyboardSchema = TOOL_DEFINITIONS.find((t) => t.name === "vct_storyboard");
     assert.equal(storyboardSchema?.inputSchema?.properties?.shots?.items?.properties?.segmentId?.type, "string");
 
-    await assert.rejects(() => ctx.tools.vct_voiceover({ action: "setup", quantization: 123 }), TypeError);
-    await assert.rejects(() => ctx.tools.vct_voiceover({ action: "setup", backend: "invalid-backend" }), TypeError);
+    await assert.rejects(() => ctx.tools.vct_audio({ action: "setup", quantization: 123 }), TypeError);
+    await assert.rejects(() => ctx.tools.vct_audio({ action: "setup", backend: "invalid-backend" }), TypeError);
 
-    const setupRes = await ctx.tools.vct_voiceover({ action: "setup", quantization: "q8_0", backend: "vulkan" });
+    const setupRes = await ctx.tools.vct_audio({ action: "setup", quantization: "q8_0", backend: "vulkan" });
     assert.equal(setupRes.quantization, "q8_0");
     assert.equal(setupRes.backend, "vulkan");
-    assert.ok(formatToolResultMarkdown("vct_voiceover", setupRes).includes("vct_voiceover (Setup)"));
+    assert.ok(formatToolResultMarkdown("vct_audio", setupRes).includes("vct_audio (Setup)"));
 
     await ctx.tools.vct_brand({ action: "init", bundle: "creator", config: { editorial: { voiceover: { quantization: "bf16", backend: "vulkan", speed: 1.1 } } } });
     await ctx.tools.vct_script({
@@ -299,7 +299,7 @@ test("vct_voiceover - setup/status/stop, segment-0 voice-ref chaining, cache inv
     fs.writeFileSync(sbPath, JSON.stringify(sbBefore, null, 2), "utf8");
 
     // Without explicit referenceAudio, segment 0 uses null ref and segment 1 chains segment 0 WAV + ttsText
-    const firstSynth = await ctx.tools.vct_voiceover({ action: "synthesize" });
+    const firstSynth = await ctx.tools.vct_audio({ action: "synthesize" });
     assert.equal(firstSynth.engine, "higgs_audio_v3");
     assert.equal(firstSynth.quantization, "bf16");
     assert.equal(firstSynth.backend, "vulkan");
@@ -328,21 +328,21 @@ test("vct_voiceover - setup/status/stop, segment-0 voice-ref chaining, cache inv
     assert.equal(scriptAfter.script.segments.every((s) => s.stale === false), true);
 
     // Second synthesize hits cache for both segments (including chained seg0 ref hash)
-    const secondSynth = await ctx.tools.vct_voiceover({ action: "synthesize" });
+    const secondSynth = await ctx.tools.vct_audio({ action: "synthesize" });
     assert.equal(secondSynth.synthesizedCount, 0);
     assert.equal(secondSynth.cachedCount, 2);
     assert.equal(ctx.synthCalls.length, 2);
 
     // Patching segment 1 invalidates only segment 1
     await ctx.tools.vct_script({ action: "patch_segment", segmentId: "body", patch: { text: "Updated second line." } });
-    const thirdSynth = await ctx.tools.vct_voiceover({ action: "synthesize" });
+    const thirdSynth = await ctx.tools.vct_audio({ action: "synthesize" });
     assert.equal(thirdSynth.synthesizedCount, 1);
     assert.equal(thirdSynth.cachedCount, 1);
     assert.equal(ctx.synthCalls.length, 3);
     assert.equal(ctx.synthCalls[2].referenceAudio, path.join(vp.voiceoverDir, "segments", "seg_hook.wav"));
 
     // synthesize_segment updates only targeted segment and reuses sibling WAV
-    const segOnly = await ctx.tools.vct_voiceover({ action: "synthesize_segment", segmentId: "hook" });
+    const segOnly = await ctx.tools.vct_audio({ action: "synthesize_segment", segmentId: "hook" });
     assert.equal(segOnly.synthesizedCount, 1);
     assert.equal(segOnly.cachedCount, 1);
     assert.equal(ctx.synthCalls.length, 4);
@@ -358,9 +358,9 @@ test("vct_voiceover - setup/status/stop, segment-0 voice-ref chaining, cache inv
       ]
     });
     // synthesize_segment before synthesizing the new sibling segment fails fast
-    await assert.rejects(() => ctx.tools.vct_voiceover({ action: "synthesize_segment", segmentId: "hook" }), /Sibling segment WAV missing/);
+    await assert.rejects(() => ctx.tools.vct_audio({ action: "synthesize_segment", segmentId: "hook" }), /Sibling segment WAV missing/);
     // New segment 0 ("teaser") changes chained ref for "body" and "hook", so all 3 synthesize cleanly with teaser as ref
-    const reorderedSynth = await ctx.tools.vct_voiceover({ action: "synthesize" });
+    const reorderedSynth = await ctx.tools.vct_audio({ action: "synthesize" });
     assert.equal(reorderedSynth.synthesizedCount, 3);
     assert.equal(path.basename(reorderedSynth.segments[0].audioPath), "seg_teaser.wav");
     assert.equal(path.basename(reorderedSynth.segments[1].audioPath), "seg_body.wav");
@@ -370,33 +370,33 @@ test("vct_voiceover - setup/status/stop, segment-0 voice-ref chaining, cache inv
     // Unpaired referenceAudio / referenceText fails fast
     const refWav = path.join(ctx.worktree, "ref.wav");
     writePcmWav(refWav, 0.5, 24000);
-    await assert.rejects(() => ctx.tools.vct_voiceover({ action: "synthesize", referenceAudio: "ref.wav" }), /both referenceAudio and referenceText/);
+    await assert.rejects(() => ctx.tools.vct_audio({ action: "synthesize", referenceAudio: "ref.wav" }), /both referenceAudio and referenceText/);
 
     // Explicit voice cloning pair applies to all segments (disabling segment-0 chaining) and invalidates cache
-    const cloned = await ctx.tools.vct_voiceover({ action: "synthesize", referenceAudio: "ref.wav", referenceText: "Clone sample." });
+    const cloned = await ctx.tools.vct_audio({ action: "synthesize", referenceAudio: "ref.wav", referenceText: "Clone sample." });
     assert.equal(cloned.synthesizedCount, 3);
     assert.equal(ctx.synthCalls[ctx.synthCalls.length - 1].referenceAudio, refWav);
     assert.equal(ctx.synthCalls[ctx.synthCalls.length - 1].referenceText, "Clone sample.");
 
     // Status & Stop
-    const statusRes = await ctx.tools.vct_voiceover({ action: "status" });
+    const statusRes = await ctx.tools.vct_audio({ action: "status" });
     assert.equal(statusRes.manifestExists, true);
-    const stopRes = await ctx.tools.vct_voiceover({ action: "stop" });
+    const stopRes = await ctx.tools.vct_audio({ action: "stop" });
     assert.equal(stopRes.stopped, true);
 
     // Async enqueue for setup and synthesize
-    const asyncSetup = await ctx.tools.vct_voiceover({ action: "setup", async: true });
+    const asyncSetup = await ctx.tools.vct_audio({ action: "setup", async: true });
     assert.equal(asyncSetup.async, true);
     assert.equal(asyncSetup.status, "running");
-    assert.equal(asyncSetup.pollTool, "vct_status");
+    assert.equal(asyncSetup.pollTool, "vct_system");
     assert.ok(asyncSetup.jobId > 0);
-    await ctx.tools.vct_status({ action: "cancel", jobId: asyncSetup.jobId });
+    await ctx.tools.vct_system({ action: "job_cancel", jobId: asyncSetup.jobId });
 
-    const asyncSynth = await ctx.tools.vct_voiceover({ action: "synthesize", async: true });
+    const asyncSynth = await ctx.tools.vct_audio({ action: "synthesize", async: true });
     assert.equal(asyncSynth.async, true);
     assert.equal(asyncSynth.status, "running");
     assert.ok(asyncSynth.jobId > 0);
-    await ctx.tools.vct_status({ action: "cancel", jobId: asyncSynth.jobId });
+    await ctx.tools.vct_system({ action: "job_cancel", jobId: asyncSynth.jobId });
   } finally {
     ctx.cleanup();
   }
@@ -404,7 +404,7 @@ test("vct_voiceover - setup/status/stop, segment-0 voice-ref chaining, cache inv
   // Whisper missing degrades explicitly with warnings without failing synthesis
   const noWhisperCtx = createVoiceoverEnv("vct-vo-nowhisper-", { whisperBehavior: "missing" });
   try {
-    const res = await noWhisperCtx.tools.vct_voiceover({ action: "synthesize", text: "Inline voiceover line." });
+    const res = await noWhisperCtx.tools.vct_audio({ action: "synthesize", text: "Inline voiceover line." });
     assert.equal(fs.existsSync(res.voiceoverPath), true);
     assert.equal(res.captionsPath, null);
     assert.equal(res.warnings.length, 1);
@@ -455,13 +455,13 @@ test("lib/render-voiceover.js & vct_render - auto-attach, non-FFmpeg post-mux, T
     const silentArgs = buildPostRenderMuxArgs({ videoPath: "in.mp4", outputPath: "out.mp4", audioPath: "vo.wav", captionsPath: null, hasExistingAudio: false });
     assert.ok(silentArgs.includes("-shortest"));
 
-    // Hook allows vct_script and vct_voiceover
+    // Hook allows vct_script and vct_audio
     assert.deepEqual(
       await handlePreToolUse({ cwd: ctx.worktree, toolCall: { name: "vct_script", args: { action: "get" } } }, { env: ctx.env }),
       { decision: "allow" }
     );
     assert.deepEqual(
-      await handlePreToolUse({ cwd: ctx.worktree, toolCall: { name: "vct_voiceover", args: { action: "status" } } }, { env: ctx.env }),
+      await handlePreToolUse({ cwd: ctx.worktree, toolCall: { name: "vct_audio", args: { action: "status" } } }, { env: ctx.env }),
       { decision: "allow" }
     );
   } finally {

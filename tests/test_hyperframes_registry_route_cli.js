@@ -75,11 +75,13 @@ function createFakeHyperframesCli(dir, logFile) {
   return scriptPath;
 }
 
-test("TOOL_DEFINITIONS - vct_route schema exposes 5-axis categories, themeSlug, and registry params", () => {
-  const routeDef = TOOL_DEFINITIONS.find((t) => t.name === "vct_route");
-  assert.ok(routeDef, "vct_route definition missing");
-  const props = routeDef.inputSchema.properties;
-  assert.deepEqual(props.action.enum, ["recommend", "list_presets", "get_preset", "registry_search", "registry_add"]);
+test("TOOL_DEFINITIONS - vct_storyboard schema exposes 5-axis categories, themeSlug, and registry params", () => {
+  const sbDef = TOOL_DEFINITIONS.find((t) => t.name === "vct_storyboard");
+  assert.ok(sbDef, "vct_storyboard definition missing");
+  const props = sbDef.inputSchema.properties;
+  for (const act of ["route_recommend", "preset_list", "preset_get", "registry_search", "registry_add", "thumbnail_score"]) {
+    assert.ok(props.action.enum.includes(act), `Missing action ${act}`);
+  }
   assert.deepEqual(props.category.enum, ["all", "format", "theme", "medium", "editorial", "bundle", "shot"]);
   assert.equal(props.themeSlug.type, "string");
   assert.deepEqual(props.type.enum, ["block", "component"]);
@@ -93,39 +95,39 @@ test("TOOL_DEFINITIONS - vct_route schema exposes 5-axis categories, themeSlug, 
   assert.equal(props.query.type, "string");
 });
 
-test("createRouteTools (vct_route) - 5-axis list_presets, get_preset, and recommend with active profile", async () => {
+test("createRouteTools (handleRoute) - 5-axis list_presets, get_preset, and recommend with active profile", async () => {
   const ctx = createRouteRegistryEnv("vct-route-5axis-", async () => ({ stdout: "{}", stderr: "" }));
   try {
     const profile = resolveBundleProfile("dev-technical");
     ctx.store.saveProfile(ctx.worktree, profile, { writeFiles: true });
 
-    const allPresets = await ctx.routeTools.vct_route({ action: "list_presets", category: "all" });
+    const allPresets = await ctx.routeTools.handleRoute({ action: "list_presets", category: "all" });
     assert.equal(allPresets.presets.length, 63);
-    assert.equal((await ctx.routeTools.vct_route({ action: "list_presets", category: "format" })).presets.length, 6);
-    assert.equal((await ctx.routeTools.vct_route({ action: "list_presets", category: "theme" })).presets.length, 5);
-    assert.equal((await ctx.routeTools.vct_route({ action: "list_presets", category: "medium" })).presets.length, 25);
-    assert.equal((await ctx.routeTools.vct_route({ action: "list_presets", category: "editorial" })).presets.length, 6);
-    assert.equal((await ctx.routeTools.vct_route({ action: "list_presets", category: "bundle" })).presets.length, 6);
-    assert.equal((await ctx.routeTools.vct_route({ action: "list_presets", category: "shot" })).presets.length, 15);
+    assert.equal((await ctx.routeTools.handleRoute({ action: "list_presets", category: "format" })).presets.length, 6);
+    assert.equal((await ctx.routeTools.handleRoute({ action: "list_presets", category: "theme" })).presets.length, 5);
+    assert.equal((await ctx.routeTools.handleRoute({ action: "list_presets", category: "medium" })).presets.length, 25);
+    assert.equal((await ctx.routeTools.handleRoute({ action: "list_presets", category: "editorial" })).presets.length, 6);
+    assert.equal((await ctx.routeTools.handleRoute({ action: "list_presets", category: "bundle" })).presets.length, 6);
+    assert.equal((await ctx.routeTools.handleRoute({ action: "list_presets", category: "shot" })).presets.length, 15);
 
-    const glass = await ctx.routeTools.vct_route({ action: "get_preset", category: "medium", id: "liquid-glass-ui" });
+    const glass = await ctx.routeTools.handleRoute({ action: "get_preset", category: "medium", id: "liquid-glass-ui" });
     assert.equal(glass.preset.category, "medium");
     assert.equal(glass.preset.fallbackMediumId, "editorial-dark-ui");
 
-    const rec = await ctx.routeTools.vct_route({ action: "recommend", contentType: "liquid-glass promo", aesthetic: "liquid-glass webgpu" });
+    const rec = await ctx.routeTools.handleRoute({ action: "recommend", contentType: "liquid-glass promo", aesthetic: "liquid-glass webgpu" });
     assert.equal(rec.primaryMedium.id, "liquid-glass-ui");
     assert.equal(rec.fallbackMediumId, "editorial-dark-ui");
     assert.equal(rec.activeAxes.activeBundle, "dev-technical");
     assert.equal(rec.runtimeWarnings.length, 1);
 
-    await assert.rejects(() => ctx.routeTools.vct_route({ action: "list_presets", category: "style" }), TypeError);
-    await assert.rejects(() => ctx.routeTools.vct_route({ action: "get_preset", category: "theme", id: "nonexistent" }), /Preset not found/);
+    await assert.rejects(() => ctx.routeTools.handleRoute({ action: "list_presets", category: "style" }), TypeError);
+    await assert.rejects(() => ctx.routeTools.handleRoute({ action: "get_preset", category: "theme", id: "nonexistent" }), /Preset not found/);
   } finally {
     ctx.cleanup();
   }
 });
 
-test("createRouteTools (vct_route) - recommend registryHint, read-only registry_search, registry_add SQLite job & id fallback", async () => {
+test("createRouteTools (handleRoute) - recommend registryHint, read-only registry_search, registry_add SQLite job & id fallback", async () => {
   const runnerCalls = [];
   const ctx = createRouteRegistryEnv("vct-route-reg-", async (cmd, args, opts) => {
     runnerCalls.push({ cmd, args, opts });
@@ -144,28 +146,28 @@ test("createRouteTools (vct_route) - recommend registryHint, read-only registry_
     fs.mkdirSync(path.dirname(fakeCli), { recursive: true });
     fs.writeFileSync(fakeCli, "stub", "utf8");
 
-    const hfRec = await ctx.routeTools.vct_route({ action: "recommend", contentType: "saas-promo", aesthetic: "glassmorphism" });
+    const hfRec = await ctx.routeTools.handleRoute({ action: "recommend", contentType: "saas-promo", aesthetic: "glassmorphism" });
     assert.equal(hfRec.primaryEngine, "hyperframes");
     assert.equal(
       hfRec.registryHint,
-      'Use vct_route(action: "registry_search", query: "...") and vct_route(action: "registry_add", names: ["..."]) to browse and install 400+ ready-made HyperFrames blocks and components.'
+      'Use vct_storyboard(action: "registry_search", query: "...") and vct_storyboard(action: "registry_add", names: ["..."]) to browse and install 400+ ready-made HyperFrames blocks and components.'
     );
 
-    const ffRec = await ctx.routeTools.vct_route({ action: "recommend", contentType: "rough-cut" });
+    const ffRec = await ctx.routeTools.handleRoute({ action: "recommend", contentType: "rough-cut" });
     assert.equal(ffRec.primaryEngine, "ffmpeg");
     assert.equal("registryHint" in ffRec, false);
 
     const beforeSearchCount = ctx.store.listJobs({ limit: 50 }).length;
     assert.equal(beforeSearchCount, 2);
 
-    const searchRes = await ctx.routeTools.vct_route({ action: "registry_search", query: "crt", type: "block", tag: "retro", limit: 10 });
+    const searchRes = await ctx.routeTools.handleRoute({ action: "registry_search", query: "crt", type: "block", tag: "retro", limit: 10 });
     assert.equal(searchRes.action, "registry_search");
     assert.equal(searchRes.ok, true);
     assert.equal(searchRes.returned, 1);
     assert.equal(searchRes.items[0].name, "crt-scanlines");
     assert.equal(ctx.store.listJobs({ limit: 50 }).length, beforeSearchCount);
 
-    const addRes = await ctx.routeTools.vct_route({ action: "registry_add", names: ["crt-scanlines"], vars: { glow: 0.8 }, force: true });
+    const addRes = await ctx.routeTools.handleRoute({ action: "registry_add", names: ["crt-scanlines"], vars: { glow: 0.8 }, force: true });
     assert.equal(addRes.action, "registry_add");
     assert.equal(addRes.ok, true);
     assert.deepEqual(addRes.names, ["crt-scanlines"]);
@@ -173,7 +175,7 @@ test("createRouteTools (vct_route) - recommend registryHint, read-only registry_
     const jobsAfterAdd = ctx.store.listJobs({ limit: 10 });
     assert.equal(jobsAfterAdd.length, beforeSearchCount + 1);
     const addJob = jobsAfterAdd[0];
-    assert.equal(addJob.tool, "vct_route");
+    assert.equal(addJob.tool, "vct_storyboard");
     assert.equal(addJob.engine, "hyperframes");
     assert.equal(addJob.status, "ok");
     assert.equal(addJob.output_path, "src/blocks/crt-scanlines.html");
@@ -183,7 +185,7 @@ test("createRouteTools (vct_route) - recommend registryHint, read-only registry_
     assert.equal(addMeta.fileCount, 1);
     assert.equal(addMeta.force, true);
 
-    const idFallbackRes = await ctx.routeTools.vct_route({ action: "registry_add", id: "kinetic-headline" });
+    const idFallbackRes = await ctx.routeTools.handleRoute({ action: "registry_add", id: "kinetic-headline" });
     assert.equal(idFallbackRes.action, "registry_add");
     assert.equal(idFallbackRes.ok, true);
     assert.deepEqual(idFallbackRes.names, ["kinetic-headline"]);
@@ -191,15 +193,15 @@ test("createRouteTools (vct_route) - recommend registryHint, read-only registry_
 
     const callsBeforeNeg = runnerCalls.length;
     const jobsBeforeNeg = ctx.store.listJobs({ limit: 50 }).length;
-    await assert.rejects(() => ctx.routeTools.vct_route({ action: "invalid" }), (err) => err instanceof Error && err.message.includes('Unsupported vct_route action "invalid"'));
+    await assert.rejects(() => ctx.routeTools.handleRoute({ action: "invalid" }), (err) => err instanceof Error && err.message.includes('Unsupported vct_storyboard route action "invalid"'));
     for (const missingTarget of [{ action: "registry_add" }, { action: "registry_add", names: [] }, { action: "registry_add", id: "   " }]) {
-      await assert.rejects(() => ctx.routeTools.vct_route(missingTarget), (err) => err instanceof TypeError && err.message.includes("requires a non-empty names or id"));
+      await assert.rejects(() => ctx.routeTools.handleRoute(missingTarget), (err) => err instanceof TypeError && err.message.includes("requires a non-empty names or id"));
     }
     for (const badSearch of [{ action: "registry_search", tag: "--all" }, { action: "registry_search", limit: 0 }, { action: "registry_search", type: "widget" }]) {
-      await assert.rejects(() => ctx.routeTools.vct_route(badSearch), TypeError);
+      await assert.rejects(() => ctx.routeTools.handleRoute(badSearch), TypeError);
     }
     for (const badAdd of [{ action: "registry_add", names: ["--force"] }, { action: "registry_add", names: ["../evil"] }, { action: "registry_add", names: ["crt-scanlines"], vars: "not-json" }]) {
-      await assert.rejects(() => ctx.routeTools.vct_route(badAdd), TypeError);
+      await assert.rejects(() => ctx.routeTools.handleRoute(badAdd), TypeError);
     }
 
     const pluginRootRouteTools = createRouteTools({
@@ -210,7 +212,7 @@ test("createRouteTools (vct_route) - recommend registryHint, read-only registry_
       binaryRunner: async (...args) => { runnerCalls.push(args); throw new Error("binaryRunner must not run on plugin root"); }
     });
     await assert.rejects(
-      () => pluginRootRouteTools.vct_route({ action: "registry_add", names: ["crt-scanlines"] }),
+      () => pluginRootRouteTools.handleRoute({ action: "registry_add", names: ["crt-scanlines"] }),
       (err) => err instanceof Error && err.message.includes("Refusing to install HyperFrames registry items into the VCT plugin directory")
     );
     assert.equal(runnerCalls.length, callsBeforeNeg);
@@ -229,7 +231,7 @@ test("formatRoute - renders Markdown for registry_search, registry_add, and 5-ax
     items: [{ name: "crt-scanlines", type: "block", tags: ["retro", "crt"], description: "A | B pipe" }],
     meta: { catalogTotal: 452, query: "crt", type: "block", tag: "retro", warnings: ["Trimmed to 1"] }
   });
-  assert.ok(searchMd.includes("## vct_route (HyperFrames Registry Search)"));
+  assert.ok(searchMd.includes("## vct_storyboard (HyperFrames Registry Search)"));
   assert.ok(searchMd.includes("- **Tier:** `words`"));
   assert.ok(searchMd.includes("- **Matches:** 4 (showing 1)"));
   assert.ok(searchMd.includes("- **Catalog Total:** 452"));
@@ -252,7 +254,7 @@ test("formatRoute - renders Markdown for registry_search, registry_add, and 5-ax
     dependencies: ["gsap", "three"],
     snippet: '<div data-hf="crt"></div>'
   });
-  assert.ok(addMd.includes("## vct_route (HyperFrames Registry Install)"));
+  assert.ok(addMd.includes("## vct_storyboard (HyperFrames Registry Install)"));
   assert.ok(addMd.includes("- **Items:** `crt-scanlines`, `film-grain`"));
   assert.ok(addMd.includes("- **Project Directory:** `/tmp/demo`"));
   assert.ok(addMd.includes("- **Files Written:** 3"));
@@ -278,14 +280,14 @@ test("formatRoute - renders Markdown for registry_search, registry_add, and 5-ax
     fallbackMediumId: "editorial-dark-ui",
     resolvedTheme: { slug: "linear.app", source: "awesome-design-md" },
     runtimeWarnings: ["webgpu unavailable"],
-    registryHint: "Use vct_route registry_search"
+    registryHint: "Use vct_storyboard registry_search"
   });
   assert.ok(recHintMd.includes("- **Suggested Bundle:** `tech-promo`"));
   assert.ok(recHintMd.includes("- **Primary Medium:** `liquid-glass-ui` (webgpu)"));
   assert.ok(recHintMd.includes("- **Fallback Medium:** `editorial-dark-ui`"));
   assert.ok(recHintMd.includes("- **Resolved Theme:** `linear.app` (awesome-design-md)"));
   assert.ok(recHintMd.includes("- webgpu unavailable"));
-  assert.ok(recHintMd.includes("- **HyperFrames Registry:** Use vct_route registry_search"));
+  assert.ok(recHintMd.includes("- **HyperFrames Registry:** Use vct_storyboard registry_search"));
 });
 
 test("vct_cli.mjs - registry-search and registry-add argument parsing, validation, and mock CLI execution", () => {
@@ -308,7 +310,7 @@ test("vct_cli.mjs - registry-search and registry-add argument parsing, validatio
 
     const mdSearch = runVct(["registry-search", "--query", "crt"]);
     assert.equal(mdSearch.status, 0, mdSearch.stderr);
-    assert.ok(mdSearch.stdout.includes("## vct_route (HyperFrames Registry Search)"));
+    assert.ok(mdSearch.stdout.includes("## vct_storyboard (HyperFrames Registry Search)"));
 
     const conflictSearch = runVct(["registry-search", "--query", "crt", "extra"]);
     assert.notEqual(conflictSearch.status, 0);

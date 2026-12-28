@@ -1,7 +1,7 @@
 {
   "id": "kinetic-beat-montage",
   "name": "Kinetic Beat Montage",
-  "description": "Audio-first pacing medium driving frame-accurate cuts, speed ramps, and micro-zooms locked to vct_beat_sync markers.",
+  "description": "Audio-first pacing medium driving frame-accurate cuts, speed ramps, and micro-zooms locked to vct_audio(action='beat_sync') markers.",
   "sourceFamily": "hyperframes-motion",
   "engine": "ffmpeg",
   "compatibleEngines": ["ffmpeg", "hyperframes"],
@@ -24,7 +24,7 @@
   "compatibleShots": ["beat-montage", "word-screen", "score-verdict-dial", "split-versus"],
   "registryHints": ["beat-synced-cut", "kinetic-flash-card", "rhythmic-title"],
   "promptHints": [
-    "Run vct_beat_sync first so every visual cut lands precisely on detected beatFrames or strong onsets.",
+    "Run vct_audio({ action: \"beat_sync\" }) first so every visual cut lands precisely on detected beatFrames or strong onsets.",
     "Prefer crisp hard cuts over white flash frames unless explicitly requested."
   ]
 }

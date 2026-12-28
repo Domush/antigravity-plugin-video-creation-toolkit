@@ -250,7 +250,7 @@ test("runVctQa handles preflight, loudnorm pass/fail, missing audio, validation,
 
     const queued = await runVctQa({ store, cwd: workspace, sessionId: "qa-s", mode: "preflight", async: true, binaryRunner: passRunner.binaryRunner });
     assert.equal(queued.async, true);
-    assert.equal(queued.pollTool, "vct_status");
+    assert.equal(queued.pollTool, "vct_system");
     assert.equal(Number.isInteger(queued.jobId), true);
     assert.equal(store.getJob(queued.jobId)?.tool, "vct_qa");
     await waitForJobTerminal(store, queued.jobId);

@@ -41,12 +41,17 @@ function tryCreateSymlink(target, linkPath, type = "file") {
   }
 }
 
-test("DEF-02: vct_learn inputSchema allows null timestamp to clear timestamp_ref", () => {
-  const learnTool = TOOL_DEFINITIONS.find((t) => t.name === "vct_learn");
-  assert.ok(learnTool, "Expected vct_learn tool definition");
-  assert.deepEqual(learnTool.inputSchema.properties.action.enum, ["add", "list", "update", "remove", "audit", "dedup"]);
-  assert.deepEqual(learnTool.inputSchema.properties.timestamp.type, ["string", "null"]);
-  assert.deepEqual(learnTool.inputSchema.properties.scope.enum, ["project", "series", "global", "all"]);
+test("DEF-02: vct_brand inputSchema exposes rule_* actions and allows null timestamp to clear timestamp_ref", () => {
+  const brandTool = TOOL_DEFINITIONS.find((t) => t.name === "vct_brand");
+  assert.ok(brandTool, "Expected vct_brand tool definition");
+  for (const ruleAct of ["rule_add", "rule_list", "rule_update", "rule_remove", "rule_audit", "rule_dedup"]) {
+    assert.ok(brandTool.inputSchema.properties.action.enum.includes(ruleAct), `Missing ${ruleAct}`);
+  }
+  assert.deepEqual(brandTool.inputSchema.properties.timestamp.type, ["string", "null"]);
+  assert.ok(brandTool.inputSchema.properties.scope.enum.includes("project"));
+  assert.ok(brandTool.inputSchema.properties.scope.enum.includes("series"));
+  assert.ok(brandTool.inputSchema.properties.scope.enum.includes("global"));
+  assert.ok(brandTool.inputSchema.properties.scope.enum.includes("all"));
 });
 
 test("VctStore learned rules CRUD across global, project, and series scopes with atomic Markdown sync", async () => {
@@ -286,14 +291,14 @@ test("DEF-04 & DEF-12: invalid IDs and no-op update patches throw TypeError with
     try {
       for (const badId of badIds) {
         await assert.rejects(
-          () => tools.vct_learn({ action: "update", id: badId, rule: "Valid text" }),
+          () => tools.vct_brand({ action: "rule_update", id: badId, rule: "Valid text" }),
           (err) => err instanceof TypeError && /positive integer id/i.test(err.message),
-          `Expected TypeError for update id=${String(badId)}`
+          `Expected TypeError for rule_update id=${String(badId)}`
         );
         await assert.rejects(
-          () => tools.vct_learn({ action: "remove", id: badId }),
+          () => tools.vct_brand({ action: "rule_remove", id: badId }),
           (err) => err instanceof TypeError && /positive integer id/i.test(err.message),
-          `Expected TypeError for remove id=${String(badId)}`
+          `Expected TypeError for rule_remove id=${String(badId)}`
         );
         assert.throws(
           () => globalStore.updateGlobalRule(badId, { ruleText: "Valid" }),
@@ -307,15 +312,15 @@ test("DEF-04 & DEF-12: invalid IDs and no-op update patches throw TypeError with
 
       // Empty / no-op patch
       await assert.rejects(
-        () => tools.vct_learn({ action: "update", id: 1 }),
+        () => tools.vct_brand({ action: "rule_update", id: 1 }),
         (err) => err instanceof TypeError && /at least one field/i.test(err.message)
       );
       await assert.rejects(
-        () => tools.vct_learn({ action: "update", id: 1, rule: "   " }),
+        () => tools.vct_brand({ action: "rule_update", id: 1, rule: "   " }),
         (err) => err instanceof TypeError && /non-empty string/i.test(err.message)
       );
       await assert.rejects(
-        () => tools.vct_learn({ action: "update", id: 1, category: "  " }),
+        () => tools.vct_brand({ action: "rule_update", id: 1, category: "  " }),
         (err) => err instanceof TypeError && /non-empty string/i.test(err.message)
       );
       assert.equal(fs.existsSync(path.join(workspace, ".vct")), false);
@@ -361,7 +366,7 @@ test("DEF-05: global delete and nonexistent-ID delete bypass symlinked .vct/LEAR
   });
 });
 
-test("vct_learn update/remove error contracts, cross-scope isolation, and formatLearn output", async () => {
+test("vct_brand rule_update/rule_remove error contracts, cross-scope isolation, and formatLearn output", async () => {
   await withTempWorkspace("vct-rules-tool-", async ({ workspace, env }) => {
     const { store, globalStore } = createVctStorePair(workspace, env);
     try {
@@ -375,9 +380,9 @@ test("vct_learn update/remove error contracts, cross-scope isolation, and format
         getSessionId: () => "sess-learn"
       });
 
-      const gAdded = await tools.vct_learn({ action: "add", scope: "global", category: "audio", rule: "Global rule A" });
-      const sAdded = await tools.vct_learn({
-        action: "add",
+      const gAdded = await tools.vct_brand({ action: "rule_add", scope: "global", category: "audio", rule: "Global rule A" });
+      const sAdded = await tools.vct_brand({
+        action: "rule_add",
         scope: "series",
         seriesId: "alpha",
         category: "captions",
@@ -387,11 +392,11 @@ test("vct_learn update/remove error contracts, cross-scope isolation, and format
 
       // Cross-scope mismatch leaves target intact
       await assert.rejects(
-        () => tools.vct_learn({ action: "update", scope: "project", id: gAdded.added.id, rule: "Wrong scope" }),
+        () => tools.vct_brand({ action: "rule_update", scope: "project", id: gAdded.added.id, rule: "Wrong scope" }),
         (err) => err instanceof LibraryNotFoundError && err.code === "RULE_NOT_FOUND"
       );
       await assert.rejects(
-        () => tools.vct_learn({ action: "update", scope: "series", seriesId: "beta", id: sAdded.added.id, rule: "Wrong series" }),
+        () => tools.vct_brand({ action: "rule_update", scope: "series", seriesId: "beta", id: sAdded.added.id, rule: "Wrong series" }),
         (err) => err instanceof LibraryNotFoundError && err.code === "RULE_NOT_FOUND"
       );
       assert.equal(
@@ -410,33 +415,33 @@ test("vct_learn update/remove error contracts, cross-scope isolation, and format
       assert.ok(missingGlobalId > GLOBAL_RULE_ID_OFFSET);
       for (const missingId of [missingProjectId, missingGlobalId]) {
         await assert.rejects(
-          () => tools.vct_learn({ action: "update", id: missingId, rule: "Missing" }),
+          () => tools.vct_brand({ action: "rule_update", id: missingId, rule: "Missing" }),
           (err) => err instanceof LibraryNotFoundError && err.code === "RULE_NOT_FOUND"
         );
-        const removedMissing = await tools.vct_learn({ action: "remove", id: missingId });
+        const removedMissing = await tools.vct_brand({ action: "rule_remove", id: missingId });
         assert.equal(removedMissing.removed, false);
         assert.equal(removedMissing.id, missingId);
       }
 
       // Update and formatLearn output
-      const updatedRes = await tools.vct_learn({
-        action: "update",
+      const updatedRes = await tools.vct_brand({
+        action: "rule_update",
         scope: "series",
         seriesId: "alpha",
         id: sAdded.added.id,
         timestamp: "0:45",
         rule: "Updated alpha rule."
       });
-      assert.equal(updatedRes.action, "update");
+      assert.equal(updatedRes.action, "rule_update");
       assert.equal(updatedRes.scope, "series");
       assert.equal(updatedRes.seriesId, "alpha");
       assert.equal(updatedRes.updated.timestamp_ref, "0:45");
 
-      const formatted = formatToolResultMarkdown("vct_learn", updatedRes);
+      const formatted = formatToolResultMarkdown("vct_brand", updatedRes);
       assert.equal(
         formatted,
         [
-          "## vct_learn (Updated)",
+          "## vct_brand (Rule Updated)",
           "",
           `- **ID:** ${updatedRes.id}`,
           "- **Scope:** series",
