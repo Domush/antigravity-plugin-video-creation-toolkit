@@ -2,6 +2,21 @@
 
 All notable changes to `antigravity-plugin-video-creation-toolkit` will be documented in this file.
 
+## [4.2.0] - 2026-12-29
+
+### Added
+- **Automatic Narration Auto-Chunking:** Added `lib/tts-chunker.js` to split long voiceover segments cleanly at sentence, clause, or word boundaries with chained voice references, silence-padded concatenation, and isolated temporary directories so long segments synthesize reliably without truncation.
+- **Canonical Caption Projection & Parity Verification:** Added `reprojectCanonicalCaptions`, `resolveCanonicalDisplayText`, and `verifyCanonicalCaptionParity` in `lib/caption-projection.js` to keep displayed captions aligned with canonical script text and catch mismatches early.
+- **Profile-Driven Production & Publish Gates:** Added `lib/production-gate.js` and integrated it with `lib/tools-pipeline.js` and `lib/tools-publish.js` to validate script, caption parity, and branding/publishing rules against the active creative profile before rendering and publishing.
+- **Progress-Aware Subprocess Runner & Launcher:** Extracted `lib/exec-progress.js` (re-exported from `lib/cli.js` and `lib/index.js`) with idle-stall detection that resets on active output, clean child termination on abort or timeout, and direct `process.execPath` launching for local HyperFrames scripts on Windows and POSIX.
+
+### Changed
+- **Duration-Scaled Render Timeouts:** Scaled render ceiling timeouts automatically by composition duration while keeping progress-aware stall watchdogs active for long-form renders.
+
+### Fixed
+- **Conda FFmpeg Avoidance:** Prioritized full `libx264`-capable FFmpeg builds ahead of conda-bundled binaries in `lib/ffmpeg-resolver.js` and propagated resolved `FFMPEG_PATH` / `FFPROBE_PATH` environment variables to child processes.
+- **Strict Path-Containment Validation:** Hardened `resolveNodeScriptBinary` in `lib/exec-progress.js` to reject invalid types, empty values, null bytes, absolute/drive/UNC paths, `..` traversal segments, and symlink escapes outside `node_modules`.
+
 ## [4.1.1] - 2026-12-28
 
 ### Added
