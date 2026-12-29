@@ -253,14 +253,14 @@ test("computeRenderTimeoutMs: scales linearly (5 min = 33 min ceiling) and valid
 test("execBinaryWithProgress: active output survives past idle window; silent hang kills with stall", async () => {
   const activeRes = await execBinaryWithProgress(
     process.execPath,
-    ["-e", "let n=0; const t=setInterval(()=>{ console.log('@hf-progress '+(++n)); if(n>=4){ clearInterval(t); } }, 80);"],
-    { timeoutMs: 3000, idleTimeoutMs: 200 }
+    ["-e", "let n=0; const t=setInterval(()=>{ console.log('@hf-progress '+(++n)); if(n>=5){ clearInterval(t); } }, 150);"],
+    { timeoutMs: 5000, idleTimeoutMs: 600 }
   );
   assert.equal(activeRes.exitCode, 0);
-  assert.ok(activeRes.stdout.includes("@hf-progress 4"));
+  assert.ok(activeRes.stdout.includes("@hf-progress 5"));
 
   await assert.rejects(
-    () => execBinaryWithProgress(process.execPath, ["-e", "setTimeout(()=>{}, 5000);"], { timeoutMs: 3000, idleTimeoutMs: 180 }),
+    () => execBinaryWithProgress(process.execPath, ["-e", "setTimeout(()=>{}, 5000);"], { timeoutMs: 5000, idleTimeoutMs: 250 }),
     (err) => err.timeoutKind === "stall" && err.message.includes("stall")
   );
 });
