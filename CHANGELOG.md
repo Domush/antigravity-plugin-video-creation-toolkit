@@ -2,6 +2,11 @@
 
 All notable changes to `antigravity-plugin-video-creation-toolkit` will be documented in this file.
 
+## [4.2.1] - 2026-12-29
+
+### Fixed
+- Allow mocked `binaryRunner` calls in `executeRenderPlan` to proceed when host FFmpeg is absent (fixes FFmpeg-less CI runners).
+
 ## [4.2.0] - 2026-12-29
 
 ### Added
