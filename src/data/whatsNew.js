@@ -62,9 +62,9 @@ export const RELEASE_TIMELINE = Object.freeze([
   },
   {
     version: '4.2.0',
-    label: 'Gates & Resilience',
+    label: 'Vulkan DTW & Audio Craft',
     tag: 'since-310',
-    summary: 'Narration auto-chunking, >=98% canonical caption parity, full libx264 FFmpeg selection, progress-aware timeouts & profile-driven production/publish gates.',
+    summary: 'Native whisper.cpp Vulkan/Metal/CPU backend with per-segment DTW alignment, auto-best Whisper model selector, timing-coverage repair, humanized pauses, TTS normalizer, narration auto-chunking, >=98% caption parity, libx264 FFmpeg selection & production gates.',
   },
 ]);
 
@@ -159,9 +159,12 @@ export const FEATURE_PILLARS = Object.freeze([
     breaking: false,
     accent: 'sky',
     icon: 'ShieldCheck',
-    title: 'Narration Chunking, Caption Parity & Production Gates',
-    tagline: 'Reliable long-form synthesis, >=98% exact caption parity, safer FFmpeg selection, and fail-fast render/publish gates.',
+    title: 'Whisper Vulkan DTW, Audio Craft & Production Gates',
+    tagline: 'Frame-accurate local transcription, natural voiceover pacing, >=98% caption parity, safer FFmpeg selection, and fail-fast render/publish gates.',
     highlights: [
+      'Native whisper.cpp Vulkan/Metal/CPU backend (lib/whisper-cpp.js, lib/whisper-cpp-installer.js) with per-segment DTW alignment (-nfa -dtw -sow -sns) and zero-duration token filtering (~21x realtime on AMD RX 6900 XT Vulkan).',
+      'Hardware-aware auto-best Whisper model selector (lib/whisper-model-selector.js) across CUDA, Metal, ROCm, Vulkan, and workstation CPU turbo tiers.',
+      'Per-segment timing-coverage gate & automatic repair (lib/caption-timing-coverage.js), deterministic humanized breath pauses (computeHumanPauseMs), and audio-only TTS text normalization (lib/tts-text-normalizer.js, including sentence-start lowercasing with the "Polish" homograph fix and grammar-only comma trimming).',
       'Narration auto-chunking (lib/tts-chunker.js) splits long narration cleanly at sentence/clause boundaries and joins audio smoothly with natural pauses—no more token-limit errors on long chapters.',
       'Canonical caption projection & parity (lib/caption-projection.js) projects exact script words onto Whisper timestamps, archives raw transcripts separately, keeps pronunciation hints audio-only, and enforces >= 98% parity.',
       'Safer FFmpeg selection (lib/ffmpeg-resolver.js) prefers full libx264-capable builds over stripped conda/miniconda binaries and passes resolved paths to every child process.',

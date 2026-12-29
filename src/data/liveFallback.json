@@ -8,6 +8,22 @@
       "breaking": [],
       "added": [
         {
+          "title": "Native `whisper.cpp` Vulkan/Metal/CPU Backend & DTW Alignment (`lib/whisper-cpp.js`, `lib/whisper-cpp-installer.js`)",
+          "desc": "Adds cross-platform local transcription (~21× realtime on AMD RX 6900 XT Vulkan) with per-segment DTW alignment (`-nfa -dtw -sow -sns`) and zero-duration token filtering for frame-accurate caption sync."
+        },
+        {
+          "title": "Hardware-Aware Whisper Model Selector (`lib/whisper-model-selector.js`)",
+          "desc": "Automatically selects the optimal Whisper model across CUDA, Metal, ROCm, Vulkan, and workstation CPU `turbo` tiers."
+        },
+        {
+          "title": "Per-Segment Timing-Coverage Gate & Repair (`lib/caption-timing-coverage.js`)",
+          "desc": "Detects missing or collapsed per-segment word timings and repairs coverage automatically before rendering."
+        },
+        {
+          "title": "Humanized Breath Pauses (`computeHumanPauseMs`) & Audio-Only TTS Normalizer (`lib/tts-text-normalizer.js`)",
+          "desc": "Adds deterministic inter-segment breath pauses and synthesis-only text normalization (sentence-start lowercasing including the `\"Polish\"` homograph fix and grammar-only comma trimming) without altering canonical captions."
+        },
+        {
           "title": "Narration Auto-Chunking (`lib/tts-chunker.js`)",
           "desc": "Splits long narration cleanly at sentence and clause boundaries and joins synthesized audio smoothly with natural pauses—eliminating token-limit errors on long chapters."
         },
