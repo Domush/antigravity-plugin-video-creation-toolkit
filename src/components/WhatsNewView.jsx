@@ -65,7 +65,7 @@ const SCOPE_FILTERS = Object.freeze([
 ]);
 
 export default function WhatsNewView({
-  latestVersion = '4.1.0',
+  latestVersion = '4.2.0',
   copiedText = '',
   onCopy,
   onBackHome,
@@ -195,9 +195,9 @@ export default function WhatsNewView({
         {/* Release Journey Timeline */}
         <div className="space-y-4">
           <h2 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
-            The Journey from v2.1.0 to v4.0.0
+            The Journey from v2.1.0 to v4.2.0
           </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {RELEASE_TIMELINE.map((step) => {
               const isBreaking = step.tag === 'breaking';
               const isBaseline = step.tag === 'baseline';

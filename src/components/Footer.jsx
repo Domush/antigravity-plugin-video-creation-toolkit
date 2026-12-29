@@ -1,7 +1,7 @@
 import React from 'react';
 import { ExternalLink, BookOpen, Sparkles } from 'lucide-react';
 
-export default function Footer({ latestVersion = '4.1.0', navigateTo, onOpenWhatsNew, onOpenChangelog }) {
+export default function Footer({ latestVersion = '4.2.0', navigateTo, onOpenWhatsNew, onOpenChangelog }) {
   const openChangelog = () => {
     if (typeof onOpenChangelog === 'function') {
       onOpenChangelog();

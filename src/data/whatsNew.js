@@ -1,7 +1,7 @@
 /**
  * Structured "What's New in v4" guide covering every major release leap
  * from the last official release (v2.1.0) and the last website update (v3.1.0)
- * through v4.1.0.
+ * through v4.2.0.
  */
 
 export const WHATS_NEW_STATS = Object.freeze([
@@ -59,6 +59,12 @@ export const RELEASE_TIMELINE = Object.freeze([
     label: 'Captions & Pronunciation',
     tag: 'since-310',
     summary: 'DP script-to-Whisper caption alignment in vct_audio, standalone vct realign-captions CLI, 349-entry tech dictionary & dot version speech.',
+  },
+  {
+    version: '4.2.0',
+    label: 'Gates & Resilience',
+    tag: 'since-310',
+    summary: 'Narration auto-chunking, >=98% canonical caption parity, full libx264 FFmpeg selection, progress-aware timeouts & profile-driven production/publish gates.',
   },
 ]);
 
@@ -146,6 +152,23 @@ export const CONSOLIDATION_MAP = Object.freeze([
 ]);
 
 export const FEATURE_PILLARS = Object.freeze([
+  {
+    id: 'production-resilience-42',
+    scope: 'since-310',
+    version: 'v4.2.0',
+    breaking: false,
+    accent: 'sky',
+    icon: 'ShieldCheck',
+    title: 'Narration Chunking, Caption Parity & Production Gates',
+    tagline: 'Reliable long-form synthesis, >=98% exact caption parity, safer FFmpeg selection, and fail-fast render/publish gates.',
+    highlights: [
+      'Narration auto-chunking (lib/tts-chunker.js) splits long narration cleanly at sentence/clause boundaries and joins audio smoothly with natural pauses—no more token-limit errors on long chapters.',
+      'Canonical caption projection & parity (lib/caption-projection.js) projects exact script words onto Whisper timestamps, archives raw transcripts separately, keeps pronunciation hints audio-only, and enforces >= 98% parity.',
+      'Safer FFmpeg selection (lib/ffmpeg-resolver.js) prefers full libx264-capable builds over stripped conda/miniconda binaries and passes resolved paths to every child process.',
+      'Progress-aware timeouts & safe cross-platform launching (lib/exec-progress.js, lib/render-adapters.js) add duration-scaled ceilings with idle-stall detection and direct process.execPath HyperFrames execution with strict path containment (no shell: true, no npx drift).',
+      'Profile-driven production & publish gates (lib/production-gate.js, vct_render, vct_publish) fail fast before rendering or reading upload secrets on jargon mismatches, forbidden phrases, missing canonical captions, duplicate round-robin themes, or storyboard hygiene issues.',
+    ],
+  },
   {
     id: 'caption-alignment-41',
     scope: 'since-310',

@@ -1,10 +1,40 @@
 {
-  "version": "4.1.0",
+  "version": "4.2.0",
   "changelog": [
+    {
+      "version": "4.2.0",
+      "date": "2026-12-29",
+      "isLatest": true,
+      "breaking": [],
+      "added": [
+        {
+          "title": "Narration Auto-Chunking (`lib/tts-chunker.js`)",
+          "desc": "Splits long narration cleanly at sentence and clause boundaries and joins synthesized audio smoothly with natural pauses—eliminating token-limit errors on long chapters."
+        },
+        {
+          "title": "Canonical Caption Projection & Parity (`lib/caption-projection.js`)",
+          "desc": "Projects exact script words onto Whisper timestamps, archives raw transcripts separately, keeps spoken pronunciation hints audio-only, and enforces `>= 98%` caption parity."
+        },
+        {
+          "title": "Safer FFmpeg Selection (`lib/ffmpeg-resolver.js`)",
+          "desc": "Prefers full `libx264`-capable FFmpeg builds over stripped conda/miniconda binaries and passes resolved executable paths to every child process."
+        },
+        {
+          "title": "Progress-Aware Timeouts & Safe Cross-Platform Launching (`lib/exec-progress.js`, `lib/render-adapters.js`)",
+          "desc": "Adds duration-scaled render ceilings with idle-stall detection and direct `process.execPath` HyperFrames execution with strict path-containment validation across Windows, macOS, and Linux (no `shell: true`, no `npx` network drift)."
+        },
+        {
+          "title": "Profile-Driven Production & Publish Gates (`lib/production-gate.js`, `vct_render`, `vct_publish`)",
+          "desc": "Fails fast before rendering or reading upload secrets if scripts contain jargon for non-technical audiences, forbidden phrases, missing canonical captions, duplicate round-robin themes, or storyboard hygiene issues."
+        }
+      ],
+      "changed": [],
+      "fixed": []
+    },
     {
       "version": "4.1.0",
       "date": "2026-12-28",
-      "isLatest": true,
+      "isLatest": false,
       "breaking": [],
       "added": [
         {

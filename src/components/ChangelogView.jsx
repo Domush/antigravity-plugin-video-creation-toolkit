@@ -109,7 +109,7 @@ function renderInlineMarkdown(text) {
 
 export default function ChangelogView({
   changelogData = [],
-  latestVersion = '4.1.0',
+  latestVersion = '4.2.0',
   loading = false,
   sourceLabel = 'Bundled Fallback',
   onBackHome,

@@ -37,12 +37,12 @@ const BADGE_STYLE = {
 };
 
 const SPOTLIGHT_IDS = [
+  'production-resilience-42',
   'caption-alignment-41',
   'mcp-consolidation',
   'youtube-publish',
   'audio-hub',
   'rule-governance',
-  'offline-themes',
 ];
 
 export default function WhatsNewSection({ onOpenWhatsNew, onOpenChangelog }) {
@@ -59,13 +59,13 @@ export default function WhatsNewSection({ onOpenWhatsNew, onOpenChangelog }) {
           <div className="max-w-3xl space-y-3">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-rose-700/30 bg-rose-600/10 text-rose-800 dark:border-rose-400/35 dark:bg-rose-500/10 dark:text-rose-200 font-mono text-xs">
               <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-              v4 Release Series · Latest v4.1.0
+              v4 Release Series · Latest v4.2.0
             </div>
             <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
               What&apos;s New in v4
             </h2>
             <p className="text-slate-700 dark:text-slate-300 text-sm sm:text-base leading-relaxed">
-              The biggest leap in Video Creation Toolkit history. Since the last official release (<code className="font-mono text-slate-900 dark:text-slate-100">v2.1.0</code>) and last website update (<code className="font-mono text-slate-900 dark:text-slate-100">v3.1.0</code>), we streamlined the MCP surface from <strong className="text-slate-900 dark:text-white">19 → 10 tools</strong>, added direct YouTube OAuth2 publishing, 3 new offline themes, audio mastering &amp; SFX packs, rule auditing, and broad production hardening.
+              The biggest leap in Video Creation Toolkit history. Since the last official release (<code className="font-mono text-slate-900 dark:text-slate-100">v2.1.0</code>) and last website update (<code className="font-mono text-slate-900 dark:text-slate-100">v3.1.0</code>), we streamlined the MCP surface from <strong className="text-slate-900 dark:text-white">19 → 10 tools</strong>, added narration auto-chunking, canonical caption parity (&gt;=98%), safer FFmpeg selection, progress-aware render timeouts, profile-driven production &amp; publish gates, YouTube OAuth2 publishing, and 3 new offline themes.
             </p>
           </div>
 
@@ -111,7 +111,7 @@ export default function WhatsNewSection({ onOpenWhatsNew, onOpenChangelog }) {
         <div className="glass-panel rounded-2xl p-4 overflow-x-auto">
           <div className="flex items-center gap-2 min-w-[680px]">
             {RELEASE_TIMELINE.map((node, idx) => {
-              const isLatest = node.version === '4.1.0';
+              const isLatest = node.version === '4.2.0';
               const isBaseline = node.version === '2.1.0';
               return (
                 <React.Fragment key={node.version}>
