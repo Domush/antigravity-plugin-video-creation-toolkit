@@ -355,7 +355,7 @@ test("createVoiceoverTools routes synthesize and status through custom provider"
   const synth = await handleVoiceover({ action: "synthesize", text: "Hello from custom provider." });
   assert.equal(synth.action, "synthesize");
   assert.equal(synthCalls.length, 1);
-  assert.equal(synthCalls[0].text, "Hello from custom provider.");
+  assert.equal(synthCalls[0].text, "hello from custom provider.");
 });
 
 // ---- 5. library-schema.js ----

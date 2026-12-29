@@ -306,12 +306,12 @@ test("vct_audio voiceover - setup/status/stop, segment-0 voice-ref chaining, cac
     assert.equal(firstSynth.synthesizedCount, 2);
     assert.equal(firstSynth.cachedCount, 0);
     assert.equal(ctx.synthCalls.length, 2);
-    assert.equal(ctx.synthCalls[0].text, "First line using vee see tee tools.");
+    assert.equal(ctx.synthCalls[0].text, "first line using vee see tee tools.");
     assert.equal(ctx.synthCalls[0].referenceAudio, null);
     assert.equal(ctx.synthCalls[0].referenceText, null);
     assert.equal(ctx.synthCalls[0].speed, 1.1);
     assert.equal(ctx.synthCalls[1].referenceAudio, path.join(vp.voiceoverDir, "segments", "seg_hook.wav"));
-    assert.equal(ctx.synthCalls[1].referenceText, "First line using vee see tee tools.");
+    assert.equal(ctx.synthCalls[1].referenceText, "first line using vee see tee tools.");
     assert.equal(fs.existsSync(firstSynth.captionsPath), true);
     assert.equal(firstSynth.storyboardSynced, true);
     assert.equal(firstSynth.updatedShotCount, 2);

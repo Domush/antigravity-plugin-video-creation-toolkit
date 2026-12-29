@@ -92,6 +92,30 @@ test("buildWhisperInitialPrompt: handles empty/null, whitespace normalization, a
   assert.equal(truncated, "Alpha beta gamma delta");
 });
 
+test("caption-realign: accepts canonical { id, displayText, narration } segments without duplicate text", () => {
+  const segments = [
+    { id: "seg_01", displayText: "AGY v2.0 GUI", narration: "A G Y v two dot zero gooey" },
+    { id: "seg_02", narration: "Runs locally with FFmpeg." }
+  ];
+  assert.equal(buildWhisperInitialPrompt(segments), "AGY v2.0 GUI Runs locally with FFmpeg.");
+
+  const result = reconcileWhisperWordsWithSegments({
+    segments,
+    whisperWords: [
+      { word: "agy", start: 0.0, end: 0.25 },
+      { word: "v20", start: 0.26, end: 0.55 },
+      { word: "gooey", start: 0.56, end: 0.85 },
+      { word: "Runs", start: 0.9, end: 1.1 },
+      { word: "locally", start: 1.12, end: 1.4 },
+      { word: "with", start: 1.42, end: 1.55 },
+      { word: "ffmpeg", start: 1.56, end: 1.9 }
+    ]
+  });
+  assert.equal(result.alignedWordCount, 7);
+  assert.equal(result.words.map((w) => w.word).join(" "), "AGY v2.0 GUI Runs locally with FFmpeg.");
+  assertMonotonicWords(result.words);
+});
+
 test("formatSrtTimestamp: zero, negative clamp, fractional ms carry-over, and > 3600s", () => {
   assert.equal(formatSrtTimestamp(0), "00:00:00,000");
   assert.equal(formatSrtTimestamp(-5.25), "00:00:00,000");

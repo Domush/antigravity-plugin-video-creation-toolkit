@@ -278,6 +278,36 @@ test("resolveNodeScriptBinary: resolves local node_modules script and returns nu
   assert.equal(resolveNodeScriptBinary("nonexistent-pkg-xyz", "bin/cli.mjs", { cwd: subDir }), null);
 });
 
+test("resolveNodeScriptBinary: falls back to global npm_config_prefix and respects allowGlobal: false", (t) => {
+  const localRoot = withTempDir(t, "vct-node-local-");
+  const prefixRoot = withTempDir(t, "vct-node-prefix-");
+  const globalNm = process.platform === "win32"
+    ? path.join(prefixRoot, "node_modules")
+    : path.join(prefixRoot, "lib", "node_modules");
+  const globalCli = path.join(globalNm, "synthetic-global-pkg", "bin", "cli.mjs");
+  fs.mkdirSync(path.dirname(globalCli), { recursive: true });
+  fs.writeFileSync(globalCli, "// global cli");
+
+  const prevPrefix = process.env.npm_config_prefix;
+  process.env.npm_config_prefix = prefixRoot;
+  t.after(() => {
+    if (prevPrefix === undefined) {
+      delete process.env.npm_config_prefix;
+    } else {
+      process.env.npm_config_prefix = prevPrefix;
+    }
+  });
+
+  assert.equal(
+    resolveNodeScriptBinary("synthetic-global-pkg", path.join("bin", "cli.mjs"), { cwd: localRoot, allowGlobal: false }),
+    null
+  );
+  assert.equal(
+    resolveNodeScriptBinary("synthetic-global-pkg", path.join("bin", "cli.mjs"), { cwd: localRoot }),
+    globalCli
+  );
+});
+
 test("resolveNodeScriptBinary: rejects traversal, absolute paths, null bytes, invalid types, and symlink escapes", (t) => {
   const tmpRoot = withTempDir(t, "vct-node-sec-");
   const nmDir = path.join(tmpRoot, "node_modules");
