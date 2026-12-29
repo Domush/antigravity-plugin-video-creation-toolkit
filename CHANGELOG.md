@@ -5,6 +5,11 @@ All notable changes to `antigravity-plugin-video-creation-toolkit` will be docum
 ## [4.2.0] - 2026-12-29
 
 ### Added
+- **Native `whisper.cpp` Vulkan/Metal/CPU Backend with Per-Segment DTW Alignment:** Added `lib/whisper-cpp.js` and `lib/whisper-cpp-installer.js` for cross-platform local transcription with automatic Vulkan/Metal GPU or CPU acceleration (~21× realtime on AMD RX 6900 XT Vulkan), per-segment DTW alignment (`-nfa -dtw -sow -sns`), and zero-duration token filtering for frame-accurate caption sync.
+- **Hardware-Aware Auto-Best Whisper Model Selector:** Added `lib/whisper-model-selector.js` to select the optimal Whisper model automatically across CUDA, Metal, ROCm, Vulkan, and workstation CPU `turbo` tiers.
+- **Per-Segment Timing-Coverage Gate & Automatic Repair:** Added `lib/caption-timing-coverage.js` to detect missing or collapsed per-segment word timings and repair coverage automatically before rendering.
+- **Deterministic Humanized Breath Pauses:** Added `computeHumanPauseMs` to insert natural, deterministic inter-segment pauses tailored to punctuation and pacing.
+- **Audio-Only TTS Text Normalizer:** Added `lib/tts-text-normalizer.js` to normalize spoken text for synthesis only (including sentence-start lowercasing with the `"Polish"` homograph fix and grammar-only comma trimming) while keeping canonical display captions untouched.
 - **Automatic Narration Auto-Chunking:** Added `lib/tts-chunker.js` to split long voiceover segments cleanly at sentence, clause, or word boundaries with chained voice references, silence-padded concatenation, and isolated temporary directories so long segments synthesize reliably without truncation.
 - **Canonical Caption Projection & Parity Verification:** Added `reprojectCanonicalCaptions`, `resolveCanonicalDisplayText`, and `verifyCanonicalCaptionParity` in `lib/caption-projection.js` to keep displayed captions aligned with canonical script text and catch mismatches early.
 - **Profile-Driven Production & Publish Gates:** Added `lib/production-gate.js` and integrated it with `lib/tools-pipeline.js` and `lib/tools-publish.js` to validate script, caption parity, and branding/publishing rules against the active creative profile before rendering and publishing.
